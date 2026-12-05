@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 
-namespace TheArchitectsBlueprintMod.Core.TestCases.LayerTests
+namespace TheArchitectsBlueprintMod.Core.TestCases.Layers
 {
     /// <summary>
     /// Test Fixture chain for layer-classify world columns:

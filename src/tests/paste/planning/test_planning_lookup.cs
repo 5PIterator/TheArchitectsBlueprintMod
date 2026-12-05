@@ -16,7 +16,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
     /// <summary>
     /// Times PastePlanningLookup.Build and a full Identify sweep on the modular layer fixture.
     /// </summary>
-    internal sealed class paste_F05 : ITestCase
+    internal sealed class TestPlanningLookupBudget : ITestCase
     {
         private const string FixtureFileName = "TABModularTest.tab";
 
@@ -27,7 +27,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
         public string Description => "Times PastePlanningLookup.Build and Identify on TABModularTest.tab";
 
         public TestCaseType Type => TestCaseType.Performance;
-
 
         public IEnumerator Run(Player player, ITestCaseReporter reporter)
         {

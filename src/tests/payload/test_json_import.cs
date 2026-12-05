@@ -9,13 +9,12 @@ using TheArchitectsBlueprintMod.Core;
 namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
 {
     /// <summary>Imports mirror and legacy JSON payloads and diffs the resulting cells.</summary>
-    internal sealed class payload_P03 : ITestCase
+    internal sealed class TestMirrorAndLegacyImport : ITestCase
     {
         public string Id => "payload_P03";
         public string Description => "Mirror and legacy sparse JSON import with cell equality";
 
         public TestCaseType Type => TestCaseType.Positive;
-
 
         public IEnumerator Run(Player player, ITestCaseReporter reporter)
         {

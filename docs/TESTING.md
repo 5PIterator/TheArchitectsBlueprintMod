@@ -1,6 +1,6 @@
 # Testing
 
-In-game, trigger-driven Test Cases under `src/tests/test_plans/{feature-slug}/`. They run in a loaded world via Test Triggers (`/tab.test`, Debug Stick **TST**). One feature → one Test Plan → several Cases. Plans: [test-plans/](test-plans/).
+In-game, trigger-driven Test Cases under `src/tests/{system}/`. They run in a loaded world via Test Triggers (`/tab.test`, Debug Stick **TST**). Cases are grouped by production system; each subject file holds PascalCase `ITestCase` behavior classes with stable Case Tags. Plans: [test-plans/](test-plans/).
 
 Terms: **Test Plan** (Case list for one feature), **Test Scenario** (Case title), **Case Tag** (`{feature}_{T}{nn}`), **Test Case** (`ITestCase`), **Test Report** (reporter + log), **Test Fixture** (shared setup chain), **Test Trigger** (in-game run command).
 
@@ -37,31 +37,31 @@ Chat announces the dump path when a run starts and when it finishes.
 
 ```text
 src/tests/
-  harness/       # runner, registry, guards, reporter
-  fixtures/      # cross-feature Fixture network (+ fixtures/Mp/)
-  payloads/      # .tab assets
-  maps/          # VanillaMap.itr / ModdedMap.itr fixtures (pinned by layer_R02/R03)
-  test_plans/
-    selection/   # ↔ docs/test-plans/selection.md
-    projection/  # ↔ docs/test-plans/projection.md
-    payload/     # ↔ docs/test-plans/payload.md
-    paste/       # ↔ docs/test-plans/paste.md
-    paste-mp/    # ↔ docs/test-plans/paste-mp.md
-    layer/       # ↔ docs/test-plans/layer.md
+  harness/            # runner, registry, guards, reporter
+  fixtures/           # cross-system Fixture network (+ fixtures/Mp/)
+  payloads/  maps/    # .tab / .itr assets
+  selection/          # ↔ docs/test-plans/selection.md
+  projection/         # ↔ docs/test-plans/projection.md
+  payload/            # ↔ docs/test-plans/payload.md
+  paste/world/        # ↔ docs/test-plans/paste.md
+  paste/planning/     # paste_F05
+  paste/multiplayer/  # ↔ docs/test-plans/paste-mp.md
+  layers/             # layer_R01 + layer fixtures
+  mapping/            # layer_R02 / layer_R03 pinned maps
 ```
 
-Case Tags: `{feature}_{T}{nn}` (file/class: same, with `-` in the feature slug → `_`). Type codes: `P` Positive, `N` Negative, `B` Boundary, `F` Performance, `R` Regression, `O` Other. Concrete `ITestCase` types with a parameterless constructor auto-register via `TestCaseRegistry`.
+Case Tags: `{feature}_{T}{nn}` (stable ids). Type codes: `P` Positive, `N` Negative, `B` Boundary, `F` Performance, `R` Regression, `O` Other. Concrete `ITestCase` types with a parameterless constructor auto-register via `TestCaseRegistry`.
 
 ## Test Plans
 
 | Feature slug | Plan | Cases folder |
 |--------------|------|--------------|
-| `payload` | [test-plans/payload.md](test-plans/payload.md) | `src/tests/test_plans/payload/` |
-| `selection` | [test-plans/selection.md](test-plans/selection.md) | `src/tests/test_plans/selection/` |
-| `projection` | [test-plans/projection.md](test-plans/projection.md) | `src/tests/test_plans/projection/` |
-| `paste` | [test-plans/paste.md](test-plans/paste.md) | `src/tests/test_plans/paste/` |
-| `paste-mp` | [test-plans/paste-mp.md](test-plans/paste-mp.md) | `src/tests/test_plans/paste-mp/` |
-| `layer` | [test-plans/layer.md](test-plans/layer.md) | `src/tests/test_plans/layer/` |
+| `payload` | [test-plans/payload.md](test-plans/payload.md) | `src/tests/payload/` |
+| `selection` | [test-plans/selection.md](test-plans/selection.md) | `src/tests/selection/` |
+| `projection` | [test-plans/projection.md](test-plans/projection.md) | `src/tests/projection/` |
+| `paste` | [test-plans/paste.md](test-plans/paste.md) | `src/tests/paste/world/`, `paste/planning/` |
+| `paste-mp` | [test-plans/paste-mp.md](test-plans/paste-mp.md) | `src/tests/paste/multiplayer/` |
+| `layer` | [test-plans/layer.md](test-plans/layer.md) | `src/tests/layers/`, `src/tests/mapping/` |
 
 Index: [test-plans/README.md](test-plans/README.md).
 

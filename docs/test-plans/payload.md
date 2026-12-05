@@ -2,7 +2,7 @@
 
 ## Scope
 
-- **Feature slug:** `payload` (Cases: `src/tests/test_plans/payload/`)
+- **Feature slug:** `payload` (Cases: `src/tests/payload/`)
 - **In scope:** Import/export document roundtrips, JSON import, sparse bounds, validate/skip incompatible tiles, missing-mod reporting, modded `.tab` load, export `modsLoaded` content awareness.
 - **Out of scope:** World paste diffs (see paste plans); private TagIO field layout.
 - **Environment:** In-world with CHM origin set. No SP/MP paste required.

@@ -2,7 +2,7 @@
 
 ## Scope
 
-- **Feature slug:** `selection` (Cases: `src/tests/test_plans/selection/`)
+- **Feature slug:** `selection` (Cases: `src/tests/selection/`)
 - **In scope:** Defining selection bounds, include/exclude mask, translating selection.
 - **Out of scope:** Paste, projection copy internals.
 - **Environment:** In-world, CHM origin; uses `SelectionOrigin` chamber slot.

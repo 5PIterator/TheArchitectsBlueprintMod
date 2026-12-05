@@ -10,13 +10,13 @@ using TheArchitectsBlueprintMod.Core.Layers;
 using TheArchitectsBlueprintMod.Core.TileMapping;
 using TheArchitectsBlueprintMod.Debug;
 
-namespace TheArchitectsBlueprintMod.Core.TestCases.LayerTests
+namespace TheArchitectsBlueprintMod.Core.TestCases.Layers
 {
     /// <summary>
     /// Asserts plants, candles, and small pebbles route to Plant/Frame (not Block),
     /// and that zero-count .itr channels resolve mushrooms while unmapped tiles fail.
     /// </summary>
-    internal sealed class layer_R01 : ITestCase
+    internal sealed class TestAnchoredOwnership : ITestCase
     {
         public string Id => "layer_R01";
         public string Description =>

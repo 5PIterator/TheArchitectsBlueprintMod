@@ -7,12 +7,14 @@ using Terraria.ID;
 using TheArchitectsBlueprintMod.Core.Layers;
 using TheArchitectsBlueprintMod.Core.TileMapping;
 
-namespace TheArchitectsBlueprintMod.Core.TestCases.LayerTests
+using TheArchitectsBlueprintMod.Core.TestCases.Layers;
+
+namespace TheArchitectsBlueprintMod.Core.TestCases.Mapping
 {
     /// <summary>
     /// Pins VanillaMap.itr and asserts Plants style-8 zero-count visual plus SmallPiles Echo decode.
     /// </summary>
-    internal sealed class layer_R02 : ITestCase
+    internal sealed class TestVanillaPlantAndEchoRows : ITestCase
     {
         private const string MapFileName = "VanillaMap.itr";
 

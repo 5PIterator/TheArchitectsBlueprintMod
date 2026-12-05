@@ -13,13 +13,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
     /// Desired: export modsLoaded tracks content-owning mods only (vanilla stone → none).
     /// Fails while CreateExportMetadata still dumps the full session mod list.
     /// </summary>
-    internal sealed class payload_R09 : ITestCase
+    internal sealed class TestVanillaExportMods : ITestCase
     {
         public string Id => "payload_R09";
         public string Description => "Vanilla-only stone export must not list unused session mods";
 
         public TestCaseType Type => TestCaseType.Regression;
-
 
         public IEnumerator Run(Player player, ITestCaseReporter reporter)
         {

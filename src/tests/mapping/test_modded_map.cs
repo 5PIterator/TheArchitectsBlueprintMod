@@ -5,13 +5,15 @@ using System.Collections;
 using Terraria;
 using TheArchitectsBlueprintMod.Core.TileMapping;
 
-namespace TheArchitectsBlueprintMod.Core.TestCases.LayerTests
+using TheArchitectsBlueprintMod.Core.TestCases.Layers;
+
+namespace TheArchitectsBlueprintMod.Core.TestCases.Mapping
 {
     /// <summary>
     /// Pins ModdedMap.itr and asserts Calamity AstralDirt zero-count plus AstralNormalSmallPiles Echo ammo.
     /// Abandons when CalamityMod is not loaded.
     /// </summary>
-    internal sealed class layer_R03 : ITestCase
+    internal sealed class TestCalamityAstralRows : ITestCase
     {
         private const string MapFileName = "ModdedMap.itr";
         private const string RequiredMod = "CalamityMod";

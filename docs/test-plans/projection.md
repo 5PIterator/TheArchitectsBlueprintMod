@@ -2,7 +2,7 @@
 
 ## Scope
 
-- **Feature slug:** `projection` (Cases: `src/tests/test_plans/projection/`)
+- **Feature slug:** `projection` (Cases: `src/tests/projection/`)
 - **In scope:** Copy selection into projection, cut flag, MoveTo target.
 - **Out of scope:** Paste world writes (see paste plans).
 - **Environment:** In-world, CHM origin; uses `ProjectionOrigin` + `PayloadCellFixture` for synthetic payloads.

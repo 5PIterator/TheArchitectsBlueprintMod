@@ -9,13 +9,12 @@ using TheArchitectsBlueprintMod.Core;
 namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
 {
     /// <summary>Validates FromSparse keeps in-bounds cells and drops out-of-bounds placements.</summary>
-    internal sealed class payload_B04 : ITestCase
+    internal sealed class TestFromSparseBounds : ITestCase
     {
         public string Id => "payload_B04";
         public string Description => "FromSparse keeps in-bounds cells and drops out-of-bounds placements";
 
         public TestCaseType Type => TestCaseType.Boundary;
-
 
         public IEnumerator Run(Player player, ITestCaseReporter reporter)
         {

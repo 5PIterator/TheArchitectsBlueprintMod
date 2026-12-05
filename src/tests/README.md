@@ -1,27 +1,35 @@
 # Testing
 
-One feature → one Test Plan → several Test Cases under a matching folder.
+Cases are grouped by production system. One subject file covers one SUT; each behavior is a PascalCase `ITestCase` class with a stable Case Tag.
 
-**Case Tag:** `{feature}_{T}{nn}` (id / Trigger). File/class: same, with `-` → `_`.  
+**Case Tag:** `{feature}_{T}{nn}` (id / Trigger).  
 **Test Scenario:** descriptive title only.
 
 ```text
 src/tests/
-  harness/       # runner / registry / guards
-  fixtures/      # cross-feature Fixture network
-  payloads/      # .tab assets
-  test_plans/
-    {feature}/   # Cases for that feature (paste_P01.cs, …) — no cases/ subfolder
+  harness/            # runner / registry / guards
+  fixtures/           # cross-system Fixture network
+  payloads/  maps/    # assets
+  selection/          # test_selection.cs
+  projection/         # test_projection.cs
+  payload/            # document, import, sparse, compatibility, …
+  paste/
+    world/            # stone + modular paste
+    planning/         # PastePlanningLookup budget
+    multiplayer/      # paste-mp_* Cases
+  layers/             # ownership + layer fixtures
+  mapping/            # pinned .itr map Cases
 ```
 
-| Feature | Cases | Plan |
-|---------|-------|------|
-| `selection` | `test_plans/selection/` | [docs/test-plans/selection.md](../../docs/test-plans/selection.md) |
-| `projection` | `test_plans/projection/` | [docs/test-plans/projection.md](../../docs/test-plans/projection.md) |
-| `payload` | `test_plans/payload/` | [docs/test-plans/payload.md](../../docs/test-plans/payload.md) |
-| `paste` | `test_plans/paste/` | [docs/test-plans/paste.md](../../docs/test-plans/paste.md) |
-| `paste-mp` | `test_plans/paste-mp/` | [docs/test-plans/paste-mp.md](../../docs/test-plans/paste-mp.md) |
-| `layer` | `test_plans/layer/` | [docs/test-plans/layer.md](../../docs/test-plans/layer.md) |
+| System | Cases | Plan |
+|--------|-------|------|
+| `selection` | `selection/` | [docs/test-plans/selection.md](../../docs/test-plans/selection.md) |
+| `projection` | `projection/` | [docs/test-plans/projection.md](../../docs/test-plans/projection.md) |
+| `payload` | `payload/` | [docs/test-plans/payload.md](../../docs/test-plans/payload.md) |
+| `paste` | `paste/world/`, `paste/planning/` | [docs/test-plans/paste.md](../../docs/test-plans/paste.md) |
+| `paste-mp` | `paste/multiplayer/` | [docs/test-plans/paste-mp.md](../../docs/test-plans/paste-mp.md) |
+| `layers` | `layers/` | [docs/test-plans/layer.md](../../docs/test-plans/layer.md) |
+| `mapping` | `mapping/` | [docs/test-plans/layer.md](../../docs/test-plans/layer.md) (`layer_R02` / `layer_R03`) |
 
 Type codes: `P` Positive, `N` Negative, `B` Boundary, `F` Performance, `R` Regression, `O` Other.
 

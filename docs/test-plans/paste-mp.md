@@ -2,7 +2,7 @@
 
 ## Scope
 
-- **Feature slug:** `paste-mp` (Cases: `src/tests/test_plans/paste-mp/`)
+- **Feature slug:** `paste-mp` (Cases: `src/tests/paste/multiplayer/`)
 - **In scope:** Topology-neutral MP paste on a multiplayer client (listen host or remote joiner): stone paste with chest consumption, cut, no materials, operation-limit lifecycle.
 - **Out of scope:** Dedicated-server process as runner; overlay/Dig FX peer visibility (manual extras in TESTING.md).
 - **Environment:** Multiplayer client in a loaded world; CHM origin; material chest at `MaterialChestOrigin` (reach ring). Missing MP topology **Abandons** the Case (not Fail) via `RequireMultiplayerClient`.
@@ -11,7 +11,7 @@
 
 | Skill term | Project equivalent |
 |------------|--------------------|
-| Test Case | `ITestCase` under `test_plans/paste-mp/` |
+| Test Case | `ITestCase` under `paste/multiplayer/` |
 | Test Scenario | `Description` |
 | Test Report | `ITestCaseReporter` + log dump |
 | Test Fixture | `PasteConfigFixture`, `MpCoordinator`, `MpNetworking`, `StonePasteFixture.Cleanup` |

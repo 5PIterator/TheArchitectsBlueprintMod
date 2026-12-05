@@ -2,7 +2,7 @@
 
 ## Scope
 
-- **Feature slug:** `layer` (Cases: `src/tests/test_plans/layer/`)
+- **Feature slug:** `layer` (Cases: `src/tests/layers/` for ownership; `src/tests/mapping/` for pinned `.itr` maps)
 - **In scope:** User-visible layer routing for plants/frames vs blocks (normal mushrooms, water candles, small pebbles vs stone), ambient rubble Echo decode, and strict `.itr` zero-count item channels against pinned VanillaMap / ModdedMap fixtures.
 - **Out of scope:** Full modular layer paste coverage (`paste_P04`); paste planning perf (`paste_F05`).
 - **Environment:** In-world, CHM origin; `LayerSupport(0..3)` columns for `layer_R01`. Map Cases need a role that can load InteractionMap files (SP / listen host / dedicated).

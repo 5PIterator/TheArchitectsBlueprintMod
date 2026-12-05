@@ -10,7 +10,7 @@ using TheArchitectsBlueprintMod.Core;
 namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
 {
     /// <summary>Opens the massive modded fixture and asserts document metadata (and cells when schema-valid).</summary>
-    internal sealed class payload_O07 : ITestCase
+    internal sealed class TestMassiveModdedLoad : ITestCase
     {
         private const string FixtureFileName = "SS_MassiveModded.tab";
 
@@ -18,7 +18,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
         public string Description => "Loads SS_MassiveModded.tab metadata and cells when style-valid";
 
         public TestCaseType Type => TestCaseType.Other;
-
 
         public IEnumerator Run(Player player, ITestCaseReporter reporter)
         {

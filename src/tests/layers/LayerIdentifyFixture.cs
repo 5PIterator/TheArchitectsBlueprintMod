@@ -11,7 +11,7 @@ using TheArchitectsBlueprintMod.Core;
 using TheArchitectsBlueprintMod.Core.Layers;
 using TheArchitectsBlueprintMod.Core.TileMapping;
 
-namespace TheArchitectsBlueprintMod.Core.TestCases.LayerTests
+namespace TheArchitectsBlueprintMod.Core.TestCases.Layers
 {
     /// <summary>
     /// Test Fixture chain for layer Identify on a live world cell:

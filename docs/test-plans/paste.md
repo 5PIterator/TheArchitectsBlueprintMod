@@ -2,7 +2,7 @@
 
 ## Scope
 
-- **Feature slug:** `paste` (Cases: `src/tests/test_plans/paste/`)
+- **Feature slug:** `paste` (Cases: `src/tests/paste/world/`, `src/tests/paste/planning/`)
 - **In scope:** Copy → stock materials → paste → world cell match; cut paste; refuse place without materials; modular layer `.tab` paste; plan/Identify timing tripwire.
 - **Out of scope:** Multiplayer authority (see [paste-mp.md](paste-mp.md)); classifier ownership (see [layer.md](layer.md)).
 - **Environment:** SP or multiplayer client (listen host / remote joiner), CHM origin, stand near chamber (reach). Journey materials recommended for `paste_P04`.

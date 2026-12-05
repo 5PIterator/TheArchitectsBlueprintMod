@@ -10,7 +10,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
     /// Pastes <c>TABModularTest.tab</c> (3×4 grid of 7×7 layer modules) and diffs the target world.
     /// Module map from bottom-left: entity, block, wall, frame / unloaded, plant, wire, liquid / empty, slope, paint, tree.
     /// </summary>
-    internal sealed class paste_P04 : ITestCase
+    internal sealed class TestModularPasteMatches : ITestCase
     {
         private const string FixtureFileName = "TABModularTest.tab";
 
@@ -18,7 +18,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
         public string Description => "Pastes TABModularTest.tab (3x4 of 7x7 layer modules) and diffs the target";
 
         public TestCaseType Type => TestCaseType.Positive;
-
 
         public IEnumerator Run(Player player, ITestCaseReporter reporter)
         {
