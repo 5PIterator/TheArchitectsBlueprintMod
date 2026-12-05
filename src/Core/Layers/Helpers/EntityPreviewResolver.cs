@@ -15,7 +15,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
         public TryDrawEntityPreview? TryDraw { get; init; }
     }
 
-    /// <summary>Inputs for drawing a payload entity at its copied origin cell.</summary>
+    /// <summary>Inputs for drawing a payload entity at its captured origin cell.</summary>
     internal readonly struct PreviewEntityDrawArgs
     {
         public PreviewDrawContext Ctx { get; init; }
@@ -37,39 +37,46 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             [PayloadEntityNames.HatRack] = new() { TryDraw = EntityPreviewStrategies.TryDrawPlayerDoll },
         };
 
-        /// <summary>Draws an origin marker, then any matching content overlay for the payload entity.</summary>
+        /// <summary>Draws rich content when possible, otherwise a type marker; rich draws get a companion type marker.</summary>
         public static bool TryDraw(in PreviewEntityDrawArgs args)
         {
-            // --- Always mark the origin cell; chests/signs stop there, display TEs continue to content.
+            // --- Content first; type marker labels rich overlays and stands alone when content is absent.
 
             string fullName = args.Entity.FullName;
             if (string.IsNullOrEmpty(fullName))
                 return false;
 
-            bool drew = EntityPreviewStrategies.TryDrawOriginMarker(in args);
+            if (TryDrawContentOverlay(in args))
+                return EntityPreviewStrategies.TryDrawTypeMarker(in args, soleMarker: false);
 
-            // Chests and signs are inventory/text sidecars with no content overlay.
+            return EntityPreviewStrategies.TryDrawTypeMarker(in args, soleMarker: true);
+        }
+
+        /// <summary>Attempts named, tag-shape, or generic TE content drawing without origin markers.</summary>
+        private static bool TryDrawContentOverlay(in PreviewEntityDrawArgs args)
+        {
+            // --- Chests/signs have no content overlay; dolls use ByName only (not a bare items tag).
+
+            string fullName = args.Entity.FullName;
             if (fullName == PayloadEntityNames.Chest || fullName == PayloadEntityNames.Sign)
-                return drew;
+                return false;
 
             if (ByName.TryGetValue(fullName, out EntityPreviewHandler handler) && handler.TryDraw is not null)
-                return handler.TryDraw(in args) || drew;
+                return handler.TryDraw(in args);
 
             TagCompound? data = args.Entity.Data;
-            if (data is { Count: > 0 })
+            if (data is { Count: > 0 }
+                && data.ContainsKey("item")
+                && EntityPreviewStrategies.TryDrawItemOverlay(in args))
             {
-                if (data.ContainsKey("item") && EntityPreviewStrategies.TryDrawItemOverlay(in args))
-                    return true;
-
-                if (data.ContainsKey("items") && EntityPreviewStrategies.TryDrawPlayerDoll(in args))
-                    return true;
+                return true;
             }
 
             // Only claimed Terraria (or future adapter) FullNames may ConstructFromBase and LoadData.
             if (!CompatibilityRegistry.Claims(fullName))
-                return drew;
+                return false;
 
-            return EntityPreviewStrategies.TryDrawGenericTileEntity(in args) || drew;
+            return EntityPreviewStrategies.TryDrawGenericTileEntity(in args);
         }
     }
 }

@@ -136,7 +136,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
 
         public override void DrawPass(in PreviewDrawContext ctx)
         {
-            // --- Payload sidecars get marker + content; live hosts under the projection get markers only.
+            // --- Payload sidecars get content+pin or type icon; live hosts under the projection get icons.
 
             var covered = new HashSet<Point>();
             IReadOnlyList<PayloadEntity>? entities = ctx.Entities;
@@ -175,7 +175,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
         }
 
         /// <summary>
-        /// Draws live chest/sign/TE origin markers for a cached world blit that omitted world-origin passes.
+        /// Draws live chest/sign/TE badges for a cached world blit that omitted world-origin passes.
         /// </summary>
         public static void DrawLiveHostMarkers(
             SpriteBatch sb,
@@ -212,14 +212,14 @@ namespace TheArchitectsBlueprintMod.Core.Layers
                 RestoreSpriteBatch(in ctx);
         }
 
-        /// <summary>Marks live entity hosts under the visible footprint that are not already covered.</summary>
+        /// <summary>Draws live entity-host badges under the visible footprint that are not already covered.</summary>
         private static void DrawLiveHosts(
             in PreviewDrawContext ctx,
             int worldOriginX,
             int worldOriginY,
             HashSet<Point>? covered)
         {
-            // --- Scan world chests/signs/TEs in the visible world bounds only.
+            // --- Scan world chests/signs/TEs; badge from FullName only (no inventory/text peek).
 
             var worldBounds = new Rectangle(
                 worldOriginX + ctx.MinX,
@@ -236,15 +236,13 @@ namespace TheArchitectsBlueprintMod.Core.Layers
                 if (covered is not null && !covered.Add(new Point(relX, relY)))
                     continue;
 
-                var args = new PreviewEntityDrawArgs
-                {
-                    Ctx = ctx,
-                    Entity = new PayloadEntity(new Point(relX, relY), host.FullName),
-                    OriginCell = default,
-                    RelX = relX,
-                    RelY = relY,
-                };
-                EntityPreviewStrategies.TryDrawOriginMarker(in args);
+                EntityPreviewStrategies.TryDrawLiveEntityBadge(
+                    in ctx,
+                    relX,
+                    relY,
+                    host.FullName,
+                    host.WorldX,
+                    host.WorldY);
             }
         }
 
