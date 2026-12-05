@@ -27,6 +27,7 @@ namespace TheArchitectsBlueprintMod.Core
         private const string KeyMetadata = "metadata";
         private const string KeyPayload = "payload";
         private const string KeyEntities = "entities";
+        private const string KeyModsLoaded = "modsLoaded";
         private const string KeyLegacyCells = "cells";
         private const string KeyCellBody = "c";
         private const string KeyThumbnailPng = "thumbnailPng";
@@ -170,8 +171,11 @@ namespace TheArchitectsBlueprintMod.Core
             TagIO.ToStream(BuildDocument(payload, meta), stream, compress: true);
         }
 
+        /// <summary>Writes a readable .tab.json mirror with compact nested modsLoaded, payload, and entities.</summary>
         public static void WriteJsonDocument(Stream stream, Payload payload, PayloadExportMetadata meta)
         {
+            // --- Strip thumbnail, build JObject, then emit the hybrid compact JSON shape.
+
             PayloadExportMetadata stripped = new(
                 meta.ProjectName,
                 meta.PlayerName,
@@ -183,7 +187,126 @@ namespace TheArchitectsBlueprintMod.Core
             TagCompound document = BuildDocument(payload, stripped);
             JObject json = TagCompoundToJObject(document);
             using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), bufferSize: 4096, leaveOpen: true);
-            writer.Write(json.ToString(Formatting.Indented));
+            WriteHybridCompactJson(writer, json);
+        }
+
+        /// <summary>Writes an indented document shell with minified modsLoaded and one compact object per payload/entity line.</summary>
+        private static void WriteHybridCompactJson(TextWriter writer, JObject root)
+        {
+            // --- Walk known root properties; compact only modsLoaded, payload, and entities.
+
+            writer.WriteLine("{");
+            bool first = true;
+
+            // Emit each root property with a leading comma on the previous line when needed.
+            void BeginProperty()
+            {
+                if (!first)
+                    writer.WriteLine(",");
+                first = false;
+            }
+
+            if (root.TryGetValue(KeyFormat, out JToken? format))
+            {
+                BeginProperty();
+                writer.Write($"  \"{KeyFormat}\": ");
+                WriteCompactToken(writer, format);
+            }
+
+            if (root.TryGetValue(KeySchemaVersion, out JToken? schema))
+            {
+                BeginProperty();
+                writer.Write($"  \"{KeySchemaVersion}\": ");
+                WriteCompactToken(writer, schema);
+            }
+
+            if (root.TryGetValue(KeyMetadata, out JToken? metaToken) && metaToken is JObject meta)
+            {
+                BeginProperty();
+                writer.Write($"  \"{KeyMetadata}\": ");
+                WriteHybridMetadata(writer, meta, indent: 2);
+            }
+
+            if (root.TryGetValue(KeyPayload, out JToken? payloadToken) && payloadToken is JArray payloadArray)
+            {
+                BeginProperty();
+                writer.Write($"  \"{KeyPayload}\": ");
+                WriteCompactObjectArray(writer, payloadArray, indent: 2);
+            }
+
+            if (root.TryGetValue(KeyEntities, out JToken? entitiesToken) && entitiesToken is JArray entitiesArray)
+            {
+                BeginProperty();
+                writer.Write($"  \"{KeyEntities}\": ");
+                WriteCompactObjectArray(writer, entitiesArray, indent: 2);
+            }
+
+            writer.WriteLine();
+            writer.Write("}");
+        }
+
+        /// <summary>Writes metadata with indented properties and a single-line minified modsLoaded array.</summary>
+        private static void WriteHybridMetadata(TextWriter writer, JObject meta, int indent)
+        {
+            // --- Indent each property line; minify modsLoaded (and other simple values) with Formatting.None.
+
+            string pad = new string(' ', indent);
+            string inner = new string(' ', indent + 2);
+            writer.WriteLine("{");
+
+            bool first = true;
+            foreach (JProperty prop in meta.Properties())
+            {
+                if (!first)
+                    writer.WriteLine(",");
+                first = false;
+
+                writer.Write(inner);
+                writer.Write('"');
+                writer.Write(prop.Name);
+                writer.Write("\": ");
+                WriteCompactToken(writer, prop.Value);
+            }
+
+            writer.WriteLine();
+            writer.Write(pad);
+            writer.Write('}');
+        }
+
+        /// <summary>Writes a JSON array of objects with one minified object per line.</summary>
+        private static void WriteCompactObjectArray(TextWriter writer, JArray array, int indent)
+        {
+            // --- Open the array, stream each element as Formatting.None, then close at the parent indent.
+
+            string pad = new string(' ', indent);
+            string inner = new string(' ', indent + 2);
+            writer.WriteLine("[");
+
+            using (var jsonWriter = new JsonTextWriter(writer) { Formatting = Formatting.None, CloseOutput = false })
+            {
+                for (int i = 0; i < array.Count; i++)
+                {
+                    writer.Write(inner);
+                    array[i].WriteTo(jsonWriter);
+                    jsonWriter.Flush();
+                    if (i < array.Count - 1)
+                        writer.Write(',');
+                    writer.WriteLine();
+                }
+            }
+
+            writer.Write(pad);
+            writer.Write(']');
+        }
+
+        /// <summary>Writes a JToken with no added whitespace.</summary>
+        private static void WriteCompactToken(TextWriter writer, JToken token)
+        {
+            // --- Stream the token through a non-closing JsonTextWriter so values stay minified.
+
+            using var jsonWriter = new JsonTextWriter(writer) { Formatting = Formatting.None, CloseOutput = false };
+            token.WriteTo(jsonWriter);
+            jsonWriter.Flush();
         }
 
         public static bool TryReadJsonDocument(string json, out Payload payload, out PayloadDocumentInfo info, out string? error)
@@ -324,14 +447,22 @@ namespace TheArchitectsBlueprintMod.Core
                 entries.Add(new Payload.Entry(new Point(x, y), cell));
             }
 
-            payload = Payload.FromSparse(entries, info.Width, info.Height, ReadEntities(root, info.Width, info.Height));
+            payload = Payload.FromSparse(
+                entries,
+                info.Width,
+                info.Height,
+                ReadEntities(root, info.Width, info.Height, info.ModsLoaded));
             return payload.IsDefined;
         }
 
         /// <summary>Reads the optional schema-5 entities list; missing/empty yields no entities.</summary>
-        private static PayloadEntity[] ReadEntities(TagCompound root, int width, int height)
+        private static PayloadEntity[] ReadEntities(
+            TagCompound root,
+            int width,
+            int height,
+            IReadOnlyList<string>? modsLoaded)
         {
-            // --- Parse (x,y,n,d) tags and sanitize against document bounds.
+            // --- Parse (x,y,n,d) tags and sanitize against document bounds using document modsLoaded.
 
             if (!root.ContainsKey(KeyEntities))
                 return [];
@@ -368,7 +499,7 @@ namespace TheArchitectsBlueprintMod.Core
                 entities.Add(new PayloadEntity(new Point(x, y), name, data));
             }
 
-            return PayloadEntityCapture.Sanitize(entities, width, height);
+            return PayloadEntityCopy.Sanitize(entities, width, height, modsLoaded);
         }
 
         public static bool TryReadDocumentInfo(Stream stream, out PayloadDocumentInfo info, out string? error)
@@ -756,7 +887,7 @@ namespace TheArchitectsBlueprintMod.Core
                 tag["terrariaVersion"] = meta.TerrariaVersion;
 
             if (meta.ModsLoaded is { Count: > 0 })
-                tag["modsLoaded"] = meta.ModsLoaded;
+                tag[KeyModsLoaded] = meta.ModsLoaded;
 
             if (meta.ThumbnailPng is { Length: > 0 })
                 tag[KeyThumbnailPng] = meta.ThumbnailPng;
@@ -773,9 +904,9 @@ namespace TheArchitectsBlueprintMod.Core
             int height = metaTag.ContainsKey("height") ? metaTag.GetInt("height") : 0;
 
             IReadOnlyList<string>? modsLoaded = null;
-            if (metaTag.ContainsKey("modsLoaded"))
+            if (metaTag.ContainsKey(KeyModsLoaded))
             {
-                IList<string> mods = metaTag.GetList<string>("modsLoaded");
+                IList<string> mods = metaTag.GetList<string>(KeyModsLoaded);
                 if (mods is { Count: > 0 })
                     modsLoaded = new List<string>(mods);
             }
@@ -875,124 +1006,11 @@ namespace TheArchitectsBlueprintMod.Core
             return first.ContainsKey("TileType") || first.ContainsKey("WallType");
         }
 
-        private static JObject TagCompoundToJObject(TagCompound tag)
-        {
-            var obj = new JObject();
-            foreach (KeyValuePair<string, object> pair in tag)
-                obj[pair.Key] = TagValueToJToken(pair.Value);
-            return obj;
-        }
+        private static JObject TagCompoundToJObject(TagCompound tag) =>
+            (JObject)NbtTagValues.ToJson(tag);
 
-        private static JToken TagValueToJToken(object value)
-        {
-            switch (value)
-            {
-                case string s:
-                    return s;
-                case int i:
-                    return i;
-                case float f:
-                    return f;
-                case double d:
-                    return d;
-                case bool b:
-                    return b;
-                case byte b:
-                    return b;
-                case short s:
-                    return s;
-                case long l:
-                    return l;
-                case TagCompound compound:
-                    return TagCompoundToJObject(compound);
-                case IList<string> strings:
-                {
-                    var array = new JArray();
-                    for (int i = 0; i < strings.Count; i++)
-                        array.Add(strings[i]);
-                    return array;
-                }
-                case IList<int> ints:
-                {
-                    var array = new JArray();
-                    for (int i = 0; i < ints.Count; i++)
-                        array.Add(ints[i]);
-                    return array;
-                }
-                case IList<TagCompound> tags:
-                {
-                    var array = new JArray();
-                    for (int i = 0; i < tags.Count; i++)
-                        array.Add(TagCompoundToJObject(tags[i]));
-                    return array;
-                }
-                default:
-                    return JValue.CreateNull();
-            }
-        }
-
-        private static TagCompound JObjectToTagCompound(JObject obj)
-        {
-            var tag = new TagCompound();
-            foreach (JProperty property in obj.Properties())
-            {
-                object? converted = JTokenToTagValue(property.Value);
-                if (converted is not null)
-                    tag[property.Name] = converted;
-            }
-
-            return tag;
-        }
-
-        private static object? JTokenToTagValue(JToken token)
-        {
-            return token.Type switch
-            {
-                JTokenType.String => token.Value<string>(),
-                JTokenType.Integer => token.Value<int>(),
-                JTokenType.Float => token.Value<float>(),
-                JTokenType.Boolean => token.Value<bool>(),
-                JTokenType.Object => JObjectToTagCompound((JObject)token),
-                JTokenType.Array => JArrayToTagList((JArray)token),
-                _ => null,
-            };
-        }
-
-        private static object JArrayToTagList(JArray array)
-        {
-            if (array.Count == 0)
-                return new List<TagCompound>();
-
-            if (array[0] is JObject)
-            {
-                var compounds = new List<TagCompound>(array.Count);
-                foreach (JToken item in array)
-                {
-                    if (item is JObject obj)
-                        compounds.Add(JObjectToTagCompound(obj));
-                }
-
-                return compounds;
-            }
-
-            if (array[0].Type == JTokenType.String)
-            {
-                var strings = new List<string>(array.Count);
-                foreach (JToken item in array)
-                    strings.Add(item.Type == JTokenType.String ? item.Value<string>() ?? string.Empty : item.ToString());
-                return strings;
-            }
-
-            if (array[0].Type == JTokenType.Integer)
-            {
-                var ints = new List<int>(array.Count);
-                foreach (JToken item in array)
-                    ints.Add(item.Type == JTokenType.Integer ? item.Value<int>() : 0);
-                return ints;
-            }
-
-            return new List<TagCompound>();
-        }
+        private static TagCompound JObjectToTagCompound(JObject obj) =>
+            NbtTagValues.FromJson(obj) as TagCompound ?? [];
 
         private static bool TryGetInt32(TagCompound tag, string key, out int value)
         {

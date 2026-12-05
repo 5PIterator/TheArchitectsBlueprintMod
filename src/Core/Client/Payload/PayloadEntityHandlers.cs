@@ -9,27 +9,22 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using TheArchitectsBlueprintMod.Core.Compat;
 using TheArchitectsBlueprintMod.Core.TileMapping;
 using TheArchitectsBlueprintMod.Debug;
 
 namespace TheArchitectsBlueprintMod.Core
 {
     /// <summary>
-    /// Per-kind capture/apply behavior. <see cref="PayloadEntityHandlers.Resolve"/> fills null members from Generic.
-    /// </summary>
-    internal readonly struct PayloadEntityHandler
-    {
-        public Func<TileEntity, TagCompound?>? CaptureTe { get; init; }
-        public Func<TagCompound, TagCompound?>? Sanitize { get; init; }
-        public Func<int, int, TagCompound, bool>? Apply { get; init; }
-    }
-
-    /// <summary>
-    /// Default TileEntity path plus a FullName table of custom handlers (chest, sign, display doll).
+    /// Host lifecycle plus vanilla copy/sanitize/apply helpers used by <see cref="Compat.Adapters.TerrariaCopyPasteAdapter"/>.
+    /// Dispatch entry points route through <see cref="CompatibilityRegistry"/>.
     /// </summary>
     internal static class PayloadEntityHandlers
     {
         private const string LogCategory = "Paste";
+        private const string EntityCopyLog = "EntityCopy";
+        private const string EntityPasteLog = "EntityPaste";
+        private const int DisplayDollSlotCount = 8;
 
         private static readonly FieldInfo? DisplayDollItemsField = typeof(TEDisplayDoll).GetField(
             "_items",
@@ -37,55 +32,6 @@ namespace TheArchitectsBlueprintMod.Core
         private static readonly FieldInfo? DisplayDollDyesField = typeof(TEDisplayDoll).GetField(
             "_dyes",
             BindingFlags.Instance | BindingFlags.NonPublic);
-
-        /// <summary>Default path: exact ByPosition, SaveData/LoadData.</summary>
-        public static readonly PayloadEntityHandler Generic = new()
-        {
-            CaptureTe = CaptureGenericTileEntity,
-            Sanitize = ClampTagSize,
-            Apply = TryApplyGenericTileEntity,
-        };
-
-        private static readonly Dictionary<string, PayloadEntityHandler> ByName = new(StringComparer.Ordinal)
-        {
-            [PayloadEntityNames.Chest] = new()
-            {
-                Sanitize = SanitizeChestData,
-                Apply = TryApplyChestData,
-            },
-            [PayloadEntityNames.Sign] = new()
-            {
-                Sanitize = SanitizeSignData,
-                Apply = TryApplySignData,
-            },
-            [PayloadEntityNames.DisplayDoll] = new()
-            {
-                CaptureTe = CaptureDisplayDoll,
-            },
-        };
-
-        /// <summary>Returns the custom handler for <paramref name="fullName"/>, or the generic TileEntity path.</summary>
-        public static PayloadEntityHandler Resolve(string fullName)
-        {
-            // --- Table hit wins (null members filled from Generic); unknown names use the TE default.
-
-            if (!string.IsNullOrEmpty(fullName) && ByName.TryGetValue(fullName, out PayloadEntityHandler handler))
-                return OverlayGeneric(handler);
-            return Generic;
-        }
-
-        /// <summary>Copies Generic into any unset handler members.</summary>
-        private static PayloadEntityHandler OverlayGeneric(PayloadEntityHandler custom)
-        {
-            // --- Table row wins per member; Generic fills Find/Capture/Sanitize/Apply when omitted.
-
-            return new PayloadEntityHandler
-            {
-                CaptureTe = custom.CaptureTe ?? Generic.CaptureTe,
-                Sanitize = custom.Sanitize ?? Generic.Sanitize,
-                Apply = custom.Apply ?? Generic.Apply,
-            };
-        }
 
         /// <summary>One host table entry whose recorded origin lies inside a world rectangle.</summary>
         public readonly struct HostAtOrigin
@@ -145,7 +91,7 @@ namespace TheArchitectsBlueprintMod.Core
                 if (te is null)
                     continue;
 
-                string? name = PayloadEntityCapture.TryGetTileEntityFullName(te);
+                string? name = PayloadEntityCopy.TryGetTileEntityFullName(te);
                 if (string.IsNullOrEmpty(name))
                     continue;
 
@@ -182,7 +128,7 @@ namespace TheArchitectsBlueprintMod.Core
             if (!TileEntity.ByPosition.TryGetValue(new Point16(worldX, worldY), out TileEntity? te) || te is null)
                 return false;
 
-            string? name = PayloadEntityCapture.TryGetTileEntityFullName(te);
+            string? name = PayloadEntityCopy.TryGetTileEntityFullName(te);
             if (string.IsNullOrEmpty(name))
                 return false;
 
@@ -199,10 +145,10 @@ namespace TheArchitectsBlueprintMod.Core
             TryGetLiveFullName(worldX, worldY, out string liveName)
             && string.Equals(liveName, fullName, StringComparison.Ordinal);
 
-        /// <summary>Captures chest items and name into a payload tag.</summary>
-        public static TagCompound? CaptureChest(Chest chest)
+        /// <summary>Copies chest items and name into a payload tag.</summary>
+        public static TagCompound? CopyChest(Chest chest)
         {
-            // --- Sparse non-empty slots plus optional custom name, capped for security.
+            // --- Sparse identity slots plus optional custom name, capped for security.
 
             var tag = new TagCompound();
 
@@ -212,35 +158,17 @@ namespace TheArchitectsBlueprintMod.Core
             if (!string.IsNullOrEmpty(name))
                 tag["name"] = name;
 
-            var items = new List<TagCompound>();
-            Item[] slots = chest.item;
-            int limit = Math.Min(slots.Length, PayloadEntityLimits.MaxChestItemSlots);
-            for (int slot = 0; slot < limit; slot++)
-            {
-                Item item = slots[slot];
-                if (item is null || item.IsAir || item.stack <= 0)
-                    continue;
-
-                int stack = Math.Clamp(item.stack, 1, PayloadEntityLimits.MaxStackPerSlot);
-                var entry = new TagCompound
-                {
-                    ["slot"] = slot,
-                    ["item"] = ContentNameResolver.GetItemName(item.type),
-                    ["stack"] = stack,
-                };
-                if (item.prefix != 0)
-                    entry["prefix"] = (int)item.prefix;
-                items.Add(entry);
-            }
-
-            if (items.Count > 0)
+            List<TagCompound>? items = SaveIdentityInventory(
+                chest.item,
+                PayloadEntityLimits.MaxChestItemSlots);
+            if (items is not null)
                 tag["items"] = items;
 
             return tag.Count > 0 ? tag : null;
         }
 
-        /// <summary>Captures non-empty sign text into a payload tag.</summary>
-        public static TagCompound? CaptureSign(Sign sign)
+        /// <summary>Copies non-empty sign text into a payload tag.</summary>
+        public static TagCompound? CopySign(Sign sign)
         {
             // --- Store trimmed text when non-empty.
 
@@ -253,39 +181,80 @@ namespace TheArchitectsBlueprintMod.Core
             return new TagCompound { ["text"] = text };
         }
 
-        /// <summary>Captures TileEntity data using the kind handler, or generic SaveData.</summary>
-        public static TagCompound? CaptureTileEntity(TileEntity te, string fullName)
+        /// <summary>Copies TileEntity data through the compatibility registry.</summary>
+        public static TagCompound? CopyTileEntity(TileEntity te, string fullName, CompatibilityContext? ctx = null)
         {
-            // --- Custom CaptureTe when registered; otherwise SaveData into a fresh tag.
+            // --- Bind FullName onto a session context, then dispatch Copy.
 
-            PayloadEntityHandler handler = Resolve(fullName);
-            if (handler.CaptureTe is not null)
-                return handler.CaptureTe(te);
-
-            return Generic.CaptureTe!(te);
+            CompatibilityContext context = ctx ?? CompatibilityRegistry.CreateSessionContext(CompatibilityPhase.Copy);
+            context.Phase = CompatibilityPhase.Copy;
+            context.FullName = fullName;
+            context.LiveTileEntity = te;
+            return CompatibilityRegistry.DispatchCopy(context, te);
         }
 
-        /// <summary>Sanitizes payload entity data using the kind handler, or a byte-size cap.</summary>
-        public static TagCompound? Sanitize(string fullName, TagCompound? data)
+        /// <summary>Sanitizes payload entity data through the compatibility registry.</summary>
+        public static TagCompound? Sanitize(string fullName, TagCompound? data, IReadOnlyList<string>? modsLoaded = null)
         {
-            // --- Drop empty tags; dispatch to handler Sanitize when present.
+            // --- Drop empty tags; otherwise dispatch Sanitize with document or session mods.
 
             if (data is null || data.Count == 0)
                 return null;
 
-            PayloadEntityHandler handler = Resolve(fullName);
-            Func<TagCompound, TagCompound?> sanitize = handler.Sanitize ?? Generic.Sanitize!;
-            return sanitize(data);
+            CompatibilityContext context = CompatibilityRegistry.CreateSessionContext(CompatibilityPhase.Sanitize, modsLoaded);
+            context.FullName = fullName;
+            return CompatibilityRegistry.DispatchSanitize(context, data);
         }
 
-        /// <summary>Applies payload data using the kind handler, or generic TileEntity.LoadData.</summary>
-        public static bool TryApply(string fullName, int worldX, int worldY, TagCompound data)
+        /// <summary>Applies payload data through the compatibility registry.</summary>
+        public static bool TryApply(string fullName, int worldX, int worldY, TagCompound data, IReadOnlyList<string>? modsLoaded = null)
         {
-            // --- Handler Apply if registered; otherwise LoadData + TileEntitySharing.
+            // --- Bind FullName and dispatch Place; applied result comes from the claiming adapter.
 
-            PayloadEntityHandler handler = Resolve(fullName);
-            Func<int, int, TagCompound, bool> apply = handler.Apply ?? Generic.Apply!;
-            return apply(worldX, worldY, data);
+            CompatibilityContext context = CompatibilityRegistry.CreateSessionContext(CompatibilityPhase.Paste, modsLoaded);
+            context.FullName = fullName;
+            return CompatibilityRegistry.DispatchPaste(context, worldX, worldY, data);
+        }
+
+        /// <summary>Vanilla copy path: DisplayDoll custom inventory, else generic SaveData.</summary>
+        internal static TagCompound? CopyVanillaTileEntity(TileEntity te, string fullName)
+        {
+            // --- DisplayDoll bypasses SaveData; all other FullNames use generic SaveData.
+
+            if (string.Equals(fullName, PayloadEntityNames.DisplayDoll, StringComparison.Ordinal))
+                return CopyDisplayDoll(te);
+
+            return CopyGenericTileEntity(te);
+        }
+
+        /// <summary>Vanilla sanitize path for Chest, Sign, DisplayDoll, or generic TE tags.</summary>
+        internal static TagCompound? SanitizeVanilla(string fullName, TagCompound data)
+        {
+            // --- Switch on synthetic/vanilla FullNames; unknown names use generic TE sanitize.
+
+            if (string.Equals(fullName, PayloadEntityNames.Chest, StringComparison.Ordinal))
+                return SanitizeChestData(data);
+            if (string.Equals(fullName, PayloadEntityNames.Sign, StringComparison.Ordinal))
+                return SanitizeSignData(data);
+            if (string.Equals(fullName, PayloadEntityNames.DisplayDoll, StringComparison.Ordinal))
+                return SanitizeDisplayDollData(data);
+
+            return SanitizeGenericTileEntityData(data);
+        }
+
+        /// <summary>Vanilla apply path for Chest, Sign, DisplayDoll, or generic LoadData.</summary>
+        internal static bool ApplyVanilla(string fullName, int worldX, int worldY, TagCompound data)
+        {
+            // --- Switch on synthetic/vanilla FullNames; unknown names use generic TE LoadData.
+
+            if (string.Equals(fullName, PayloadEntityNames.Chest, StringComparison.Ordinal))
+                return TryApplyChestData(worldX, worldY, data);
+            if (string.Equals(fullName, PayloadEntityNames.Sign, StringComparison.Ordinal))
+                return TryApplySignData(worldX, worldY, data);
+            if (string.Equals(fullName, PayloadEntityNames.DisplayDoll, StringComparison.Ordinal))
+                return TryApplyDisplayDoll(worldX, worldY, data);
+
+            return TryApplyGenericTileEntity(worldX, worldY, data);
         }
 
         /// <summary>Removes a chest, sign, or TileEntity host at exact world coordinates.</summary>
@@ -408,6 +377,348 @@ namespace TheArchitectsBlueprintMod.Core
             };
         }
 
+        /// <summary>Builds a sparse identity slot tag from a live inventory item.</summary>
+        internal static bool TrySaveIdentitySlot(Item item, int slot, out TagCompound entry)
+        {
+            // --- Emit name/stack/prefix only; never GlobalItem data.
+
+            entry = null!;
+            if (item is null || item.IsAir || item.stack <= 0)
+                return false;
+
+            // Clamp stack and resolve a portable content name.
+            int stack = Math.Clamp(item.stack, 1, PayloadEntityLimits.MaxStackPerSlot);
+            entry = new TagCompound
+            {
+                ["slot"] = slot,
+                ["item"] = ContentNameResolver.GetItemName(item.type),
+                ["stack"] = stack,
+            };
+            if (item.prefix != 0)
+                entry["prefix"] = (int)item.prefix;
+            return true;
+        }
+
+        /// <summary>Saves non-air inventory slots as sparse identity tags up to <paramref name="maxSlots"/>.</summary>
+        internal static List<TagCompound>? SaveIdentityInventory(Item[]? inv, int maxSlots)
+        {
+            // --- Walk occupied slots and emit identity tags; omit empty inventories.
+
+            if (inv is null || inv.Length == 0 || maxSlots <= 0)
+                return null;
+
+            var list = new List<TagCompound>();
+            int limit = Math.Min(inv.Length, maxSlots);
+            for (int slot = 0; slot < limit; slot++)
+            {
+                if (!TrySaveIdentitySlot(inv[slot], slot, out TagCompound entry))
+                    continue;
+                list.Add(entry);
+            }
+
+            return list.Count > 0 ? list : null;
+        }
+
+        /// <summary>Sanitizes a sparse identity inventory, converting legacy ItemIO slots when needed.</summary>
+        internal static List<TagCompound>? SanitizeIdentityInventory(
+            IList<TagCompound> slots,
+            int maxSlots,
+            string listName)
+        {
+            // --- Keep resolvable identity slots; rewrite mod/id ItemIO blobs once.
+
+            var list = new List<TagCompound>();
+            var usedSlots = new HashSet<int>();
+            for (int i = 0; i < slots.Count && list.Count < maxSlots; i++)
+            {
+                TagCompound raw = slots[i];
+                if (!TryNormalizeIdentitySlot(raw, i, maxSlots, out TagCompound normalized, out int slot))
+                {
+                    TABLog.Warn(
+                        $"EntityCopy dropped {listName}[{i}] unresolved identity slot",
+                        EntityCopyLog);
+                    continue;
+                }
+
+                if (!usedSlots.Add(slot))
+                    continue;
+
+                list.Add(normalized);
+            }
+
+            return list.Count > 0 ? list : null;
+        }
+
+        /// <summary>Loads an identity slot tag into a memory Item without mutating the world.</summary>
+        internal static bool TryLoadIdentityItem(TagCompound entry, out Item item)
+        {
+            // --- Resolve name (or legacy ItemIO fields), then SetDefaults with stack/prefix.
+
+            item = null!;
+            if (!TryResolveIdentityFields(entry, out int itemType, out int stack, out int prefix) || itemType <= 0)
+                return false;
+
+            item = new Item();
+            item.SetDefaults(itemType);
+            if (item.IsAir)
+                return false;
+
+            item.stack = Math.Clamp(stack, 1, PayloadEntityLimits.MaxStackPerSlot);
+            if (prefix > 0)
+                item.Prefix(prefix);
+            return true;
+        }
+
+        /// <summary>Loads an identity-only ItemIO blob into a memory Item without mutating the world.</summary>
+        internal static bool TryLoadItemIOTag(TagCompound tag, out Item item)
+        {
+            // --- Single ItemIO.Load attempt; callers expect globalData already stripped at sanitize.
+
+            item = null!;
+            if (tag is null || tag.Count == 0)
+                return false;
+
+            NbtTagValues.PrepareForLoader(tag);
+            try
+            {
+                item = ItemIO.Load(tag);
+            }
+            catch (Exception ex)
+            {
+                TABLog.Warn(
+                    $"EntityPreview NBT item load failed: {ex.Message}",
+                    "EntityPreview");
+                item = null!;
+                return false;
+            }
+
+            return item is { IsAir: false };
+        }
+
+        /// <summary>Normalizes one inventory entry to identity form (name/stack/prefix/slot).</summary>
+        private static bool TryNormalizeIdentitySlot(
+            TagCompound raw,
+            int indexFallback,
+            int maxSlots,
+            out TagCompound normalized,
+            out int slot)
+        {
+            // --- Prefer existing item name; else resolve legacy ItemIO identity fields.
+
+            normalized = null!;
+            slot = ReadSlotIndex(raw, indexFallback);
+            if (slot < 0 || slot >= maxSlots)
+                return false;
+
+            if (!TryResolveIdentityFields(raw, out int itemType, out int stack, out int prefix) || itemType <= 0)
+                return false;
+
+            string itemName = ContentNameResolver.GetItemName(itemType);
+            if (string.IsNullOrWhiteSpace(itemName) || ContentNameResolver.ResolveItem(itemName) is null)
+                return false;
+
+            normalized = new TagCompound
+            {
+                ["slot"] = slot,
+                ["item"] = itemName,
+                ["stack"] = Math.Clamp(stack, 1, PayloadEntityLimits.MaxStackPerSlot),
+            };
+            if (prefix > 0)
+                normalized["prefix"] = prefix;
+            return true;
+        }
+
+        /// <summary>Resolves type/stack/prefix from an identity slot or legacy ItemIO tag.</summary>
+        private static bool TryResolveIdentityFields(
+            TagCompound tag,
+            out int itemType,
+            out int stack,
+            out int prefix)
+        {
+            // --- Identity name first; fall back to ItemIO mod/id/name fields.
+
+            itemType = 0;
+            stack = ReadTagInt(tag, "stack", 1);
+            prefix = ReadTagInt(tag, "prefix", 0);
+
+            // Chest/doll identity slots store a portable content name under "item".
+            if (tag.ContainsKey("item") && tag["item"] is string itemName && !string.IsNullOrWhiteSpace(itemName))
+            {
+                if (ContentNameResolver.ResolveItem(itemName) is int id && id > 0)
+                {
+                    itemType = id;
+                    return true;
+                }
+
+                return false;
+            }
+
+            return TryResolveItemTypeFromTag(tag, out itemType) && itemType > 0;
+        }
+
+        /// <summary>Resolves an item type from ItemIO mod+id, mod+name, or legacy item name keys.</summary>
+        private static bool TryResolveItemTypeFromTag(TagCompound tag, out int itemType)
+        {
+            // --- Prefer numeric id with mod namespace, then FullName / search name.
+
+            itemType = 0;
+            if (tag.ContainsKey("mod") && tag.ContainsKey("id"))
+            {
+                string? mod = tag.GetString("mod");
+                int id = ReadTagInt(tag, "id", 0);
+                if (string.Equals(mod, "Terraria", StringComparison.OrdinalIgnoreCase) && id > 0)
+                {
+                    itemType = id;
+                    return itemType < ItemLoader.ItemCount;
+                }
+
+                if (!string.IsNullOrEmpty(mod) && tag.ContainsKey("name"))
+                {
+                    string? name = tag.GetString("name");
+                    if (!string.IsNullOrEmpty(name) && ContentNameResolver.ResolveItem($"{mod}/{name}") is int modId)
+                    {
+                        itemType = modId;
+                        return true;
+                    }
+
+                    if (!string.IsNullOrEmpty(name) && ContentNameResolver.ResolveItem($"{mod}:{name}") is int modIdColon)
+                    {
+                        itemType = modIdColon;
+                        return true;
+                    }
+                }
+            }
+
+            if (tag.ContainsKey("mod") && tag.ContainsKey("name"))
+            {
+                string? mod = tag.GetString("mod");
+                string? name = tag.GetString("name");
+                if (!string.IsNullOrEmpty(mod) && !string.IsNullOrEmpty(name))
+                {
+                    if (ContentNameResolver.ResolveItem($"{mod}/{name}") is int bySlash)
+                    {
+                        itemType = bySlash;
+                        return true;
+                    }
+
+                    if (ContentNameResolver.ResolveItem($"{mod}:{name}") is int byColon)
+                    {
+                        itemType = byColon;
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Rewrites an ItemIO item blob to identity-only Save output (no globalData).</summary>
+        internal static bool TryRewriteIdentityItemIO(
+            TagCompound raw,
+            out TagCompound rewritten,
+            out string? dropReason)
+        {
+            // --- Strip globalData, resolve type, SetDefaults, ItemIO.Save with clean numeric types.
+
+            rewritten = null!;
+            dropReason = null;
+            if (raw is null || raw.Count == 0)
+            {
+                dropReason = "emptyTag";
+                return false;
+            }
+
+            // Load without GlobalItem fields so JSON-widened globals cannot throw.
+            Item? loaded = null;
+            TagCompound stripped = CloneWithoutGlobalData(raw);
+            NbtTagValues.PrepareForLoader(stripped);
+            try
+            {
+                Item candidate = ItemIO.Load(stripped);
+                if (candidate is { IsAir: false })
+                    loaded = candidate;
+            }
+            catch (Exception ex)
+            {
+                TABLog.Warn(
+                    $"EntityCopy NBT item load failed: {ex.Message}",
+                    EntityCopyLog);
+                loaded = null;
+            }
+
+            // Fall back to type/stack/prefix when the stripped tag still cannot load.
+            if (loaded is null)
+            {
+                if (!TryResolveItemTypeFromTag(raw, out int itemType) || itemType <= 0)
+                {
+                    dropReason = "unresolvedItem";
+                    return false;
+                }
+
+                loaded = new Item();
+                loaded.SetDefaults(itemType);
+                if (loaded.IsAir)
+                {
+                    dropReason = "unresolvedItem";
+                    return false;
+                }
+
+                loaded.stack = Math.Clamp(ReadTagInt(raw, "stack", 1), 1, PayloadEntityLimits.MaxStackPerSlot);
+                int prefix = ReadTagInt(raw, "prefix", 0);
+                if (prefix > 0)
+                    loaded.Prefix(prefix);
+            }
+            else if (loaded.stack > PayloadEntityLimits.MaxStackPerSlot)
+            {
+                loaded.stack = PayloadEntityLimits.MaxStackPerSlot;
+            }
+
+            try
+            {
+                rewritten = CloneWithoutGlobalData(ItemIO.Save(loaded));
+                return rewritten.Count > 0;
+            }
+            catch (Exception ex)
+            {
+                dropReason = ex.GetType().Name;
+                return false;
+            }
+        }
+
+        /// <summary>Clones a tag without the globalData list so fragile GlobalItem fields are dropped.</summary>
+        private static TagCompound CloneWithoutGlobalData(TagCompound source)
+        {
+            // --- Shallow-copy every key except globalData.
+
+            var clone = new TagCompound();
+            foreach (KeyValuePair<string, object> pair in source)
+            {
+                if (string.Equals(pair.Key, "globalData", StringComparison.Ordinal))
+                    continue;
+                clone[pair.Key] = pair.Value;
+            }
+
+            return clone;
+        }
+
+        /// <summary>Reads a non-negative int from a tag key that may be stored as several numeric types.</summary>
+        private static int ReadTagInt(TagCompound tag, string key, int fallback)
+        {
+            // --- JSON import widens integers to int; ItemIO may use byte/short.
+
+            if (!tag.ContainsKey(key))
+                return fallback;
+
+            return tag[key] switch
+            {
+                int i => i,
+                short s => s,
+                byte b => b,
+                long l => (int)l,
+                _ => fallback,
+            };
+        }
+
         /// <summary>Clears live chest, sign, or TileEntity contents at exact world coordinates.</summary>
         public static bool TryWipe(string fullName, int worldX, int worldY)
         {
@@ -460,7 +771,7 @@ namespace TheArchitectsBlueprintMod.Core
             if (TryFind(fullName, worldX, worldY))
                 return true;
 
-            return TryPlaceTileEntityHost(fullName, worldX, worldY);
+            return TryPasteTileEntityHost(fullName, worldX, worldY);
         }
 
         /// <summary>Ensures a Main.chest entry exists at exact x/y, ignoring live tile type.</summary>
@@ -644,7 +955,7 @@ namespace TheArchitectsBlueprintMod.Core
         }
 
         /// <summary>Creates a TileEntity record at exact coordinates, allowing ghosts when Place rejects the tile.</summary>
-        private static bool TryPlaceTileEntityHost(string fullName, int worldX, int worldY)
+        private static bool TryPasteTileEntityHost(string fullName, int worldX, int worldY)
         {
             // --- Prefer typed Place; force-register when ValidTile rejects a ghost origin.
 
@@ -654,7 +965,7 @@ namespace TheArchitectsBlueprintMod.Core
             Point16 key = new(worldX, worldY);
             if (TileEntity.ByPosition.TryGetValue(key, out TileEntity? existing) && existing is not null)
             {
-                string? existingName = PayloadEntityCapture.TryGetTileEntityFullName(existing);
+                string? existingName = PayloadEntityCopy.TryGetTileEntityFullName(existing);
                 if (string.Equals(existingName, fullName, StringComparison.Ordinal))
                     return true;
             }
@@ -668,7 +979,7 @@ namespace TheArchitectsBlueprintMod.Core
                     PayloadEntityNames.WeaponsRack => TEWeaponsRack.Place(worldX, worldY),
                     PayloadEntityNames.HatRack => TEHatRack.Place(worldX, worldY),
                     PayloadEntityNames.FoodPlatter => TEFoodPlatter.Place(worldX, worldY),
-                    _ => TryPlaceModOrGenericTileEntity(fullName, worldX, worldY),
+                    _ => TryPasteModOrGenericTileEntity(fullName, worldX, worldY),
                 };
 
                 if (placedId >= 0)
@@ -693,7 +1004,7 @@ namespace TheArchitectsBlueprintMod.Core
         }
 
         /// <summary>Places a mod TileEntity via ModContent when the vanilla Place switch does not apply.</summary>
-        private static int TryPlaceModOrGenericTileEntity(string fullName, int worldX, int worldY)
+        private static int TryPasteModOrGenericTileEntity(string fullName, int worldX, int worldY)
         {
             // --- ModTileEntity.Place registers the host at the payload origin.
 
@@ -756,7 +1067,7 @@ namespace TheArchitectsBlueprintMod.Core
         }
 
         /// <summary>Serializes a TileEntity via SaveData, omitting an empty tag.</summary>
-        private static TagCompound? CaptureGenericTileEntity(TileEntity te)
+        private static TagCompound? CopyGenericTileEntity(TileEntity te)
         {
             // --- SaveData into a fresh tag; omit when empty.
 
@@ -768,76 +1079,163 @@ namespace TheArchitectsBlueprintMod.Core
         /// <summary>Loads TagCompound data onto the TileEntity at exact coordinates and shares it.</summary>
         private static bool TryApplyGenericTileEntity(int worldX, int worldY, TagCompound data)
         {
-            // --- ByPosition lookup at the payload origin only.
+            // --- ByPosition lookup; catch LoadData failures so one bad TE does not throw into paste.
 
             Point16 key = new(worldX, worldY);
             if (!TileEntity.ByPosition.TryGetValue(key, out TileEntity? te) || te is null)
                 return false;
 
-            te.LoadData(data);
+            NbtTagValues.PrepareForLoader(data);
+            try
+            {
+                te.LoadData(data);
+            }
+            catch (Exception ex)
+            {
+                TABLog.Warn(
+                    $"EntityPaste TE LoadData failed world=({worldX},{worldY}) type={te.GetType().Name}: "
+                    + $"{ex.GetType().Name}: {ex.Message}",
+                    EntityPasteLog);
+                return false;
+            }
+
             if (Main.netMode == NetmodeID.Server)
                 NetMessage.SendData(MessageID.TileEntitySharing, -1, -1, null, te.ID, key.X, key.Y);
 
             return true;
         }
 
-        private static TagCompound? CaptureDisplayDoll(TileEntity te)
+        private static TagCompound? CopyDisplayDoll(TileEntity te)
         {
-            // --- Read private inventories, then emit PlayerIO-compatible items/dyes lists for LoadData.
+            // --- Read private inventories, then emit chest-style identity items/dyes lists.
 
             if (te is not TEDisplayDoll doll)
-                return CaptureGenericTileEntity(te);
+                return CopyGenericTileEntity(te);
 
             Item[]? items = DisplayDollItemsField?.GetValue(doll) as Item[];
             Item[]? dyes = DisplayDollDyesField?.GetValue(doll) as Item[];
             if (items is null && dyes is null)
             {
                 TABLog.Warn(
-                    "EntityCapture DisplayDoll reflection miss: _items/_dyes fields unavailable",
-                    "EntityCapture");
+                    "EntityCopy DisplayDoll reflection miss: _items/_dyes fields unavailable",
+                    EntityCopyLog);
                 return null;
             }
 
             var tag = new TagCompound();
-            List<TagCompound>? itemTags = SaveFullInventory(items);
+            List<TagCompound>? itemTags = SaveIdentityInventory(items, DisplayDollSlotCount);
             if (itemTags is not null)
                 tag["items"] = itemTags;
 
-            List<TagCompound>? dyeTags = SaveFullInventory(dyes);
+            List<TagCompound>? dyeTags = SaveIdentityInventory(dyes, DisplayDollSlotCount);
             if (dyeTags is not null)
                 tag["dyes"] = dyeTags;
 
             return tag.Count > 0 ? tag : null;
         }
 
-        private static List<TagCompound>? SaveFullInventory(Item[]? inv)
+        /// <summary>Sanitizes DisplayDoll items/dyes lists to identity slots, converting legacy ItemIO.</summary>
+        private static TagCompound? SanitizeDisplayDollData(TagCompound data)
         {
-            // --- Sparse slot list: ItemIO.Save + slot index, compatible with PlayerIO.LoadInventory.
+            // --- Normalize each inventory slot to name/stack/prefix, then enforce the entity byte cap.
 
-            if (inv is null || inv.Length == 0)
-                return null;
-
-            var list = new List<TagCompound>();
-            for (int k = 0; k < inv.Length; k++)
+            var cleaned = new TagCompound();
+            if (data.ContainsKey("items") && data["items"] is IList<TagCompound> items)
             {
-                Item item = inv[k];
-                if (item is null || item.IsAir)
-                    continue;
-
-                TagCompound itemTag = ItemIO.Save(item);
-                if (itemTag.Count == 0)
-                    continue;
-
-                itemTag.Set("slot", (short)k);
-                list.Add(itemTag);
+                List<TagCompound>? normalized = SanitizeIdentityInventory(
+                    items,
+                    DisplayDollSlotCount,
+                    "items");
+                if (normalized is not null)
+                    cleaned["items"] = normalized;
             }
 
-            return list.Count > 0 ? list : null;
+            if (data.ContainsKey("dyes") && data["dyes"] is IList<TagCompound> dyes)
+            {
+                List<TagCompound>? normalized = SanitizeIdentityInventory(
+                    dyes,
+                    DisplayDollSlotCount,
+                    "dyes");
+                if (normalized is not null)
+                    cleaned["dyes"] = normalized;
+            }
+
+            return cleaned.Count > 0 ? ClampTagSize(cleaned) : null;
+        }
+
+        /// <summary>Applies identity DisplayDoll inventory tags into reflected _items/_dyes after wipe.</summary>
+        private static bool TryApplyDisplayDoll(int worldX, int worldY, TagCompound data)
+        {
+            // --- Per-slot identity load into live arrays; skip failures so other slots still place.
+
+            Point16 key = new(worldX, worldY);
+            if (!TileEntity.ByPosition.TryGetValue(key, out TileEntity? te) || te is not TEDisplayDoll)
+                return false;
+
+            Item[]? items = DisplayDollItemsField?.GetValue(te) as Item[];
+            Item[]? dyes = DisplayDollDyesField?.GetValue(te) as Item[];
+            if (items is null && dyes is null)
+            {
+                TABLog.Warn(
+                    $"EntityPaste DisplayDoll reflection miss world=({worldX},{worldY})",
+                    EntityPasteLog);
+                return false;
+            }
+
+            // Wipe first so unlisted slots do not survive the override.
+            WipeInventoryField(te, DisplayDollItemsField);
+            WipeInventoryField(te, DisplayDollDyesField);
+
+            bool wrote = false;
+            if (items is not null && data.ContainsKey("items") && data["items"] is IList<TagCompound> itemSlots)
+                wrote |= ApplyIdentityInventory(items, itemSlots, worldX, worldY, "items");
+
+            if (dyes is not null && data.ContainsKey("dyes") && data["dyes"] is IList<TagCompound> dyeSlots)
+                wrote |= ApplyIdentityInventory(dyes, dyeSlots, worldX, worldY, "dyes");
+
+            if (Main.netMode == NetmodeID.Server)
+                NetMessage.SendData(MessageID.TileEntitySharing, -1, -1, null, te.ID, key.X, key.Y);
+
+            // Empty identity inventories still count as a successful wipe-only apply.
+            return wrote || (!data.ContainsKey("items") && !data.ContainsKey("dyes"));
+        }
+
+        /// <summary>Writes identity Item slots into a live inventory array, logging per-slot load misses.</summary>
+        private static bool ApplyIdentityInventory(
+            Item[] dest,
+            IList<TagCompound> slots,
+            int worldX,
+            int worldY,
+            string listName)
+        {
+            // --- Best-effort identity load with logging; skip out-of-range or unresolved slots.
+
+            bool wrote = false;
+            for (int i = 0; i < slots.Count; i++)
+            {
+                TagCompound tag = slots[i];
+                int slot = ReadSlotIndex(tag, i);
+                if (slot < 0 || slot >= dest.Length)
+                    continue;
+
+                if (!TryLoadIdentityItem(tag, out Item loaded))
+                {
+                    TABLog.Warn(
+                        $"EntityPaste DisplayDoll load miss world=({worldX},{worldY}) {listName} slot={slot}",
+                        EntityPasteLog);
+                    continue;
+                }
+
+                dest[slot] = loaded;
+                wrote = true;
+            }
+
+            return wrote;
         }
 
         private static TagCompound? SanitizeChestData(TagCompound data)
         {
-            // --- Keep capped name and validated sparse slots; drop empty chest tags.
+            // --- Keep capped name and validated sparse identity slots; drop empty chest tags.
 
             var cleaned = new TagCompound();
 
@@ -852,30 +1250,11 @@ namespace TheArchitectsBlueprintMod.Core
 
             if (data.ContainsKey("items") && data["items"] is IList<TagCompound> items)
             {
-                var itemList = new List<TagCompound>();
-                var usedSlots = new HashSet<int>();
-                for (int i = 0; i < items.Count && itemList.Count < PayloadEntityLimits.MaxChestItemSlots; i++)
-                {
-                    TagCompound entry = items[i];
-                    int slot = ReadSlotIndex(entry, itemList.Count);
-                    if (slot < 0 || slot >= PayloadEntityLimits.MaxChestItemSlots || !usedSlots.Add(slot))
-                        continue;
-                    string itemName = entry.GetString("item");
-                    if (string.IsNullOrWhiteSpace(itemName) || ContentNameResolver.ResolveItem(itemName) is null)
-                        continue;
-                    int stack = Math.Clamp(entry.GetInt("stack"), 1, PayloadEntityLimits.MaxStackPerSlot);
-                    var outEntry = new TagCompound
-                    {
-                        ["slot"] = slot,
-                        ["item"] = itemName,
-                        ["stack"] = stack,
-                    };
-                    if (entry.ContainsKey("prefix"))
-                        outEntry["prefix"] = entry.GetInt("prefix");
-                    itemList.Add(outEntry);
-                }
-
-                if (itemList.Count > 0)
+                List<TagCompound>? itemList = SanitizeIdentityInventory(
+                    items,
+                    PayloadEntityLimits.MaxChestItemSlots,
+                    "chest.items");
+                if (itemList is not null)
                     cleaned["items"] = itemList;
             }
 
@@ -892,8 +1271,44 @@ namespace TheArchitectsBlueprintMod.Core
             return string.IsNullOrEmpty(text) ? null : new TagCompound { ["text"] = text };
         }
 
-        private static TagCompound? ClampTagSize(TagCompound data)
+        /// <summary>Rewrites a nested ItemIO item blob to identity-only form, then enforces the entity byte cap.</summary>
+        private static TagCompound? SanitizeGenericTileEntityData(TagCompound data)
         {
+            // --- TEItemFrame-style d.item must stay ItemIO-shaped for LoadData, without globalData.
+
+            TagCompound working = data;
+            if (data.ContainsKey("item") && data["item"] is TagCompound itemTag)
+            {
+                if (!TryRewriteIdentityItemIO(itemTag, out TagCompound rewritten, out string? dropReason))
+                {
+                    TABLog.Warn(
+                        $"EntityCopy TE dropped uncertified item reason={dropReason ?? "unknown"}",
+                        EntityCopyLog);
+                    working = new TagCompound();
+                    foreach (KeyValuePair<string, object> pair in data)
+                    {
+                        if (string.Equals(pair.Key, "item", StringComparison.Ordinal))
+                            continue;
+                        working[pair.Key] = pair.Value;
+                    }
+                }
+                else
+                {
+                    working = new TagCompound();
+                    foreach (KeyValuePair<string, object> pair in data)
+                        working[pair.Key] = pair.Value;
+                    working["item"] = rewritten;
+                }
+            }
+
+            return working.Count > 0 ? ClampTagSize(working) : null;
+        }
+
+        /// <summary>Drops entity data whose compressed TagIO size exceeds the per-entity byte cap.</summary>
+        internal static TagCompound? ClampTagSize(TagCompound data)
+        {
+            // --- Serialize with compression and compare against MaxDataTagBytes.
+
             try
             {
                 using var ms = new System.IO.MemoryStream();
@@ -953,22 +1368,15 @@ namespace TheArchitectsBlueprintMod.Core
                 if (slot < 0 || slot >= chest.item.Length || slot >= PayloadEntityLimits.MaxChestItemSlots)
                     continue;
 
-                string itemName = entry.GetString("item");
-                int? itemId = ContentNameResolver.ResolveItem(itemName);
-                if (itemId is null or <= 0)
+                if (!TryLoadIdentityItem(entry, out Item loaded))
                 {
-                    TABLog.Warn($"EntityApply chest slot={slot} unresolved item={itemName}", LogCategory);
+                    TABLog.Warn(
+                        $"EntityApply chest slot={slot} unresolved item={entry.GetString("item")}",
+                        LogCategory);
                     continue;
                 }
 
-                int stack = Math.Clamp(entry.GetInt("stack"), 1, PayloadEntityLimits.MaxStackPerSlot);
-                int prefix = entry.ContainsKey("prefix") ? entry.GetInt("prefix") : 0;
-
-                Item item = chest.item[slot] ??= new Item();
-                item.SetDefaults(itemId.Value);
-                item.stack = stack;
-                if (prefix > 0)
-                    item.Prefix(prefix);
+                chest.item[slot] = loaded;
 
                 if (Main.netMode == NetmodeID.Server)
                     NetMessage.SendData(MessageID.SyncChestItem, -1, -1, null, chestIndex, slot);

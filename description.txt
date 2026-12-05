@@ -1,4 +1,4 @@
-Capture a region of your world, refine which tiles belong in the build, and paste a ghost copy elsewhere using materials from your inventory and nearby chests.
+Copy a region of your world, refine which tiles belong in the build, and paste a ghost copy elsewhere using materials from your inventory and nearby chests.
 
 - Select, include/exclude, copy, and paste structures with tiered sticks and wands
 - All-in-one Architect's Stencil for the full workflow
@@ -6,5 +6,7 @@ Capture a region of your world, refine which tiles belong in the build, and past
 - Optional cut/paste: clear the source and reuse those materials first
 - Works on the fullscreen map and in multiplayer (host runs pastes)
 
-Pre-release 0.0.2 — see README and docs/ for full guides. Rotate/mirror, remote sharing, and the Architect's Blueprint endgame item are on the roadmap.
-EXPERIMENTAL: This mod is in early development and may have bugs, incomplete features and performance issues. Please report any problems on the GitHub issues page.
+Pre-release 0.2.1 — see README and docs/ for full guides.
+Experimental: This mod is still in development. Expect unfinished features bugs, performance issues and mod incompatibility.
+This is my first mod, so please report any issues you find on the github page.
+https://github.com/5PIterator/TheArchitectsBlueprintMod

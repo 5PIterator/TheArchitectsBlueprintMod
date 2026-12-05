@@ -11,6 +11,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
 using TheArchitectsBlueprintMod.Core;
+using TheArchitectsBlueprintMod.Debug;
 using TheArchitectsBlueprintMod.UI.Preview;
 
 namespace TheArchitectsBlueprintMod.Core.Layers
@@ -22,10 +23,13 @@ namespace TheArchitectsBlueprintMod.Core.Layers
         private const int WeaponsRackMaxSize = 40;
         private const int DisplayDollArmorSlots = 8;
         private const int HatRackSlots = 2;
+        private const int MaxPreviewLoadWarnKeys = 256;
+        private const string PreviewLogCategory = "EntityPreview";
 
         private static Player? _dollPlayer;
         private static Item[]? _armorScratch;
         private static Item[]? _dyeScratch;
+        private static readonly HashSet<string> PreviewLoadWarnKeys = new(StringComparer.Ordinal);
 
         /// <summary>True when this pass invoked PlayerRenderer and the sprite batch must be restored.</summary>
         public static bool UsedPlayerRenderer { get; private set; }
@@ -38,52 +42,226 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             UsedPlayerRenderer = false;
         }
 
-        /// <summary>Draws a small diamond origin marker centered in the entity relative cell.</summary>
-        public static bool TryDrawOriginMarker(in PreviewEntityDrawArgs args)
+        private const float CompanionMarkerMaxSize = 8f;
+        private const float SoleMarkerMaxSize = 12f;
+
+        /// <summary>Draws a type marker (item icon or color+shape glyph) at the entity origin cell.</summary>
+        public static bool TryDrawTypeMarker(in PreviewEntityDrawArgs args, bool soleMarker)
         {
-            // --- Rotate a compact square 45° at the cell center so the origin reads as a point.
+            // --- Resolve FullName → marker, then draw at the origin cell center.
 
             PreviewDrawContext ctx = args.Ctx;
-            Texture2D pixel = TextureAssets.MagicPixel.Value;
-            var src = new Rectangle(0, 0, 1, 1);
             float cell = PreviewDrawContext.TilePixelSize;
-            float cellSize = cell * ctx.Scale;
-            Vector2 center = ctx.ToScreen(new Vector2(
+            Vector2 cellCenter = ctx.ToScreen(new Vector2(
                 (args.RelX + 0.5f) * cell,
                 (args.RelY + 0.5f) * cell));
 
-            // ~7 world pixels across (~half a tile diagonal lobe), scaled with the preview.
-            float diamond = Math.Max(3f, cellSize * 0.45f);
-            float outline = diamond + Math.Max(2f, ctx.Scale * 2f);
-
-            Color fill = ctx.Tint;
-            fill.A = (byte)Math.Clamp(140, 0, 255);
-            Color border = ctx.Tint;
-            border.A = (byte)Math.Clamp(Math.Max((int)ctx.Tint.A, 200), 0, 255);
-
-            // Outline diamond behind the fill.
-            ctx.SpriteBatch.Draw(
-                pixel,
-                center,
-                src,
-                border,
-                MathHelper.PiOver4,
-                new Vector2(0.5f, 0.5f),
-                new Vector2(outline, outline),
-                SpriteEffects.None,
-                0f);
-            ctx.SpriteBatch.Draw(
-                pixel,
-                center,
-                src,
-                fill,
-                MathHelper.PiOver4,
-                new Vector2(0.5f, 0.5f),
-                new Vector2(diamond, diamond),
-                SpriteEffects.None,
-                0f);
-
+            EntityTypeMarker marker = EntityPreviewIconResolve.ResolveMarker(in args);
+            DrawTypeMarkerAt(in ctx, cellCenter, in marker, soleMarker);
             return true;
+        }
+
+        /// <summary>Draws a live-host type marker using FullName and the world host tile.</summary>
+        public static bool TryDrawLiveEntityBadge(
+            in PreviewDrawContext ctx,
+            int relX,
+            int relY,
+            string fullName,
+            int worldX,
+            int worldY)
+        {
+            // --- Live markers skip rich content; always draw a sole type marker from FullName.
+
+            if (string.IsNullOrEmpty(fullName))
+                return false;
+
+            float cell = PreviewDrawContext.TilePixelSize;
+            Vector2 cellCenter = ctx.ToScreen(new Vector2(
+                (relX + 0.5f) * cell,
+                (relY + 0.5f) * cell));
+
+            EntityTypeMarker marker = EntityPreviewIconResolve.ResolveLiveMarker(fullName, worldX, worldY);
+            DrawTypeMarkerAt(in ctx, cellCenter, in marker, soleMarker: true);
+            return true;
+        }
+
+        /// <summary>Draws an item icon or glyph marker at the given screen position.</summary>
+        private static void DrawTypeMarkerAt(
+            in PreviewDrawContext ctx,
+            Vector2 cellCenter,
+            in EntityTypeMarker marker,
+            bool soleMarker)
+        {
+            // --- Item icons use vanilla textures; glyphs use MagicPixel primitives.
+
+            float maxSize = (soleMarker ? SoleMarkerMaxSize : CompanionMarkerMaxSize) * ctx.Scale;
+            if (marker.IsItemIcon)
+            {
+                DrawItemIconAt(in ctx, cellCenter, marker.ItemType, maxSize);
+                return;
+            }
+
+            DrawGlyphAt(in ctx, cellCenter, marker.Shape, marker.Color, maxSize);
+        }
+
+        /// <summary>Draws a small transparent item icon with no backing plate.</summary>
+        private static void DrawItemIconAt(
+            in PreviewDrawContext ctx,
+            Vector2 cellCenter,
+            int itemType,
+            float maxSize)
+        {
+            // --- Direct item texture draw so the icon stays transparent and fits inside one tile.
+
+            var item = new Item();
+            item.SetDefaults(itemType);
+            if (item.IsAir)
+                item.SetDefaults(ItemID.Chest);
+
+            Main.GetItemDrawFrame(item.type, out Texture2D texture, out Rectangle frame);
+            float scale = 1f;
+            if (frame.Width > maxSize || frame.Height > maxSize)
+                scale = frame.Width <= frame.Height ? maxSize / frame.Height : maxSize / frame.Width;
+            scale *= item.scale;
+
+            Color color = ctx.Tint;
+            float lightScale = 1f;
+            ItemSlot.GetItemLight(ref color, ref lightScale, item);
+            scale *= lightScale;
+
+            Vector2 origin = new(frame.Width / 2f, frame.Height / 2f);
+            ctx.SpriteBatch.Draw(
+                texture,
+                cellCenter,
+                frame,
+                color,
+                0f,
+                origin,
+                scale,
+                SpriteEffects.None,
+                0f);
+            if (item.color != default)
+            {
+                ctx.SpriteBatch.Draw(
+                    texture,
+                    cellCenter,
+                    frame,
+                    item.GetColor(ctx.Tint),
+                    0f,
+                    origin,
+                    scale,
+                    SpriteEffects.None,
+                    0f);
+            }
+        }
+
+        /// <summary>Draws a filled color+shape glyph with a dark outline at the cell center.</summary>
+        private static void DrawGlyphAt(
+            in PreviewDrawContext ctx,
+            Vector2 cellCenter,
+            EntityMarkerShape shape,
+            Color fill,
+            float maxSize)
+        {
+            // --- Outline slightly larger than the fill so markers stay readable on any tint.
+
+            float size = Math.Max(3f, maxSize * 0.85f);
+            float outlinePad = Math.Max(1f, ctx.Scale * 1.5f);
+            Color border = new Color(20, 20, 24, fill.A);
+
+            DrawGlyphShape(in ctx, cellCenter, shape, border, size + outlinePad);
+            DrawGlyphShape(in ctx, cellCenter, shape, fill, size);
+        }
+
+        /// <summary>Draws one filled glyph shape using MagicPixel primitives.</summary>
+        private static void DrawGlyphShape(
+            in PreviewDrawContext ctx,
+            Vector2 center,
+            EntityMarkerShape shape,
+            Color color,
+            float size)
+        {
+            // --- Approximate each shape with axis-aligned or rotated 1x1 pixel quads.
+
+            switch (shape)
+            {
+                case EntityMarkerShape.Diamond:
+                    DrawPixelQuad(in ctx, center, color, size, size, MathHelper.PiOver4);
+                    break;
+
+                case EntityMarkerShape.Square:
+                    DrawPixelQuad(in ctx, center, color, size, size, 0f);
+                    break;
+
+                case EntityMarkerShape.Circle:
+                    DrawPixelQuad(in ctx, center, color, size, size, 0f);
+                    DrawPixelQuad(in ctx, center, color, size, size, MathHelper.PiOver4);
+                    break;
+
+                case EntityMarkerShape.Triangle:
+                    DrawTriangleGlyph(in ctx, center, color, size);
+                    break;
+
+                case EntityMarkerShape.Plus:
+                    float bar = size * 0.35f;
+                    DrawPixelQuad(in ctx, center, color, size, bar, 0f);
+                    DrawPixelQuad(in ctx, center, color, bar, size, 0f);
+                    break;
+
+                case EntityMarkerShape.Hexagon:
+                    DrawPixelQuad(in ctx, center, color, size * 0.85f, size * 0.85f, 0f);
+                    DrawPixelQuad(in ctx, center, color, size, size, MathHelper.PiOver4);
+                    break;
+
+                default:
+                    DrawPixelQuad(in ctx, center, color, size, size, MathHelper.PiOver4);
+                    break;
+            }
+        }
+
+        /// <summary>Draws an upward triangle as stacked horizontal MagicPixel bars.</summary>
+        private static void DrawTriangleGlyph(
+            in PreviewDrawContext ctx,
+            Vector2 center,
+            Color color,
+            float size)
+        {
+            // --- Wider bars toward the bottom form a filled triangle silhouette.
+
+            int layers = Math.Max(4, (int)(size / 1.5f));
+            float layerHeight = size / layers;
+            float top = center.Y - size * 0.5f;
+            for (int i = 0; i < layers; i++)
+            {
+                float t = (i + 1) / (float)layers;
+                float width = Math.Max(1f, size * t);
+                float y = top + (i + 0.5f) * layerHeight;
+                DrawPixelQuad(in ctx, new Vector2(center.X, y), color, width, layerHeight + 0.5f, 0f);
+            }
+        }
+
+        /// <summary>Draws a centered MagicPixel quad with optional rotation.</summary>
+        private static void DrawPixelQuad(
+            in PreviewDrawContext ctx,
+            Vector2 center,
+            Color color,
+            float width,
+            float height,
+            float rotation)
+        {
+            // --- Unit pixel scaled to width/height; origin at pixel center.
+
+            Texture2D pixel = TextureAssets.MagicPixel.Value;
+            ctx.SpriteBatch.Draw(
+                pixel,
+                center,
+                new Rectangle(0, 0, 1, 1),
+                color,
+                rotation,
+                new Vector2(0.5f, 0.5f),
+                new Vector2(width, height),
+                SpriteEffects.None,
+                0f);
         }
 
         /// <summary>Draws a single displayed item using vanilla tile-type anchors, or a 16,16 fallback.</summary>
@@ -126,7 +304,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             return true;
         }
 
-        /// <summary>Draws a mannequin or hat-rack dummy player from FrameX and captured inventories.</summary>
+        /// <summary>Draws a mannequin or hat-rack dummy player from FrameX and copied inventories.</summary>
         public static bool TryDrawPlayerDoll(in PreviewEntityDrawArgs args)
         {
             // --- Load items/dyes when present, then draw a cached dummy player like TEDisplayDoll.Draw.
@@ -178,12 +356,16 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             TagCompound? data = args.Entity.Data;
             if (data is { Count: > 0 })
             {
+                NbtTagValues.PrepareForLoader(data);
                 try
                 {
                     te.LoadData(data);
                 }
-                catch
+                catch (Exception ex)
                 {
+                    WarnPreviewLoadOnce(
+                        $"{args.Entity.FullName}|{ex.Message}",
+                        $"EntityPreview NBT load failed {args.Entity.FullName}: {ex.Message}");
                     return false;
                 }
             }
@@ -269,7 +451,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
                 ctx.SpriteBatch.Draw(texture, pos, frame, item.GetColor(ctx.Tint), 0f, origin, scale * ctx.Scale, effects, 0f);
         }
 
-        /// <summary>Draws the two hat-rack dummy heads using captured hat and dye slots.</summary>
+        /// <summary>Draws the two hat-rack dummy heads using copied hat and dye slots.</summary>
         private static bool TryDrawHatRack(in PreviewEntityDrawArgs args)
         {
             // --- Two invisible doll passes, matching TEHatRack.Draw offsets and facing.
@@ -405,7 +587,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             }
         }
 
-        /// <summary>Loads ItemIO items and dyes lists from a payload tag when those keys exist.</summary>
+        /// <summary>Loads identity items and dyes lists from a payload tag when those keys exist.</summary>
         private static void TryLoadInventories(TagCompound? data, Item[] items, Item[] dyes)
         {
             // --- Empty d is valid: the dummy body still draws without clothes.
@@ -422,14 +604,14 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             }
             catch
             {
-                // Leave slots empty when the tag is not an ItemIO inventory.
+                // Leave slots empty when the tag is not an identity inventory.
             }
         }
 
-        /// <summary>Applies sparse ItemIO slot compounds onto a pre-sized item array.</summary>
+        /// <summary>Applies sparse identity slot compounds onto a pre-sized item array.</summary>
         private static void LoadInventorySlots(Item[] dest, IList<TagCompound> slots)
         {
-            // --- Each compound is ItemIO.Save plus a slot index, matching capture and PlayerIO lists.
+            // --- Per-slot best-effort identity load; failures log once.
 
             for (int i = 0; i < slots.Count; i++)
             {
@@ -438,19 +620,21 @@ namespace TheArchitectsBlueprintMod.Core.Layers
                 if (slot < 0 || slot >= dest.Length)
                     continue;
 
-                Item loaded = ItemIO.Load(tag);
-                if (loaded is null || loaded.IsAir)
+                if (!PayloadEntityHandlers.TryLoadIdentityItem(tag, out Item loaded))
+                {
+                    WarnPreviewLoadOnce($"slot={slot}");
                     continue;
+                }
 
                 dest[slot] = loaded;
             }
         }
 
-        /// <summary>Reads an ItemIO <c>slot</c> index stored as short or int, or the list index when omitted.</summary>
+        /// <summary>Reads an identity <c>slot</c> index stored as short or int, or the list index when omitted.</summary>
         private static int TryReadSlotIndex(TagCompound tag, int fallback) =>
             PayloadEntityHandlers.ReadSlotIndex(tag, fallback);
 
-        /// <summary>Loads a non-air item from an ItemIO <c>item</c> compound on the entity tag.</summary>
+        /// <summary>Loads a non-air item from an identity-only ItemIO <c>item</c> compound on the entity tag.</summary>
         private static bool TryLoadSingleItem(TagCompound? data, out Item item)
         {
             // --- Require a compound ItemIO blob; skip air and malformed tags.
@@ -459,16 +643,29 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             if (data is null || !data.ContainsKey("item") || data["item"] is not TagCompound itemTag)
                 return false;
 
-            try
+            if (!PayloadEntityHandlers.TryLoadItemIOTag(itemTag, out item))
             {
-                item = ItemIO.Load(itemTag);
-            }
-            catch
-            {
+                WarnPreviewLoadOnce("singleItem");
                 return false;
             }
 
             return item is { IsAir: false };
+        }
+
+        /// <summary>Logs one EntityPreview warn per distinct key to avoid per-frame spam.</summary>
+        private static void WarnPreviewLoadOnce(string key, string? message = null)
+        {
+            // --- Cap the set so long sessions cannot grow without bound.
+
+            if (PreviewLoadWarnKeys.Count >= MaxPreviewLoadWarnKeys)
+                PreviewLoadWarnKeys.Clear();
+
+            if (!PreviewLoadWarnKeys.Add(key))
+                return;
+
+            TABLog.Warn(
+                message ?? $"EntityPreview item load miss {key}",
+                PreviewLogCategory);
         }
 
         /// <summary>Creates a detached TileEntity instance from a payload FullName without placing it in the world.</summary>

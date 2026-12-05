@@ -8,7 +8,7 @@ TAB is a Terraria mod that allows players to copy and paste structures using the
 - **Selection:** An instance of a Blueprint, acting as a selected region of the world that TAB will consider as a source of tiles to copy.
 - **Projection:** An instance of a Blueprint, acting as a movable ghost of a Selection that TAB will consider as a target of tiles to paste.
 
-**CUT**: When enabled on a projection, a paste also clears tiles in that projection's source capture area, so the operation behaves like a move instead of a duplicate (`Projection.CutSource` / `PastingOperation.ApplySourceClear`).
+**CUT**: When enabled on a projection, a paste also clears tiles in that projection's source copy area, so the operation behaves like a move instead of a duplicate (`Projection.CutSource` / `PastingOperation.ApplySourceClear`).
 
 ## Internal vs dedicated actions
 
@@ -30,12 +30,12 @@ TAB is a Terraria mod that allows players to copy and paste structures using the
   - There is a single projection type; optional cut is not a separate “Cut Projection.”
 - **PASTE:** Starts the pasting process for a Projection under the cursor. (Blue/Sapphire/V)
   - Uses the player’s inventory or an inventory adjacent to the Blueprint or Projection.
-  - Clears tiles in the **target** area according to paste rules, then fills from inventory. If **CUT** is on for that projection, the paste pipeline also clears the **source capture area**.
+  - Clears tiles in the **target** area according to paste rules, then fills from inventory. If **CUT** is on for that projection, the paste pipeline also clears the **source copy area**.
 - **CUT** (per projection, optional): **Target UX** — toggle with an interactive control on the projection overlay. **Current build** — see Temporary implementation below.
 
 ## Action and accent colors
 
-Source of truth: `src/Core/Client/ArchitectVisualPalette.cs`.
+Source of truth: `src/UI/Style/Palette.cs`.
 
 | Affordance | Color | Gem / accent | Notes |
 |------------|-------|--------------|-------|
@@ -117,7 +117,7 @@ Source of truth: `src/Core/Client/ArchitectVisualPalette.cs`.
 
 ### DEBUG STICK — debug helpers (not a player progression tool)
 
-- Right click: Action wheel — CUT (toggle `CutSource` on the projection under the cursor), STP (stepped paste). Debug builds also get TST (scenario tests).
+- Right click: Action wheel — CUT (toggle `CutSource` on the projection under the cursor), STP (stepped paste). Debug builds also get TST (Test Cases).
 
 ### ARCHITECT'S HAND / ARCHITECT'S BLUEPRINT
 
@@ -127,15 +127,15 @@ Source of truth: `src/Core/Client/ArchitectVisualPalette.cs`.
 
 ## Architect Mode
 
-Camera Mode–style session (`src/Core/Client/ArchitectMode/`): equip-page tab, HUD suppression, dedicated toolbar, and its own input pipeline. Held sticks/wands do not fire while the session is open.
+Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Architect/`): equip-page tab, HUD suppression, dedicated toolbar, fullscreen-map interaction, TmodGUI hosting, overlays, toolbox, and action wheel. Held sticks/wands do not fire while the session is open.
 
 **Entry:** Equip-page tab (inventory open) when `ArchitectModePlayer.CanAccessArchitectGui` is true (Hand equipped or Blueprint unlock). Esc / inventory key exits.
 
 **Toolbar:** payload browser, print manifest, PIN, SET, Include/Exclude toggle, COPY, PASTE, CUT toggle, exit. RESET is not a toolbar slot (right-click still cancels/resets per the selected action).
 
-**Map:** Fullscreen map tool interaction only works while Architect Mode is active. With Mode off, map overlays can still render, but held items cannot edit on the map.
+**Map:** Fullscreen map tool interaction only works while Architect Mode is active (`ArchitectSystem.TryGetCursorTile`). With Mode off, map overlays can still render, but held items cannot edit on the map.
 
-**World toolbox** (`ProjectionToolboxControl`): payload browser + print manifest + CUT toggle on the frontmost defined selection or projection. Hidden during Architect Mode and on the map.
+**World toolbox** (`ProjectionToolboxControl`, hosted by `ArchitectSystem`): payload browser + print manifest + CUT toggle on the frontmost defined selection or projection. Hidden during Architect Mode and on the map.
 
 ## Temporary implementation (current build)
 

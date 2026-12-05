@@ -52,8 +52,10 @@ namespace TheArchitectsBlueprintMod.Core
             if (!TryBuildLocalExecution(projection, out PasteExecutionContext execution, out rejectReason))
                 return false;
 
-            var policy = EffectivePastePolicy.Resolve(config, PasteClientHints.FromClientConfig());
-            return ExecutePaste(execution, policy, out rejectReason);
+            var hints = PasteClientHints.FromClientConfig();
+            var policy = EffectivePastePolicy.Resolve(config, hints);
+            var safeguards = EffectiveSafeguardPolicy.Resolve(config, hints);
+            return ExecutePaste(execution, policy, safeguards, out rejectReason);
         }
 
         /// <summary>
@@ -79,12 +81,16 @@ namespace TheArchitectsBlueprintMod.Core
         /// <summary>
         /// Validates and starts a paste operation on the authoritative execution side.
         /// </summary>
-        internal bool ExecutePaste(PasteExecutionContext execution, EffectivePastePolicy policy, out PasteRejectReason rejectReason)
+        internal bool ExecutePaste(
+            PasteExecutionContext execution,
+            EffectivePastePolicy policy,
+            EffectiveSafeguardPolicy safeguards,
+            out PasteRejectReason rejectReason)
         {
             rejectReason = PasteRejectReason.None;
             ArgumentNullException.ThrowIfNull(execution);
 
-            if (!ValidateForPasteExecution(execution, out rejectReason))
+            if (!ValidateForPasteExecution(execution, in safeguards, out rejectReason))
                 return false;
 
             var config = ModContent.GetInstance<PastingConfig>();
@@ -268,7 +274,7 @@ namespace TheArchitectsBlueprintMod.Core
         /// <summary>Removes an active operation and optionally notifies the owning multiplayer client that paste finished.</summary>
         private void RemoveOperationAt(int index, bool sendFinishedAck = true)
         {
-            // --- Capture correlation before Teardown clears client id; Finished ACK only on natural completion.
+            // --- Snapshot correlation before Teardown clears client id; Finished ACK only on natural completion.
 
             PastingOperation op = _operations[index];
             int owner = op.Execution.Owner;
@@ -361,7 +367,10 @@ namespace TheArchitectsBlueprintMod.Core
         }
 
         /// <summary>Authoritative validation before creating a paste operation.</summary>
-        private bool ValidateForPasteExecution(PasteExecutionContext execution, out PasteRejectReason rejectReason)
+        private bool ValidateForPasteExecution(
+            PasteExecutionContext execution,
+            in EffectiveSafeguardPolicy safeguards,
+            out PasteRejectReason rejectReason)
         {
             rejectReason = PasteRejectReason.None;
             ArgumentNullException.ThrowIfNull(execution);
@@ -373,7 +382,7 @@ namespace TheArchitectsBlueprintMod.Core
             }
 
             Player owner = Main.player[execution.Owner];
-            if (!BlueprintGuard.TryValidateIncludedTiles(owner, execution, out BlueprintGuardFailure guardFailure))
+            if (!BlueprintGuard.TryValidateIncludedTiles(owner, execution, in safeguards, out BlueprintGuardFailure guardFailure))
             {
                 rejectReason = BlueprintGuard.ToPasteRejectReason(guardFailure);
                 return false;
@@ -431,7 +440,8 @@ namespace TheArchitectsBlueprintMod.Core
             return true;
         }
 
-        private static (HashSet<int> TileIds, HashSet<int> WallIds) CollectTileAndWallIds(PasteExecutionContext execution)
+        /// <summary>Collects sparse payload tile and wall type ids for filtered interaction-map loads.</summary>
+        internal static (HashSet<int> TileIds, HashSet<int> WallIds) CollectTileAndWallIds(PasteExecutionContext execution)
         {
             var tileIds = new HashSet<int>();
             var wallIds = new HashSet<int>();
@@ -454,11 +464,21 @@ namespace TheArchitectsBlueprintMod.Core
                     if (InteractionMap.TryGetAlternateFurnitureTile(tileType, out int alternateTile))
                         tileIds.Add(alternateTile);
 
-                    // Include fake place targets so Echo rows stay available for filtered paste maps.
-                    int style = cell.ResolvePlacementStyle();
-                    InteractionEntry? entry = InteractionMapProvider.GetFirstTileInteraction((ushort)tileType, style);
-                    if (entry?.FakeId is int fakeId && fakeId > 0)
-                        tileIds.Add(fakeId);
+                    // Ambient rubble Echo counterparts are expanded in ItrStorage after the map loads.
+                    if (tileType == TileID.SmallPiles)
+                    {
+                        tileIds.Add(TileID.SmallPiles1x1Echo);
+                        tileIds.Add(TileID.SmallPiles2x1Echo);
+                    }
+                    else if (tileType == TileID.LargePiles)
+                        tileIds.Add(TileID.LargePilesEcho);
+                    else if (tileType == TileID.LargePiles2)
+                        tileIds.Add(TileID.LargePiles2Echo);
+                    else if (tileType == TileID.PlantDetritus)
+                    {
+                        tileIds.Add(TileID.PlantDetritus3x2Echo);
+                        tileIds.Add(TileID.PlantDetritus2x2Echo);
+                    }
                 }
 
                 if (cell.Wall.Type != WallID.None)
