@@ -103,7 +103,12 @@ namespace TheArchitectsBlueprintMod.Core
                 wallIds.UnionWith(opWalls);
             }
 
-            ItrStorage.PrepareForPaste(tileIds, wallIds);
+            if (!ItrStorage.PrepareForPaste(tileIds, wallIds))
+            {
+                rejectReason = PasteRejectReason.InteractionMap;
+                TABLog.Error("Paste refused because the interaction map did not load.", "Paste");
+                return false;
+            }
 
             var op = new PastingOperation(execution, config, policy)
             {
@@ -172,10 +177,32 @@ namespace TheArchitectsBlueprintMod.Core
                 if (!_operations[i].Execution.IsBoundTo(projection))
                     continue;
 
+                // Cancel path: classify as interrupted and skip Finished ACK (remote cancel sends Cancelled).
+                _operations[i].MarkInterrupted();
+                NotePasteEnded(_operations[i], completed: false);
                 TileExecutorSystem.UnregisterSession(_operations[i].EffectSession.OperationId);
                 _operations[i].Teardown();
                 _operations.RemoveAt(i);
                 break;
+            }
+        }
+
+        /// <summary>Stops every active paste operation (test cancel / session abort).</summary>
+        public void StopAllPastes()
+        {
+            // --- Interrupt each op from the end so RemoveOperationAt indices stay valid.
+
+            for (int i = _operations.Count - 1; i >= 0; i--)
+            {
+                PastingOperation op = _operations[i];
+                op.MarkInterrupted();
+                if (Main.netMode == NetmodeID.MultiplayerClient
+                    && op.Execution.ClientProjection is Projection projection)
+                {
+                    PasteNetworking.SendCancelIfPending(Mod, projection);
+                }
+
+                RemoveOperationAt(i, sendLifecycleAck: true);
             }
         }
 
@@ -237,12 +264,13 @@ namespace TheArchitectsBlueprintMod.Core
             for (int i = _operations.Count - 1; i >= 0; i--)
             {
                 var op = _operations[i];
-                if (DebugStepper.IsHoldingDebugStick(op.Context.Player))
+                if (DebugStepper.ManualStepping && DebugStepper.IsHoldingDebugStick(op.Context.Player))
                     continue;
 
                 if (op.Execution is null || !op.Execution.IsDefined)
                 {
                     TABLog.Debug("Paste ended: execution context became invalid during update", "Paste");
+                    op.MarkInterrupted();
                     RemoveOperationAt(i);
                     continue;
                 }
@@ -251,6 +279,7 @@ namespace TheArchitectsBlueprintMod.Core
                 {
                     TABLog.Debug($"Complete (sweep={op.Context.IsSweep})", "Paste");
                     TABLog.Debug("Paste ended: operation completed during update", "Paste");
+                    op.MarkCompleted();
                     RemoveOperationAt(i);
                     continue;
                 }
@@ -263,7 +292,18 @@ namespace TheArchitectsBlueprintMod.Core
                 anyStepped = true;
                 if (!keep)
                 {
-                    TABLog.Debug("Paste ended: step returned no more work", "Paste");
+                    // Step already classified Completed vs Interrupted.
+                    if (op.TerminalState == PasteTerminalState.Running)
+                    {
+                        if (op.IsCompleted)
+                            op.MarkCompleted();
+                        else
+                            op.MarkInterrupted();
+                    }
+
+                    TABLog.Debug(
+                        $"Paste ended: step returned no more work (terminal={op.TerminalState})",
+                        "Paste");
                     RemoveOperationAt(i);
                 }
             }
@@ -271,24 +311,71 @@ namespace TheArchitectsBlueprintMod.Core
             return anyStepped;
         }
 
-        /// <summary>Removes an active operation and optionally notifies the owning multiplayer client that paste finished.</summary>
-        private void RemoveOperationAt(int index, bool sendFinishedAck = true)
+        /// <summary>Removes an active operation and ACKs Finished or Cancelled based on terminal state.</summary>
+        private void RemoveOperationAt(int index, bool sendLifecycleAck = true)
         {
-            // --- Snapshot correlation before Teardown clears client id; Finished ACK only on natural completion.
+            // --- Snapshot correlation before Teardown; Finished only when Completed, else Cancelled.
 
             PastingOperation op = _operations[index];
             int owner = op.Execution.Owner;
             int correlationId = op.Execution.CorrelationId;
+            bool completed = op.TerminalState == PasteTerminalState.Completed
+                || (op.TerminalState == PasteTerminalState.Running && op.IsCompleted);
+
+            if (completed)
+                op.MarkCompleted();
+            else
+                op.MarkInterrupted();
+
+            NotePasteEnded(op, completed: completed);
 
             TileExecutorSystem.UnregisterSession(op.EffectSession.OperationId);
             op.Teardown();
             _operations.RemoveAt(index);
 
-            if (sendFinishedAck)
-                PasteNetworking.SendFinished(Mod, owner, correlationId);
+            if (sendLifecycleAck)
+            {
+                if (completed)
+                    PasteNetworking.SendFinished(Mod, owner, correlationId);
+                else
+                    PasteNetworking.SendCancelled(Mod, owner, correlationId);
+            }
 
             if (_operations.Count == 0)
                 ItrStorage.Release();
+        }
+
+        private Projection? _lastEndedProjection;
+        private bool _lastEndedCompleted;
+        private string? _lastEndedPlacementError;
+
+        /// <summary>Records the local completion outcome for Test Case waiters.</summary>
+        private void NotePasteEnded(PastingOperation op, bool completed)
+        {
+            // --- Bind the outcome to the live client projection when present.
+
+            _lastEndedProjection = op.Execution.ClientProjection;
+            _lastEndedCompleted = completed;
+            _lastEndedPlacementError = op.PlacementFailureSummary;
+        }
+
+        /// <summary>
+        /// Consumes the last paste-ended outcome for <paramref name="projection"/> when it matches.
+        /// </summary>
+        internal bool TryConsumePasteEnded(Projection projection, out bool completed, out string? placementError)
+        {
+            // --- One-shot read so a later paste cannot steal this Case's result.
+
+            completed = false;
+            placementError = null;
+            if (projection is null || !ReferenceEquals(_lastEndedProjection, projection))
+                return false;
+
+            completed = _lastEndedCompleted;
+            placementError = _lastEndedPlacementError;
+            _lastEndedProjection = null;
+            _lastEndedPlacementError = null;
+            return true;
         }
 
         /// <inheritdoc />
@@ -525,7 +612,9 @@ namespace TheArchitectsBlueprintMod.Core
                 PasteExecutionContext execution = _operations[i].Execution;
                 if (execution.Owner == ownerPlayerIndex && execution.CorrelationId == correlationId)
                 {
-                    RemoveOperationAt(i, sendFinishedAck: false);
+                    // HandlePasteCancel owns the Cancelled ACK; skip lifecycle ACK here.
+                    _operations[i].MarkInterrupted();
+                    RemoveOperationAt(i, sendLifecycleAck: false);
                     return true;
                 }
             }
@@ -562,6 +651,7 @@ namespace TheArchitectsBlueprintMod.Core
                 if (op.Execution is null || !op.Execution.IsDefined)
                 {
                     TABLog.Debug("Paste ended: execution context became invalid during manual step", "Paste");
+                    op.MarkInterrupted();
                     RemoveOperationAt(i);
                     return false;
                 }
@@ -570,16 +660,27 @@ namespace TheArchitectsBlueprintMod.Core
                 {
                     TABLog.Debug($"Complete (sweep={op.Context.IsSweep})", "Paste");
                     TABLog.Debug("Paste ended: operation completed during manual step", "Paste");
+                    op.MarkCompleted();
                     RemoveOperationAt(i);
                     return false;
                 }
 
                 op.UpdateContext();
                 bool keep = op.Step();
-                TileExecutorSystem.ProcessSessions();
+                TileExecutorSystem.ProcessSessions(op._currentPhase?.TickSize ?? 1);
                 if (!keep)
                 {
-                    TABLog.Debug("Paste ended: manual step returned no more work", "Paste");
+                    if (op.TerminalState == PasteTerminalState.Running)
+                    {
+                        if (op.IsCompleted)
+                            op.MarkCompleted();
+                        else
+                            op.MarkInterrupted();
+                    }
+
+                    TABLog.Debug(
+                        $"Paste ended: manual step returned no more work (terminal={op.TerminalState})",
+                        "Paste");
                     RemoveOperationAt(i);
                 }
                 return keep;

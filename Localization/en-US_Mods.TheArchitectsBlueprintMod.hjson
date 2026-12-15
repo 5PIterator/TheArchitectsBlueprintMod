@@ -112,6 +112,7 @@ UI: {
 		OutOfWorldTiles: Paste blocked: projection targets tiles outside the world.
 		UnrevealedTiles: Paste blocked: projection targets unexplored map tiles.
 		OutOfRange: Paste blocked: projection is beyond player reach.
+		InteractionMap: Paste blocked: interaction map failed to load.
 	}
 
 	Copy: {
@@ -137,7 +138,7 @@ Items: {
 		Tooltip:
 			'''
 			Enables Architect Mode while equipped.
-			Crafting is disabled until Architect Mode is more stable (cheat-spawn for testing).
+			Shimmer to upgrade into Architect's Blueprint.
 			'''
 	}
 
@@ -146,7 +147,8 @@ Items: {
 		Tooltip:
 			'''
 			Permanently unlocks Architect Mode.
-			Crafting and shimmer upgrade are disabled until Architect Mode is more stable (cheat-spawn for testing).
+			If already unlocked, use it to open Architect Mode.
+			Shimmer an Architect's Hand to create this.
 			'''
 	}
 
@@ -1117,19 +1119,6 @@ Configs: {
 		EnableShimmerTransforms: {
 			Label: Shimmer
 			Tooltip: When enabled, Shimmer.itr.json from SourceMaps is included in the compiled maps. Server / host only in multiplayer.
-		}
-
-		CompiledInteractionMapPath: {
-			Label: Compiled map path
-			Tooltip:
-				'''
-				Path to the compiled InteractionMap used for paste lookups.
-				Leave empty to use CompiledMaps/InteractionMap.itr (and its .itr.json sibling).
-				Relative paths are resolved from the mod directory; absolute paths are used as-is.
-				Examples: CompiledMaps/VanillaMap.itr, CompiledMaps/ModdedMap.itr
-				Compile still always writes CompiledMaps/InteractionMap.itr.
-				Server / host only in multiplayer.
-				'''
 		}
 
 		RunPlacementDiscovery: {

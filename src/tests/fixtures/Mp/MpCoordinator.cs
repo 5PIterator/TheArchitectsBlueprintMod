@@ -20,43 +20,70 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         /// <summary>Default frame budget for authority ACKs and world/chest sync visibility.</summary>
         private const int DefaultSyncTimeoutFrames = 600;
 
-        /// <summary>Builds chamber stone source/target points used by multiplayer stone Cases.</summary>
+        /// <summary>Chamber stand the authority should treat as this client's tile. Null uses the live player.</summary>
+        private static Point? _authorityAnchor;
+
+        /// <summary>Pixels added to the stand-centered hitbox so the feet rest on the chamber floor.</summary>
+        private static int _authoritySeatOffsetY;
+
+        /// <summary>Builds chamber stone source/target points from the active stack.</summary>
         internal static void GetStoneCells(out Point source, out Point target)
         {
-            // --- Chamber slots keep both cells inside paste inventory reach (ReachTiles = 2).
-            TestChamberSystem chamber = TestChamberSystem.Instance;
-            source = chamber.StoneSource;
-            target = chamber.StoneTarget;
+            // --- The paste test names these chambers when it packs the stack.
+            ChamberStack stack = RequireStack();
+            source = stack.Require("source").Origin;
+            target = stack.Require("target").Origin;
         }
 
-        /// <summary>Returns the wood-chest top-left origin from the chamber material slot.</summary>
+        /// <summary>Returns a named chamber origin from the active stack.</summary>
+        internal static Point GetNamedOrigin(string name)
+        {
+            // --- Lifecycle cases ask for the second target by the name they pushed.
+            return RequireStack().Require(name).Origin;
+        }
+
+        /// <summary>Returns the wood-chest top-left from the active stack's chest chamber.</summary>
         internal static Point GetMaterialChestOrigin()
         {
-            // --- Fold MP chest placement onto MaterialChestOrigin (beside StoneTarget).
-            return TestChamberSystem.Instance.MaterialChestOrigin;
+            // --- The chest chamber shares an edge with the paste targets.
+            return RequireStack().Require("chest").Origin;
         }
 
-        /// <summary>
-        /// Fails when the local player is outside paste inventory reach of <paramref name="workArea"/>.
-        /// Does not teleport or otherwise move the player.
-        /// </summary>
-        internal static bool TryRequirePlayerNearChamber(
-            Player player,
-            Rectangle workArea,
-            out string? error)
+        /// <summary>True when the active stack placed a chest chamber.</summary>
+        internal static bool HasChestChamber()
         {
-            // --- Authority Chebyshev checks and paste reach both require the owner near the chamber.
+            // --- Single-player stone paste does not push a chest.
+            return TestChamberSystem.Instance.ActiveStack?.TryGet("chest", out _) == true;
+        }
 
-            if (InventoryManager.IsPlayerInInventoryRange(player, workArea))
-            {
-                error = null;
-                return true;
-            }
+        /// <summary>Returns the stack the running case packed.</summary>
+        private static ChamberStack RequireStack()
+        {
+            // --- Lookups happen after the stack seats the player and before it restores.
+            return TestChamberSystem.Instance.ActiveStack
+                ?? throw new InvalidOperationException("No chamber stack is active.");
+        }
 
-            error =
-                $"Player is outside paste inventory reach (ReachTiles={Inventory.ReachTiles}) of the chamber work area; "
-                + "stand near the CHM origin before running the Case.";
-            return false;
+        /// <summary>Pins the tile remote mutations snap the owner to. Null follows the live player.</summary>
+        internal static void SetAuthorityAnchor(Point? anchor, int seatOffsetY = 0)
+        {
+            // --- The chamber stand stays valid even if a stale position packet moves the client during setup.
+            _authorityAnchor = anchor;
+            _authoritySeatOffsetY = anchor is null ? 0 : seatOffsetY;
+        }
+
+        /// <summary>Returns the pinned floor offset, or 0 when the player is not seated in a chamber.</summary>
+        internal static int ResolveAuthoritySeatOffsetY()
+        {
+            // --- Server snap adds this to the stand-centered position so the hitbox matches the client.
+            return _authoritySeatOffsetY;
+        }
+
+        /// <summary>Returns the pinned stand, or the player's current center tile when no stand is pinned.</summary>
+        internal static Point ResolveAuthorityAnchor(Player player)
+        {
+            // --- Remote requests carry this tile so the server checks range from the chamber, not the pre-teleport tile.
+            return _authorityAnchor ?? player.Center.ToTileCoordinates();
         }
 
         /// <summary>True when this client should use the PasteRequest ACK lifecycle instead of a local operation.</summary>
@@ -73,6 +100,51 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return Main.netMode == NetmodeID.SinglePlayer || TileMappingAuthority.IsLocalHostClient();
         }
 
+        /// <summary>Moves a remote player onto <paramref name="anchor"/> on the paste authority and waits for the ACK.</summary>
+        internal static IEnumerator RequestAuthorityTeleport(
+            Player player,
+            Point anchor,
+            ITestCaseReporter reporter,
+            string caseTag,
+            Action<bool, string?> onComplete)
+        {
+            // --- SP and the listen host already share the teleported player. Remote joiners must be moved server-side.
+            if (CanMutateWorldLocally())
+            {
+                onComplete(true, null);
+                yield break;
+            }
+
+            Mod mod = ModContent.GetInstance<global::TheArchitectsBlueprintMod.TheArchitectsBlueprintMod>();
+            int correlationId = MpNetworking.NextCorrelationId();
+            if (!MpNetworking.TryBeginClientPending(correlationId))
+            {
+                onComplete(false, "Failed to register teleport correlation id.");
+                yield break;
+            }
+
+            MpNetworking.SendTeleportRequest(mod, correlationId, anchor, ResolveAuthoritySeatOffsetY());
+
+            IEnumerator waitAck = AwaitClientAck(correlationId, reporter, caseTag, "teleport", onComplete);
+            while (waitAck.MoveNext())
+                yield return waitAck.Current;
+        }
+
+        /// <summary>Tells the authority where this client is, without waiting. No-op when this process owns the player.</summary>
+        internal static void SendAuthorityTeleport(Player player)
+        {
+            // --- Teardown cannot wait. A late ACK with no pending slot is ignored.
+            if (CanMutateWorldLocally())
+                return;
+
+            Mod mod = ModContent.GetInstance<global::TheArchitectsBlueprintMod.TheArchitectsBlueprintMod>();
+            MpNetworking.SendTeleportRequest(
+                mod,
+                MpNetworking.NextCorrelationId(),
+                ResolveAuthorityAnchor(player),
+                ResolveAuthoritySeatOffsetY());
+        }
+
         /// <summary>Prepares source/target tiles on the paste authority and waits until the client can observe them.</summary>
         internal static IEnumerator RequestWorldSetup(
             Player player,
@@ -84,17 +156,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             Action<bool, string?> onComplete)
         {
             // --- SP / listen host mutate immediately; remote clients request + await ACK + tile visibility.
-
-            var workArea = new Rectangle(
-                Math.Min(source.X, target.X),
-                Math.Min(source.Y, target.Y),
-                Math.Abs(source.X - target.X) + 1,
-                Math.Abs(source.Y - target.Y) + 1);
-            if (!TryRequirePlayerNearChamber(player, workArea, out string? reachError))
-            {
-                onComplete(false, reachError);
-                yield break;
-            }
+            // Local edits skip the 8-tile guard. Remote requests still enforce it.
 
             if (CanMutateWorldLocally())
             {
@@ -118,7 +180,14 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 yield break;
             }
 
-            MpNetworking.SendWorldSetupRequest(mod, correlationId, source, target, placeStoneAtSource);
+            MpNetworking.SendWorldSetupRequest(
+                mod,
+                correlationId,
+                ResolveAuthorityAnchor(player),
+                ResolveAuthoritySeatOffsetY(),
+                source,
+                target,
+                placeStoneAtSource);
 
             bool ackOk = false;
             string? ackError = null;
@@ -153,13 +222,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         {
             // --- Build stock lines for Stock mode, apply on authority, wait until chest state is visible.
 
-            var workArea = new Rectangle(chestOrigin.X, chestOrigin.Y, MpNetworking.ChestFootprintSize, MpNetworking.ChestFootprintSize);
-            if (!TryRequirePlayerNearChamber(player, workArea, out string? reachError))
-            {
-                onComplete(false, reachError);
-                yield break;
-            }
-
             List<(int ItemId, int Count)> lines = [];
             if (mode == MpChestMode.Stock)
             {
@@ -192,7 +254,14 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 yield break;
             }
 
-            MpNetworking.SendChestPrepareRequest(mod, correlationId, chestOrigin, mode, lines);
+            MpNetworking.SendChestPrepareRequest(
+                mod,
+                correlationId,
+                ResolveAuthorityAnchor(player),
+                ResolveAuthoritySeatOffsetY(),
+                chestOrigin,
+                mode,
+                lines);
 
             bool ackOk = false;
             string? ackError = null;
@@ -215,7 +284,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 yield return waitVisible.Current;
         }
 
-        /// <summary>Clears Case tiles and tears down the material chest on the authority.</summary>
+        /// <summary>Clears Case tiles and tears down the material chest on the authority when one was placed.</summary>
         internal static IEnumerator RequestCleanup(
             Player player,
             Point source,
@@ -223,29 +292,15 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             Point chestOrigin,
             ITestCaseReporter reporter,
             string caseTag,
-            Action<bool, string?> onComplete)
+            Action<bool, string?> onComplete,
+            bool clearChest = true)
         {
             // --- Always attempt authoritative cleanup so failed Cases do not leave residue.
-
-            var workArea = new Rectangle(
-                Math.Min(Math.Min(source.X, target.X), chestOrigin.X),
-                Math.Min(Math.Min(source.Y, target.Y), chestOrigin.Y),
-                1,
-                1);
-            int maxX = Math.Max(Math.Max(source.X, target.X), chestOrigin.X + MpNetworking.ChestFootprintSize - 1);
-            int maxY = Math.Max(Math.Max(source.Y, target.Y), chestOrigin.Y + MpNetworking.ChestFootprintSize - 1);
-            workArea.Width = maxX - workArea.X + 1;
-            workArea.Height = maxY - workArea.Y + 1;
-
-            if (!TryRequirePlayerNearChamber(player, workArea, out string? reachError))
-            {
-                onComplete(false, reachError);
-                yield break;
-            }
+            // The 8-tile guard still runs in MpNetworking. clearChest is off when the stack has no chest.
 
             if (CanMutateWorldLocally())
             {
-                if (!MpNetworking.TryApplyCleanupLocal(player, source, target, chestOrigin, out string localError))
+                if (!MpNetworking.TryApplyCleanupLocal(player, source, target, chestOrigin, clearChest, out string localError))
                 {
                     onComplete(false, localError);
                     yield break;
@@ -264,7 +319,15 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 yield break;
             }
 
-            MpNetworking.SendCleanupRequest(mod, correlationId, source, target, chestOrigin);
+            MpNetworking.SendCleanupRequest(
+                mod,
+                correlationId,
+                ResolveAuthorityAnchor(player),
+                ResolveAuthoritySeatOffsetY(),
+                source,
+                target,
+                chestOrigin,
+                clearChest);
 
             IEnumerator waitAck = AwaitClientAck(correlationId, reporter, caseTag, "cleanup", onComplete);
             while (waitAck.MoveNext())
@@ -280,7 +343,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             out Payload expected,
             out string? error)
         {
-            // --- Copy after world-setup visibility, move onto cleared target, verify reach.
+            // --- Copy after world-setup visibility, move onto cleared target, validate chest reach ring.
             projection = null;
             expected = Payload.Empty;
             error = null;
@@ -313,21 +376,17 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             expected = Payload.FromClone(projection.Payload);
             projection.MoveTo(target);
 
-            if (!TryRequirePlayerNearChamber(player, projection.TargetArea, out error))
+            if (HasChestChamber())
             {
-                StonePasteFixture.Cleanup(player, projection);
-                projection = null;
-                return false;
-            }
-
-            Point chestOrigin = GetMaterialChestOrigin();
-            if (!TestChamberSystem.Instance.ValidateReachRingChest(chestOrigin, projection.TargetArea))
-            {
-                error =
-                    $"Material chest footprint ({chestOrigin.X},{chestOrigin.Y}) is outside the paste reach ring.";
-                StonePasteFixture.Cleanup(player, projection);
-                projection = null;
-                return false;
+                Point chestOrigin = GetMaterialChestOrigin();
+                if (!TestChamberSystem.Instance.ValidateReachRingChest(chestOrigin, projection.TargetArea))
+                {
+                    error =
+                        $"Material chest footprint ({chestOrigin.X},{chestOrigin.Y}) is outside the paste reach ring.";
+                    StonePasteFixture.Cleanup(player, projection);
+                    projection = null;
+                    return false;
+                }
             }
 
             return true;
@@ -445,7 +504,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return false;
         }
 
-        private static IEnumerator AwaitClientAck(
+        internal static IEnumerator AwaitClientAck(
             int correlationId,
             ITestCaseReporter reporter,
             string caseTag,

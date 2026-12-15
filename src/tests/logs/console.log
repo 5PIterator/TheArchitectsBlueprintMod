@@ -1,0 +1,88 @@
+TheArchitectsBlueprintMod: [19:06:51.665] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic] payload browser benchmark
+[Generic] warmup is the cold run and is excluded from the summary. measured passes are warm. io stages run after the browser sequence. the UI widget is not opened. a GC collection runs before each pass.
+[Generic] debug logging is on, so SetPayload traces are inside browser.select.
+[Generic] directory R:\Documents\My Games\Terraria\tModLoader\TheArchitectsBlueprintMod\Payloads
+[Generic] subject TABPayload20261121_161347.tab.json 13.3 MB
+[Generic] subject TABPayload20261121_161357.tab 625.4 KB
+[Generic] anchor chamber origin (3202,335)
+TheArchitectsBlueprintMod: [19:06:51.747] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic] warmup (cold)
+TheArchitectsBlueprintMod: [19:06:52.696] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   warmup | browser.open | 333.8 ms | alloc 157.6 MB | entries=6
+[Generic]   warmup | browser.query | 3.2 ms | alloc 16.0 KB | needle=161347 shown=1 restored=6
+TheArchitectsBlueprintMod: [19:06:53.609] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   warmup | browser.select TABPayload20261121_161347.tab.json | 682.3 ms | alloc 671.3 MB | ok 536x300 png=0
+[Generic]   warmup | browser.panel TABPayload20261121_161347.tab.json | 3.0 ms | alloc 16.0 KB | meta=6 bake=True
+[Generic]   warmup | browser.thumbnail TABPayload20261121_161347.tab.json | 346.0 ms | alloc 118.7 MB | bake 112x112
+[Generic]   warmup | browser.cancel TABPayload20261121_161347.tab.json | 0.2 ms | alloc 0 B | reverted
+TheArchitectsBlueprintMod: [19:06:54.286] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   warmup | browser.select TABPayload20261121_161357.tab | 575.3 ms | alloc 230.2 MB | ok 536x300 png=8321
+[Generic]   warmup | browser.panel TABPayload20261121_161357.tab | 0.5 ms | alloc 0 B | meta=7 bake=False
+[Generic]   warmup | browser.thumbnail TABPayload20261121_161357.tab | 0.6 ms | alloc 8.0 KB | decode 100x100
+[Generic]   warmup | browser.cancel TABPayload20261121_161357.tab | 0.1 ms | alloc 8.0 KB | reverted
+[Generic]   warmup | browser.close | 0.1 ms | alloc 0 B | closed
+[Generic]   warmup | io.catalog TABPayload20261121_161347.tab.json | 0.2 ms | alloc 24.0 KB | 536x300 valid=True legacy=False file=13.3 MB png=0
+TheArchitectsBlueprintMod: [19:06:54.885] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   warmup | io.read TABPayload20261121_161347.tab.json | 602.8 ms | alloc 636.5 MB | 536x300 cells=122712
+[Generic]   warmup | io.catalog TABPayload20261121_161357.tab | 228.3 ms | alloc 154.2 MB | 536x300 valid=True legacy=False file=625.4 KB png=8321
+TheArchitectsBlueprintMod: [19:06:54.923] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   warmup | io.read TABPayload20261121_161357.tab | 391.4 ms | alloc 195.3 MB | 536x300 cells=122712
+TheArchitectsBlueprintMod: [19:06:55.107] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic] pass 1
+TheArchitectsBlueprintMod: [19:06:55.681] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 1 | browser.open | 1.3 ms | alloc 1.0 MB | entries=6
+[Generic]   pass 1 | browser.query | 0.1 ms | alloc 8.0 KB | needle=161347 shown=1 restored=6
+TheArchitectsBlueprintMod: [19:06:56.413] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 1 | browser.select TABPayload20261121_161347.tab.json | 639.9 ms | alloc 671.3 MB | ok 536x300 png=0
+[Generic]   pass 1 | browser.panel TABPayload20261121_161347.tab.json | 0.0 ms | alloc 0 B | meta=6 bake=True
+[Generic]   pass 1 | browser.thumbnail TABPayload20261121_161347.tab.json | 272.4 ms | alloc 12.8 MB | bake 112x112
+[Generic]   pass 1 | browser.cancel TABPayload20261121_161347.tab.json | 0.2 ms | alloc 0 B | reverted
+TheArchitectsBlueprintMod: [19:06:57.108] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 1 | browser.select TABPayload20261121_161357.tab | 494.6 ms | alloc 230.1 MB | ok 536x300 png=8321
+[Generic]   pass 1 | browser.panel TABPayload20261121_161357.tab | 0.0 ms | alloc 0 B | meta=6 bake=False
+[Generic]   pass 1 | browser.thumbnail TABPayload20261121_161357.tab | 0.3 ms | alloc 8.0 KB | decode 100x100
+[Generic]   pass 1 | browser.cancel TABPayload20261121_161357.tab | 0.1 ms | alloc 0 B | reverted
+[Generic]   pass 1 | browser.close | 0.0 ms | alloc 0 B | closed
+[Generic]   pass 1 | io.catalog TABPayload20261121_161347.tab.json | 0.3 ms | alloc 25.4 KB | 536x300 valid=True legacy=False file=13.3 MB png=0
+TheArchitectsBlueprintMod: [19:06:57.689] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 1 | io.read TABPayload20261121_161347.tab.json | 605.0 ms | alloc 636.5 MB | 536x300 cells=122712
+[Generic]   pass 1 | io.catalog TABPayload20261121_161357.tab | 212.2 ms | alloc 154.2 MB | 536x300 valid=True legacy=False file=625.4 KB png=8321
+TheArchitectsBlueprintMod: [19:06:57.714] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 1 | io.read TABPayload20261121_161357.tab | 380.0 ms | alloc 195.3 MB | 536x300 cells=122712
+TheArchitectsBlueprintMod: [19:06:57.864] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic] pass 2
+TheArchitectsBlueprintMod: [19:06:58.437] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 2 | browser.open | 0.9 ms | alloc 1.0 MB | entries=6
+[Generic]   pass 2 | browser.query | 0.1 ms | alloc 16.0 KB | needle=161347 shown=1 restored=6
+TheArchitectsBlueprintMod: [19:06:59.101] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 2 | browser.select TABPayload20261121_161347.tab.json | 643.6 ms | alloc 671.3 MB | ok 536x300 png=0
+[Generic]   pass 2 | browser.panel TABPayload20261121_161347.tab.json | 0.0 ms | alloc 0 B | meta=6 bake=True
+[Generic]   pass 2 | browser.thumbnail TABPayload20261121_161347.tab.json | 268.1 ms | alloc 14.8 MB | bake 112x112
+[Generic]   pass 2 | browser.cancel TABPayload20261121_161347.tab.json | 0.2 ms | alloc 0 B | reverted
+TheArchitectsBlueprintMod: [19:06:59.859] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 2 | browser.select TABPayload20261121_161357.tab | 420.9 ms | alloc 230.1 MB | ok 536x300 png=8321
+[Generic]   pass 2 | browser.panel TABPayload20261121_161357.tab | 0.1 ms | alloc 8.0 KB | meta=6 bake=False
+[Generic]   pass 2 | browser.thumbnail TABPayload20261121_161357.tab | 0.3 ms | alloc 8.0 KB | decode 100x100
+[Generic]   pass 2 | browser.cancel TABPayload20261121_161357.tab | 0.2 ms | alloc 0 B | reverted
+[Generic]   pass 2 | browser.close | 0.0 ms | alloc 0 B | closed
+[Generic]   pass 2 | io.catalog TABPayload20261121_161347.tab.json | 0.2 ms | alloc 25.7 KB | 536x300 valid=True legacy=False file=13.3 MB png=0
+TheArchitectsBlueprintMod: [19:07:00.442] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 2 | io.read TABPayload20261121_161347.tab.json | 674.1 ms | alloc 636.5 MB | 536x300 cells=122712
+[Generic]   pass 2 | io.catalog TABPayload20261121_161357.tab | 214.4 ms | alloc 154.2 MB | 536x300 valid=True legacy=False file=625.4 KB png=8321
+TheArchitectsBlueprintMod: [19:07:00.482] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 2 | io.read TABPayload20261121_161357.tab | 394.5 ms | alloc 195.3 MB | 536x300 cells=122712
+TheArchitectsBlueprintMod: [19:07:00.778] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic] pass 3
+TheArchitectsBlueprintMod: [19:07:01.346] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 3 | browser.open | 0.9 ms | alloc 1.0 MB | entries=6
+[Generic]   pass 3 | browser.query | 0.1 ms | alloc 16.0 KB | needle=161347 shown=1 restored=6
+TheArchitectsBlueprintMod: [19:07:02.036] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 3 | browser.select TABPayload20261121_161347.tab.json | 637.1 ms | alloc 671.3 MB | ok 536x300 png=0
+[Generic]   pass 3 | browser.panel TABPayload20261121_161347.tab.json | 0.1 ms | alloc 8.0 KB | meta=6 bake=True
+[Generic]   pass 3 | browser.thumbnail TABPayload20261121_161347.tab.json | 270.4 ms | alloc 10.8 MB | bake 112x112
+[Generic]   pass 3 | browser.cancel TABPayload20261121_161347.tab.json | 0.2 ms | alloc 8.0 KB | reverted
+TheArchitectsBlueprintMod: [19:07:02.699] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 3 | browser.select TABPayload20261121_161357.tab | 423.9 ms | alloc 230.1 MB | ok 536x300 png=8321
+[Generic]   pass 3 | browser.panel TABPayload20261121_161357.tab | 0.0 ms | alloc 0 B | meta=6 bake=False
+[Generic]   pass 3 | browser.thumbnail TABPayload20261121_161357.tab | 0.3 ms | alloc 8.0 KB | decode 100x100
+[Generic]   pass 3 | browser.cancel TABPayload20261121_161357.tab | 0.1 ms | alloc 8.0 KB | reverted
+[Generic]   pass 3 | browser.close | 0.0 ms | alloc 0 B | closed
+[Generic]   pass 3 | io.catalog TABPayload20261121_161347.tab.json | 0.3 ms | alloc 30.0 KB | 536x300 valid=True legacy=False file=13.3 MB png=0
+TheArchitectsBlueprintMod: [19:07:03.400] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 3 | io.read TABPayload20261121_161347.tab.json | 601.4 ms | alloc 636.5 MB | 536x300 cells=122712
+[Generic]   pass 3 | io.catalog TABPayload20261121_161357.tab | 322.4 ms | alloc 154.3 MB | 536x300 valid=True legacy=False file=625.4 KB png=8321
+TheArchitectsBlueprintMod: [19:07:03.427] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic]   pass 3 | io.read TABPayload20261121_161357.tab | 391.0 ms | alloc 195.3 MB | 536x300 cells=122712
+TheArchitectsBlueprintMod: [19:07:03.430] [Main Thread/INFO] [TheArchitectsBlueprintMod]: [Generic] summary (warm measured passes)
+[Generic]   browser.open | n=3 | min 0.9 ms med 0.9 ms max 1.3 ms | alloc med 1.0 MB
+[Generic]   browser.query | n=3 | min 0.1 ms med 0.1 ms max 0.1 ms | alloc med 16.0 KB
+[Generic]   browser.select TABPayload20261121_161347.tab.json | n=3 | min 637.1 ms med 639.9 ms max 643.6 ms | alloc med 671.3 MB
+[Generic]   browser.panel TABPayload20261121_161347.tab.json | n=3 | min 0.0 ms med 0.0 ms max 0.1 ms | alloc med 0 B
+[Generic]   browser.thumbnail TABPayload20261121_161347.tab.json | n=3 | min 268.1 ms med 270.4 ms max 272.4 ms | alloc med 12.8 MB
+[Generic]   browser.cancel TABPayload20261121_161347.tab.json | n=3 | min 0.2 ms med 0.2 ms max 0.2 ms | alloc med 0 B
+[Generic]   browser.select TABPayload20261121_161357.tab | n=3 | min 420.9 ms med 423.9 ms max 494.6 ms | alloc med 230.1 MB
+[Generic]   browser.panel TABPayload20261121_161357.tab | n=3 | min 0.0 ms med 0.0 ms max 0.1 ms | alloc med 0 B
+[Generic]   browser.thumbnail TABPayload20261121_161357.tab | n=3 | min 0.3 ms med 0.3 ms max 0.3 ms | alloc med 8.0 KB
+[Generic]   browser.cancel TABPayload20261121_161357.tab | n=3 | min 0.1 ms med 0.1 ms max 0.2 ms | alloc med 0 B
+[Generic]   browser.close | n=3 | min 0.0 ms med 0.0 ms max 0.0 ms | alloc med 0 B
+[Generic]   io.catalog TABPayload20261121_161347.tab.json | n=3 | min 0.2 ms med 0.3 ms max 0.3 ms | alloc med 25.7 KB
+[Generic]   io.read TABPayload20261121_161347.tab.json | n=3 | min 601.4 ms med 605.0 ms max 674.1 ms | alloc med 636.5 MB
+[Generic]   io.catalog TABPayload20261121_161357.tab | n=3 | min 212.2 ms med 214.4 ms max 322.4 ms | alloc med 154.2 MB
+[Generic]   io.read TABPayload20261121_161357.tab | n=3 | min 380.0 ms med 391.0 ms max 394.5 ms | alloc med 195.3 MB
+tML: [19:07:03.467] [Main Thread/INFO] [tML]: tModLoader RAM usage has increased: 2.3 GB

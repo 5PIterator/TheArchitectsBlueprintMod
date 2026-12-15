@@ -1,36 +1,23 @@
 # Testing
 
-Cases are grouped by production system. One subject file covers one SUT; each behavior is a PascalCase `ITestCase` class with a stable Case Tag.
+Cases are grouped by layer and subject. One subject file covers one area. Each behavior is a `Test<Behavior>` class. Each outcome is a `test_<outcome>` method with one category and a stable Case Tag.
 
-**Case Tag:** `{feature}_{T}{nn}` (id / Trigger).  
-**Test Scenario:** descriptive title only.
+**Case Tag:** `{feature}_{T}{nn}` (trigger). Older `F` and `R` tags stay.
+**Node id:** `src/tests/<layer>/<group>/test_<subject>.cs::Test<Behavior>::test_<outcome>`
+**Test Scenario:** `[Scenario]` title only.
 
 ```text
 src/tests/
-  harness/            # runner / registry / guards
-  fixtures/           # cross-system Fixture network
-  payloads/  maps/    # assets
-  selection/          # test_selection.cs
-  projection/         # test_projection.cs
-  payload/            # document, import, sparse, compatibility, …
-  paste/
-    world/            # stone + modular paste
-    planning/         # PastePlanningLookup budget
-    multiplayer/      # paste-mp_* Cases
-  layers/             # ownership + layer fixtures
-  mapping/            # pinned .itr map Cases
+  harness/   support/   fixtures/
+  payloads/  maps/
+  core/payload/  core/layers/  core/mapping/  core/blueprint/  core/manifest/
+  world/selection/  world/projection/  world/paste/  world/tools/
+  client/architect/  client/browser/
+  multiplayer/paste/
 ```
 
-| System | Cases | Plan |
-|--------|-------|------|
-| `selection` | `selection/` | [docs/test-plans/selection.md](../../docs/test-plans/selection.md) |
-| `projection` | `projection/` | [docs/test-plans/projection.md](../../docs/test-plans/projection.md) |
-| `payload` | `payload/` | [docs/test-plans/payload.md](../../docs/test-plans/payload.md) |
-| `paste` | `paste/world/`, `paste/planning/` | [docs/test-plans/paste.md](../../docs/test-plans/paste.md) |
-| `paste-mp` | `paste/multiplayer/` | [docs/test-plans/paste-mp.md](../../docs/test-plans/paste-mp.md) |
-| `layers` | `layers/` | [docs/test-plans/layer.md](../../docs/test-plans/layer.md) |
-| `mapping` | `mapping/` | [docs/test-plans/layer.md](../../docs/test-plans/layer.md) (`layer_R02` / `layer_R03`) |
-
-Type codes: `P` Positive, `N` Negative, `B` Boundary, `F` Performance, `R` Regression, `O` Other.
+Categories: `[Positive]`, `[Boundary]`, `[Negative]`, `[Other]`.
 
 Runbook: [docs/TESTING.md](../../docs/TESTING.md).
+Catalogue: [support/case_catalogue.json](support/case_catalogue.json).
+Failure dumps: `{SavePath}/TheArchitectsBlueprintMod/tests/testResult.log` and `testResult.bugs/`.

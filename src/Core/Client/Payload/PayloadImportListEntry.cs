@@ -35,12 +35,51 @@ namespace TheArchitectsBlueprintMod.Core
                     paths.Add(path);
             }
 
+            PayloadCatalogIndex index = PayloadCatalogIndex.Load(directory);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var entries = new List<PayloadImportListEntry>();
+            bool dirty = false;
             foreach (string path in paths.OrderByDescending(File.GetLastWriteTimeUtc))
             {
+                string fileName = Path.GetFileName(path);
+                if (string.Equals(fileName, PayloadCatalogIndex.FileName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                seen.Add(fileName);
+                long length = 0;
+                long writeUtc = 0;
+                bool stamped = false;
+                try
+                {
+                    var info = new FileInfo(path);
+                    length = info.Length;
+                    writeUtc = info.LastWriteTimeUtc.Ticks;
+                    stamped = true;
+                }
+                catch (Exception)
+                {
+                    stamped = false;
+                }
+
+                if (stamped && index.TryTake(fileName, length, writeUtc, path, out PayloadImportListEntry cached))
+                {
+                    entries.Add(cached);
+                    continue;
+                }
+
                 TryRead(path, out PayloadImportListEntry entry, out _);
                 entries.Add(entry);
+                if (!stamped)
+                    continue;
+
+                index.Remember(fileName, length, writeUtc, entry);
+                dirty = true;
             }
+
+            if (index.DropExcept(seen))
+                dirty = true;
+            if (dirty)
+                index.Save(directory);
 
             return entries;
         }
@@ -100,11 +139,28 @@ namespace TheArchitectsBlueprintMod.Core
 
             try
             {
-                string json = File.ReadAllText(fullPath, Encoding.UTF8);
-                if (!PayloadJsonImport.TryPeekDocumentInfo(json, out PayloadDocumentInfo docInfo, out bool isLegacy, out error))
+                PayloadDocumentInfo docInfo = default;
+                bool isLegacy = false;
+                bool headerRead = false;
+                using (FileStream stream = File.OpenRead(fullPath))
+                using (var text = new StreamReader(stream, Encoding.UTF8))
                 {
-                    entry = Invalid(fileStem, fullPath, modified, $"Invalid JSON payload | {modified}");
-                    return false;
+                    headerRead = PayloadTagIO.TryPeekMirrorHeader(text, out docInfo, out error, out bool fallback);
+                    if (!headerRead && !fallback)
+                    {
+                        entry = Invalid(fileStem, fullPath, modified, $"Invalid JSON payload | {modified}");
+                        return false;
+                    }
+                }
+
+                if (!headerRead)
+                {
+                    string json = File.ReadAllText(fullPath, Encoding.UTF8);
+                    if (!PayloadJsonImport.TryPeekDocumentInfo(json, out docInfo, out isLegacy, out error))
+                    {
+                        entry = Invalid(fileStem, fullPath, modified, $"Invalid JSON payload | {modified}");
+                        return false;
+                    }
                 }
 
                 entry = new PayloadImportListEntry(
@@ -119,7 +175,8 @@ namespace TheArchitectsBlueprintMod.Core
                     docInfo.ModVersion,
                     docInfo.TerrariaVersion,
                     docInfo.ModsLoaded,
-                    IsLegacy: isLegacy);
+                    IsLegacy: isLegacy,
+                    ThumbnailPng: docInfo.ThumbnailPng);
                 return entry.IsValid;
             }
             catch (Exception ex)

@@ -5,9 +5,11 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
+using TheArchitectsBlueprintMod.Core;
 using TheArchitectsBlueprintMod.Debug;
 
 namespace TheArchitectsBlueprintMod.Core.TestCases
@@ -68,8 +70,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             ITestCase[] suite = [.. TestCaseRegistry.Cases];
             var dump = new FileDumpTestCaseReporter(reporter, "all");
             var tally = new TallyingTestCaseReporter(dump);
+            var session = new SessionReport(tally);
             dump.Info($"Running {suite.Length} Test Case(s)...");
-            StartCaseSession(dump, player, suite, tally);
+            StartCaseSession(dump, player, suite, session, tally);
         }
 
         /// <summary>Starts an auto stepper session for a single Case Tag.</summary>
@@ -90,30 +93,44 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             var dump = new FileDumpTestCaseReporter(reporter, testCase.Id);
             var tally = new TallyingTestCaseReporter(dump);
+            var session = new SessionReport(tally);
             dump.Info($"Running {testCase.Id}...");
-            StartCaseSession(dump, player, [testCase], tally);
+            StartCaseSession(dump, player, [testCase], session, tally);
         }
+
+        /// <summary>Case Tag currently pumping; cleared when the Case enumerator finishes.</summary>
+        private static string? _activeCaseId;
 
         /// <summary>Starts a one-step-per-frame auto session for the given Test Cases.</summary>
         private static void StartCaseSession(
             FileDumpTestCaseReporter dump,
             Player player,
             IReadOnlyList<ITestCase> cases,
+            SessionReport session,
             TallyingTestCaseReporter tally)
         {
             // --- Discovery uses 500 steps/frame; Cases must not — paste ticks + INFO logging would freeze the client.
             DebugStepper.StartAutoSession(
-                EnumerateCases(cases, player, tally),
+                EnumerateCases(cases, player, session),
                 onComplete: () =>
                 {
+                    _activeCaseId = null;
                     PrintSummary(tally);
+                    session.Dispose();
                     dump.Dispose();
                 },
                 onCancel: () =>
                 {
+                    // Invoked before enumerator Dispose: stop pastes and Fail while Case id is still set.
+                    // Chamber restore runs in Dispose after this returns; summary is printed then.
+                    string? interruptedId = _activeCaseId;
+                    ModContent.GetInstance<PastingSystem>().StopAllPastes();
+
+                    if (!string.IsNullOrEmpty(interruptedId))
+                        session.Fail(interruptedId, PasteHelpers.InterruptedMessage);
+
                     dump.Info("Test Case run cancelled.");
-                    PrintSummary(tally);
-                    dump.Dispose();
+                    _activeCaseId = null;
                 },
                 stepsPerFrame: 1);
         }
@@ -122,7 +139,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         private static IEnumerator EnumerateCases(
             IReadOnlyList<ITestCase> cases,
             Player player,
-            TallyingTestCaseReporter reporter)
+            SessionReport reporter)
         {
             // --- Guard once for the whole batch, then run each Case to completion.
 
@@ -136,6 +153,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             for (int i = 0; i < cases.Count; i++)
             {
                 ITestCase testCase = cases[i];
+                _activeCaseId = testCase.Id;
+                reporter.BeginCase(testCase);
                 IEnumerator steps;
                 try
                 {
@@ -143,29 +162,64 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 }
                 catch (Exception ex)
                 {
-                    reporter.Error(testCase.Id, ex.Message);
+                    reporter.Error(testCase.Id, FormatException(ex), TestPhase.Call);
+                    _activeCaseId = null;
                     continue;
                 }
 
-                while (true)
+                try
                 {
-                    bool moved;
-                    try
+                    while (true)
                     {
-                        moved = steps.MoveNext();
-                    }
-                    catch (Exception ex)
-                    {
-                        reporter.Error(testCase.Id, ex.Message);
-                        break;
-                    }
+                        bool moved;
+                        try
+                        {
+                            moved = steps.MoveNext();
+                        }
+                        catch (Exception ex)
+                        {
+                            reporter.Error(testCase.Id, FormatException(ex), TestPhase.Call);
+                            break;
+                        }
 
-                    if (!moved)
-                        break;
+                        if (!moved)
+                            break;
 
-                    yield return steps.Current;
+                        yield return steps.Current;
+                    }
                 }
+                finally
+                {
+                    // Cascade Dispose into PasteConfig / chamber-stack finally blocks on cancel or completion.
+                    (steps as IDisposable)?.Dispose();
+                    _activeCaseId = null;
+                }
+
+                // Leave the restored world idle before the next case builds on it.
+                for (int frame = 0; frame < Workflow.FramesBetweenPhases; frame++)
+                    yield return null;
             }
+        }
+
+        /// <summary>Keeps exception text to this mod's frames plus the message.</summary>
+        private static string FormatException(Exception ex)
+        {
+            // --- Drop framework frames so the report stays inside the project.
+
+            var sb = new StringBuilder();
+            sb.Append(ex.GetType().Name);
+            sb.Append(": ");
+            sb.AppendLine(ex.Message);
+            string trace = ex.StackTrace ?? string.Empty;
+            string[] lines = trace.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].TrimEnd('\r');
+                if (line.Contains("TheArchitectsBlueprintMod", StringComparison.Ordinal))
+                    sb.AppendLine(line.Trim());
+            }
+
+            return sb.ToString().TrimEnd();
         }
 
         private static void PrintSummary(TallyingTestCaseReporter tally)
@@ -180,9 +234,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
     {
         public void Info(string message) => caller.Reply(message, Color.LightGray);
         public void Pass(string caseTag, string message) => caller.Reply($"[PASS] {caseTag} | {message}", Color.LightGreen);
-        public void Fail(string caseTag, string message) => caller.Reply($"[FAIL] {caseTag} | {message}", Color.OrangeRed);
+        public void Fail(string caseTag, string message) => Fail(caseTag, message, TestPhase.Call);
+        public void Fail(string caseTag, string message, TestPhase phase) => caller.Reply($"[FAIL] {caseTag} | {message}", Color.OrangeRed);
         public void Abandon(string caseTag, string message) => caller.Reply($"[ABANDON] {caseTag} | {message}", Color.Yellow);
-        public void Error(string caseTag, string message) => caller.Reply($"[ERROR] {caseTag} | {message}", Color.Red);
+        public void Error(string caseTag, string message) => Error(caseTag, message, TestPhase.Call);
+        public void Error(string caseTag, string message, TestPhase phase) => caller.Reply($"[ERROR] {caseTag} | {message}", Color.Red);
     }
 
     /// <summary>Forwards reports to an arbitrary colored text sink.</summary>
@@ -190,9 +246,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
     {
         public void Info(string message) => output(message, Color.LightGray);
         public void Pass(string caseTag, string message) => output($"[PASS] {caseTag} | {message}", Color.LightGreen);
-        public void Fail(string caseTag, string message) => output($"[FAIL] {caseTag} | {message}", Color.OrangeRed);
+        public void Fail(string caseTag, string message) => Fail(caseTag, message, TestPhase.Call);
+        public void Fail(string caseTag, string message, TestPhase phase) => output($"[FAIL] {caseTag} | {message}", Color.OrangeRed);
         public void Abandon(string caseTag, string message) => output($"[ABANDON] {caseTag} | {message}", Color.Yellow);
-        public void Error(string caseTag, string message) => output($"[ERROR] {caseTag} | {message}", Color.Red);
+        public void Error(string caseTag, string message) => Error(caseTag, message, TestPhase.Call);
+        public void Error(string caseTag, string message, TestPhase phase) => output($"[ERROR] {caseTag} | {message}", Color.Red);
     }
 
     /// <summary>Counts pass / fail / abandon / error while forwarding to an inner reporter.</summary>
@@ -212,10 +270,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             inner.Pass(caseTag, message);
         }
 
-        public void Fail(string caseTag, string message)
+        public void Fail(string caseTag, string message) => Fail(caseTag, message, TestPhase.Call);
+
+        public void Fail(string caseTag, string message, TestPhase phase)
         {
             FailCount++;
-            inner.Fail(caseTag, message);
+            inner.Fail(caseTag, message, phase);
         }
 
         public void Abandon(string caseTag, string message)
@@ -224,10 +284,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             inner.Abandon(caseTag, message);
         }
 
-        public void Error(string caseTag, string message)
+        public void Error(string caseTag, string message) => Error(caseTag, message, TestPhase.Call);
+
+        public void Error(string caseTag, string message, TestPhase phase)
         {
             ErrorCount++;
-            inner.Error(caseTag, message);
+            inner.Error(caseTag, message, phase);
         }
     }
 }

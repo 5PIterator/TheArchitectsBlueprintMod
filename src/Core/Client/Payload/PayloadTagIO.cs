@@ -174,17 +174,9 @@ namespace TheArchitectsBlueprintMod.Core
         /// <summary>Writes a readable .tab.json mirror with compact nested modsLoaded, payload, and entities.</summary>
         public static void WriteJsonDocument(Stream stream, Payload payload, PayloadExportMetadata meta)
         {
-            // --- Strip thumbnail, build JObject, then emit the hybrid compact JSON shape.
+            // --- Keep the thumbnail in metadata, then emit the hybrid compact JSON shape.
 
-            PayloadExportMetadata stripped = new(
-                meta.ProjectName,
-                meta.PlayerName,
-                meta.CreatedUtc,
-                meta.ModVersion,
-                meta.TerrariaVersion,
-                meta.ModsLoaded,
-                thumbnailPng: null);
-            TagCompound document = BuildDocument(payload, stripped);
+            TagCompound document = BuildDocument(payload, meta);
             JObject json = TagCompoundToJObject(document);
             using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), bufferSize: 4096, leaveOpen: true);
             WriteHybridCompactJson(writer, json);
@@ -311,81 +303,43 @@ namespace TheArchitectsBlueprintMod.Core
 
         public static bool TryReadJsonDocument(string json, out Payload payload, out PayloadDocumentInfo info, out string? error)
         {
+            // --- Stream a mirror document; leave non-mirror text for the legacy importer.
             payload = Payload.Empty;
             info = default;
             error = null;
-            try
+            if (string.IsNullOrWhiteSpace(json))
             {
-                if (string.IsNullOrWhiteSpace(json))
-                {
-                    error = "Empty document.";
-                    return false;
-                }
-
-                if (JToken.Parse(json) is not JObject root)
-                {
-                    error = "Root must be a JSON object.";
-                    return false;
-                }
-
-                if (!PayloadMetadata.IsMirrorJsonRoot(root))
-                {
-                    error = "Not a mirror payload JSON document.";
-                    return false;
-                }
-
-                if (LooksLikeLegacySparsePayload(root))
-                {
-                    error = "Mirror payload list contains legacy tile snapshots.";
-                    return false;
-                }
-
-                TagCompound tagRoot = JObjectToTagCompound(root);
-                return TryReadDocument(tagRoot, out payload, out info, out error);
-            }
-            catch (Exception ex)
-            {
-                error = ex.Message;
+                error = "Empty document.";
                 return false;
             }
+
+            MirrorJsonRead status = TryReadMirrorJson(new StringReader(json), out payload, out info, out error);
+            if (status == MirrorJsonRead.Imported)
+                return payload.IsDefined;
+            if (status == MirrorJsonRead.Rejected)
+                return false;
+
+            error = "Not a mirror payload JSON document.";
+            return false;
         }
 
         public static bool TryReadJsonDocumentInfo(string json, out PayloadDocumentInfo info, out string? error)
         {
+            // --- Prefer the metadata header, then fall back to a full parse when dimensions are absent.
             info = default;
             error = null;
-            try
+            if (string.IsNullOrWhiteSpace(json))
             {
-                if (string.IsNullOrWhiteSpace(json))
-                {
-                    error = "Empty document.";
-                    return false;
-                }
-
-                if (JToken.Parse(json) is not JObject root)
-                {
-                    error = "Root must be a JSON object.";
-                    return false;
-                }
-
-                if (!PayloadMetadata.IsMirrorJsonRoot(root))
-                {
-                    error = "Not a mirror payload JSON document.";
-                    return false;
-                }
-
-                TagCompound tagRoot = JObjectToTagCompound(root);
-                if (!TryValidateDocumentRoot(tagRoot, out _, out error))
-                    return false;
-
-                TagCompound metaTag = GetMetadataTag(tagRoot);
-                return TryResolveDocumentInfo(tagRoot, metaTag, out info, out error);
-            }
-            catch (Exception ex)
-            {
-                error = ex.Message;
+                error = "Empty document.";
                 return false;
             }
+
+            if (TryPeekMirrorHeader(new StringReader(json), out info, out error, out bool fallback))
+                return true;
+            if (!fallback)
+                return false;
+
+            return TryReadJsonDocumentInfoFull(json, out info, out error);
         }
 
         public static bool TryReadDocument(Stream stream, out Payload payload, out PayloadDocumentInfo info, out string? error)
@@ -428,23 +382,8 @@ namespace TheArchitectsBlueprintMod.Core
             var entries = new List<Payload.Entry>(cellList.Count);
             for (int i = 0; i < cellList.Count; i++)
             {
-                TagCompound entryTag = cellList[i];
-                int x = entryTag.GetInt("x");
-                int y = entryTag.GetInt("y");
-                if (!entryTag.ContainsKey(KeyCellBody) || entryTag[KeyCellBody] is not TagCompound body)
-                    continue;
-
-                // Tile bodies without style are invalid documents (style 0 must still be written).
-                if (CellBodyRequiresStyle(body) && !body.ContainsKey("style"))
-                {
-                    error = $"Payload cell ({x},{y}): tile cells require style.";
+                if (!TryAcceptCell(cellList[i], info, entries, out error))
                     return false;
-                }
-
-                if (!TryCellFromTag(body, out PayloadCell cell) || !cell.HasSparseContent)
-                    continue;
-
-                entries.Add(new Payload.Entry(new Point(x, y), cell));
             }
 
             payload = Payload.FromSparse(
@@ -476,6 +415,21 @@ namespace TheArchitectsBlueprintMod.Core
             {
                 return [];
             }
+
+            if (list is null || list.Count == 0)
+                return [];
+
+            return EntitiesFromTags(list, width, height, modsLoaded);
+        }
+
+        /// <summary>Turns entity tags into a sanitized entity list.</summary>
+        private static PayloadEntity[] EntitiesFromTags(
+            IList<TagCompound>? list,
+            int width,
+            int height,
+            IReadOnlyList<string>? modsLoaded)
+        {
+            // --- Parse each (x,y,n,d) tag, then drop entries outside the document.
 
             if (list is null || list.Count == 0)
                 return [];
@@ -991,19 +945,433 @@ namespace TheArchitectsBlueprintMod.Core
                 data.TWWStateData.YellowWire = true;
         }
 
-        private static bool LooksLikeLegacySparsePayload(JObject root)
+        /// <summary>Outcome of a streaming mirror-JSON read.</summary>
+        internal enum MirrorJsonRead
         {
-            JToken? listToken = root[KeyPayload] ?? root[KeyLegacyCells];
-            if (listToken is not JArray { Count: > 0 } list)
+            Imported,
+            Rejected,
+            NotMirror,
+        }
+
+        /// <summary>Reads mirror metadata and stops before the payload when width and height are present.</summary>
+        internal static bool TryPeekMirrorHeader(TextReader text, out PayloadDocumentInfo info, out string? error, out bool fallback)
+        {
+            // --- Walk root properties until metadata is complete, then stop so the cell array stays unread.
+            info = default;
+            error = null;
+            fallback = true;
+            try
+            {
+                using var reader = new JsonTextReader(text) { CloseInput = false };
+                MirrorJsonRead status = WalkMirror(reader, stopAfterHeader: true, out info, out _, out _, out error);
+                if (status == MirrorJsonRead.Imported)
+                {
+                    fallback = false;
+                    return true;
+                }
+
+                fallback = status == MirrorJsonRead.NotMirror;
+                return false;
+            }
+            catch (JsonReaderException)
+            {
+                fallback = true;
+                return false;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                fallback = true;
+                return false;
+            }
+        }
+
+        /// <summary>Reads a mirror JSON document, building one cell at a time.</summary>
+        internal static MirrorJsonRead TryReadMirrorJson(TextReader text, out Payload payload, out PayloadDocumentInfo info, out string? error)
+        {
+            // --- Stream payload and entity objects, then assemble the sparse payload from metadata dimensions.
+            payload = Payload.Empty;
+            info = default;
+            error = null;
+            try
+            {
+                using var reader = new JsonTextReader(text) { CloseInput = false };
+                MirrorJsonRead status = WalkMirror(reader, stopAfterHeader: false, out info, out List<Payload.Entry>? cells, out List<TagCompound>? entityTags, out error);
+                if (status != MirrorJsonRead.Imported)
+                    return status;
+
+                int width = info.Width;
+                int height = info.Height;
+                if (width <= 0 || height <= 0)
+                    InferDimensions(cells, out width, out height);
+                if (width <= 0 || height <= 0)
+                {
+                    error = "Could not resolve payload dimensions from metadata or payload list.";
+                    return MirrorJsonRead.Rejected;
+                }
+
+                info = new PayloadDocumentInfo(
+                    info.ProjectName,
+                    info.PlayerName,
+                    info.CreatedUtc,
+                    width,
+                    height,
+                    info.ModsLoaded,
+                    info.ThumbnailPng,
+                    info.ModVersion,
+                    info.TerrariaVersion);
+                PayloadEntity[] entities = EntitiesFromTags(entityTags, width, height, info.ModsLoaded);
+                payload = Payload.FromSparse(cells ?? [], width, height, entities);
+                if (!payload.IsDefined)
+                {
+                    error ??= "Document did not contain a defined tile grid.";
+                    return MirrorJsonRead.Rejected;
+                }
+
+                return MirrorJsonRead.Imported;
+            }
+            catch (JsonReaderException ex)
+            {
+                error = ex.Message;
+                return MirrorJsonRead.Rejected;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return MirrorJsonRead.Rejected;
+            }
+        }
+
+        /// <summary>Walks a mirror JSON object, optionally returning once the sized metadata object ends.</summary>
+        private static MirrorJsonRead WalkMirror(
+            JsonTextReader reader,
+            bool stopAfterHeader,
+            out PayloadDocumentInfo info,
+            out List<Payload.Entry>? cells,
+            out List<TagCompound>? entityTags,
+            out string? error)
+        {
+            // --- Read format, schema, and metadata first; stream later arrays only for a confirmed mirror document.
+            info = default;
+            cells = null;
+            entityTags = null;
+            error = null;
+
+            if (!reader.Read() || reader.TokenType != JsonToken.StartObject)
+                return MirrorJsonRead.NotMirror;
+
+            string? format = null;
+            int schema = 0;
+            bool sawSchema = false;
+            JObject? metadata = null;
+            bool sawPayload = false;
+
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonToken.EndObject)
+                    break;
+                if (reader.TokenType != JsonToken.PropertyName)
+                    continue;
+
+                string name = reader.Value as string ?? string.Empty;
+                if (!reader.Read())
+                    return MirrorJsonRead.NotMirror;
+
+                if (NameIs(name, KeyFormat))
+                {
+                    format = reader.Value as string;
+                    continue;
+                }
+
+                if (NameIs(name, KeySchemaVersion))
+                {
+                    if (!TryReaderInt(reader, out schema))
+                        return MirrorJsonRead.NotMirror;
+                    sawSchema = true;
+                    continue;
+                }
+
+                if (NameIs(name, KeyMetadata))
+                {
+                    if (reader.TokenType != JsonToken.StartObject)
+                        return MirrorJsonRead.NotMirror;
+
+                    metadata = JObject.Load(reader);
+                    if (stopAfterHeader && IsSizedMirror(format, sawSchema, schema, metadata))
+                    {
+                        info = InfoFromMetadata(metadata);
+                        return MirrorJsonRead.Imported;
+                    }
+
+                    continue;
+                }
+
+                if (!IsConfirmedMirror(format, sawSchema, schema))
+                    return MirrorJsonRead.NotMirror;
+
+                if (stopAfterHeader)
+                    return MirrorJsonRead.NotMirror;
+
+                if (NameIs(name, KeyPayload) || NameIs(name, KeyLegacyCells))
+                {
+                    MirrorJsonRead cellStatus = StreamCells(reader, metadata, out cells, out error);
+                    if (cellStatus != MirrorJsonRead.Imported)
+                        return cellStatus;
+                    sawPayload = true;
+                    continue;
+                }
+
+                if (NameIs(name, KeyEntities))
+                {
+                    if (!StreamTags(reader, out entityTags))
+                        return MirrorJsonRead.NotMirror;
+                    continue;
+                }
+
+                SkipValue(reader);
+            }
+
+            if (!IsConfirmedMirror(format, sawSchema, schema))
+                return MirrorJsonRead.NotMirror;
+
+            if (stopAfterHeader)
+            {
+                if (metadata is not null && MetadataHasDimensions(metadata))
+                {
+                    info = InfoFromMetadata(metadata);
+                    return MirrorJsonRead.Imported;
+                }
+
+                return MirrorJsonRead.NotMirror;
+            }
+
+            if (metadata is not null)
+                info = InfoFromMetadata(metadata);
+            if (!sawPayload)
+            {
+                error = "Document missing payload.";
+                return MirrorJsonRead.Rejected;
+            }
+
+            return MirrorJsonRead.Imported;
+        }
+
+        /// <summary>Reads one payload array, converting each object before the next is loaded.</summary>
+        private static MirrorJsonRead StreamCells(
+            JsonTextReader reader,
+            JObject? metadata,
+            out List<Payload.Entry>? cells,
+            out string? error)
+        {
+            // --- Reject a dense grid or legacy snapshot, otherwise accept each cell and drop its JSON object.
+            cells = null;
+            error = null;
+            if (reader.TokenType != JsonToken.StartArray)
+                return MirrorJsonRead.NotMirror;
+
+            PayloadDocumentInfo info = metadata is null ? default : InfoFromMetadata(metadata);
+            var entries = new List<Payload.Entry>();
+            bool first = true;
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonToken.EndArray)
+                    break;
+                if (reader.TokenType != JsonToken.StartObject)
+                    return MirrorJsonRead.NotMirror;
+
+                JObject obj = JObject.Load(reader);
+                if (first && (obj.ContainsKey("TileType") || obj.ContainsKey("WallType")))
+                    return MirrorJsonRead.NotMirror;
+                first = false;
+
+                TagCompound tag = JObjectToTagCompound(obj);
+                if (!TryAcceptCell(tag, info, entries, out error))
+                    return MirrorJsonRead.Rejected;
+            }
+
+            cells = entries;
+            return MirrorJsonRead.Imported;
+        }
+
+        /// <summary>Reads an array of JSON objects into tag compounds.</summary>
+        private static bool StreamTags(JsonTextReader reader, out List<TagCompound>? tags)
+        {
+            // --- Load one object per element so entity data is not held as a JSON tree.
+            tags = null;
+            if (reader.TokenType != JsonToken.StartArray)
                 return false;
 
-            if (list[0] is JArray)
+            var list = new List<TagCompound>();
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonToken.EndArray)
+                    break;
+                if (reader.TokenType != JsonToken.StartObject)
+                    return false;
+
+                if (JObjectToTagCompound(JObject.Load(reader)) is TagCompound tag)
+                    list.Add(tag);
+            }
+
+            tags = list;
+            return true;
+        }
+
+        /// <summary>Appends one sparse cell, or reports a tile body that omits place style.</summary>
+        private static bool TryAcceptCell(
+            TagCompound entryTag,
+            PayloadDocumentInfo info,
+            List<Payload.Entry> entries,
+            out string? error)
+        {
+            // --- Read coordinates and the cell body, then keep only cells with content.
+            error = null;
+            int x = entryTag.GetInt("x");
+            int y = entryTag.GetInt("y");
+            if (!entryTag.ContainsKey(KeyCellBody) || entryTag[KeyCellBody] is not TagCompound body)
                 return true;
 
-            if (list[0] is not JObject first)
+            // Tile bodies without style are invalid documents (style 0 must still be written).
+            if (CellBodyRequiresStyle(body) && !body.ContainsKey("style"))
+            {
+                string tileLabel = body.ContainsKey("tile") && body["tile"] is string tileName && tileName.Length > 0
+                    ? $" '{tileName}'"
+                    : string.Empty;
+                string savedBy = string.IsNullOrWhiteSpace(info.ModVersion)
+                    ? string.Empty
+                    : $" Saved by mod {info.ModVersion}.";
+                error = $"Payload cell ({x},{y}){tileLabel}: tile cells require style. Probable cause: this file was exported before place style was stored.{savedBy} Re-export the structure with the current mod.";
                 return false;
+            }
 
-            return first.ContainsKey("TileType") || first.ContainsKey("WallType");
+            if (!TryCellFromTag(body, out PayloadCell cell) || !cell.HasSparseContent)
+                return true;
+
+            entries.Add(new Payload.Entry(new Point(x, y), cell));
+            return true;
+        }
+
+        /// <summary>Parses a fully loaded mirror JSON document for list metadata.</summary>
+        private static bool TryReadJsonDocumentInfoFull(string json, out PayloadDocumentInfo info, out string? error)
+        {
+            // --- Used when the header has no dimensions and the cell list must be scanned.
+            info = default;
+            error = null;
+            try
+            {
+                if (JToken.Parse(json) is not JObject root)
+                {
+                    error = "Root must be a JSON object.";
+                    return false;
+                }
+
+                if (!PayloadMetadata.IsMirrorJsonRoot(root))
+                {
+                    error = "Not a mirror payload JSON document.";
+                    return false;
+                }
+
+                TagCompound tagRoot = JObjectToTagCompound(root);
+                if (!TryValidateDocumentRoot(tagRoot, out _, out error))
+                    return false;
+
+                TagCompound metaTag = GetMetadataTag(tagRoot);
+                return TryResolveDocumentInfo(tagRoot, metaTag, out info, out error);
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>Builds document info from a metadata object, including a base64 thumbnail.</summary>
+        private static PayloadDocumentInfo InfoFromMetadata(JObject metadata)
+        {
+            // --- Convert the small metadata object through the tag reader so thumbnail bytes round-trip.
+            return ReadDocumentInfo(JObjectToTagCompound(metadata));
+        }
+
+        /// <summary>True when format and schema identify a current mirror document.</summary>
+        private static bool IsConfirmedMirror(string? format, bool sawSchema, int schema)
+        {
+            // --- Schema must be an integer inside the supported range, not merely present.
+            return string.Equals(format, FormatId, StringComparison.Ordinal)
+                && sawSchema
+                && schema >= MinSchemaVersion
+                && schema <= SchemaVersion;
+        }
+
+        /// <summary>True when a confirmed mirror header already carries positive dimensions.</summary>
+        private static bool IsSizedMirror(string? format, bool sawSchema, int schema, JObject? metadata)
+        {
+            // --- Dimensions in metadata are enough to list the file without reading cells.
+            return IsConfirmedMirror(format, sawSchema, schema)
+                && metadata is not null
+                && MetadataHasDimensions(metadata);
+        }
+
+        /// <summary>True when metadata width and height are positive integers.</summary>
+        private static bool MetadataHasDimensions(JObject metadata)
+        {
+            // --- Ignore missing or non-integer sizes so the caller can scan cells instead.
+            return metadata.TryGetValue("width", StringComparison.OrdinalIgnoreCase, out JToken? widthToken)
+                && widthToken.Type == JTokenType.Integer
+                && widthToken.Value<int>() > 0
+                && metadata.TryGetValue("height", StringComparison.OrdinalIgnoreCase, out JToken? heightToken)
+                && heightToken.Type == JTokenType.Integer
+                && heightToken.Value<int>() > 0;
+        }
+
+        /// <summary>Sets width and height from the greatest cell coordinate when metadata omitted them.</summary>
+        private static void InferDimensions(List<Payload.Entry>? cells, out int width, out int height)
+        {
+            // --- A missing metadata size still describes the grid that was streamed.
+            width = 0;
+            height = 0;
+            if (cells is null || cells.Count == 0)
+                return;
+
+            int maxX = -1;
+            int maxY = -1;
+            for (int i = 0; i < cells.Count; i++)
+            {
+                maxX = Math.Max(maxX, cells[i].Relative.X);
+                maxY = Math.Max(maxY, cells[i].Relative.Y);
+            }
+
+            width = maxX + 1;
+            height = maxY + 1;
+        }
+
+        /// <summary>Reads the integer under the reader's current token.</summary>
+        private static bool TryReaderInt(JsonReader reader, out int value)
+        {
+            // --- Newtonsoft boxes JSON integers as long or int.
+            value = 0;
+            switch (reader.Value)
+            {
+                case int number:
+                    value = number;
+                    return true;
+                case long number when number >= int.MinValue && number <= int.MaxValue:
+                    value = (int)number;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Compares a JSON property name without case.</summary>
+        private static bool NameIs(string name, string expected) =>
+            string.Equals(name, expected, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Skips the value token already under the reader.</summary>
+        private static void SkipValue(JsonReader reader)
+        {
+            // --- Primitives are already consumed; objects and arrays still have children.
+            if (reader.TokenType is JsonToken.StartObject or JsonToken.StartArray)
+                reader.Skip();
         }
 
         private static JObject TagCompoundToJObject(TagCompound tag) =>

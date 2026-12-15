@@ -13,7 +13,7 @@ using Terraria.ObjectData;
 namespace TheArchitectsBlueprintMod.Debug
 {
     /// <summary>
-    /// World-anchored positioning authority for discovery and Test Cases (origin, layout slots, ring/scaffold).
+    /// World-anchored positioning authority for discovery and Test Cases (origin, stacked chambers, ring/scaffold).
     /// </summary>
     public sealed class TestChamberSystem : ModSystem
     {
@@ -41,32 +41,20 @@ namespace TheArchitectsBlueprintMod.Debug
         private int _dirtyMaxY;
         private List<(int X, int Y, CellSnapshot Snapshot)>? _sessionSnapshots;
 
+#if DEBUG
+        private ChamberStack? _activeStack;
+#endif
+
         /// <summary>True when a chamber origin has been set for this world.</summary>
         public bool HasOrigin => _hasOrigin;
 
         /// <summary>Configured chamber origin, or (0,0) when unset.</summary>
         public Point Origin => _hasOrigin ? new Point(_originX, _originY) : Point.Zero;
 
-        /// <summary>Stone copy cell relative to the chamber origin (inside paste reach).</summary>
-        public Point StoneSource => Cell(-1, -2);
-
-        /// <summary>Stone paste destination relative to the chamber origin.</summary>
-        public Point StoneTarget => Cell(1, -2);
-
-        /// <summary>Second paste target used by multiplayer lifecycle scenarios.</summary>
-        public Point StoneTargetB => Cell(2, -2);
-
-        /// <summary>
-        /// Wood-chest top-left in the paste reach ring of both <see cref="StoneTarget"/> and <see cref="StoneTargetB"/>.
-        /// Offset (1,-4) keeps the 2×2 footprint clear of stone cells while remaining inside ReachTiles=2.
-        /// </summary>
-        public Point MaterialChestOrigin => Cell(1, -4);
-
-        /// <summary>Base origin for selection API scenarios (non-overlapping with stone slots).</summary>
-        public Point SelectionOrigin => Cell(8, -4);
-
-        /// <summary>Base origin for projection API scenarios (non-overlapping with selection slots).</summary>
-        public Point ProjectionOrigin => Cell(20, -6);
+#if DEBUG
+        /// <summary>The stack a test is packing, or null when no test owns one.</summary>
+        internal ChamberStack? ActiveStack => _activeStack;
+#endif
 
         public readonly struct CellSnapshot(bool hasTile, int tileType, int wallType)
         {
@@ -348,7 +336,7 @@ namespace TheArchitectsBlueprintMod.Debug
         /// <summary>Fails when the chamber origin is unset; used to gate scenario runs.</summary>
         public bool RequireConfigured(out string? error)
         {
-            // --- Scenario runners must pin CHM before TileNearPlayer-free layout slots are valid.
+            // --- Scenario runners must pin CHM before a stack can be packed.
 
             if (_hasOrigin)
             {
@@ -367,21 +355,56 @@ namespace TheArchitectsBlueprintMod.Debug
             return new Point(_originX + dx, _originY + dy);
         }
 
-        /// <summary>Bottom-left of a payload footprint placed at the chamber origin.</summary>
-        public Point FixtureOrigin(int width, int height)
+#if DEBUG
+        /// <summary>Opens the one stack tests pack chambers into.</summary>
+        internal ChamberStack BeginStack()
         {
-            // --- Anchor the fixture bottom-left on the chamber origin (width/height reserved for layout docs).
-            _ = width;
-            _ = height;
-            return Cell(0, 0);
+            // --- One active stack. The caller disposes it, which clears this reference.
+
+            if (!_hasOrigin)
+                throw new InvalidOperationException("Test chamber origin is not set.");
+            if (_activeStack is not null)
+                throw new InvalidOperationException("A chamber stack is already active.");
+
+            _activeStack = new ChamberStack(this, _originX, _originY);
+            return _activeStack;
         }
 
-        /// <summary>Support cell for layer classification columns (0 → x=-2, 1 → x=0, 2 → x=+2).</summary>
-        public Point LayerSupport(int columnIndex)
+        /// <summary>Packs a chamber at the CHM origin and returns its top-left tile.</summary>
+        internal Point SubjectOrigin(int width, int height)
         {
-            // --- Space columns two tiles apart on the y=-1 row relative to the chamber origin.
-            return Cell(-2 + columnIndex * 2, -1);
+            // --- Tests that only need a rectangle do not keep the stack open.
+
+            using ChamberStack stack = BeginStack();
+            return stack.Push(width, height).Origin;
         }
+
+        /// <summary>Clears the active stack when <paramref name="stack"/> is the one BeginStack returned.</summary>
+        internal void ReleaseActiveStack(ChamberStack stack)
+        {
+            // --- A disposed stack must not keep answering name lookups.
+
+            if (ReferenceEquals(_activeStack, stack))
+                _activeStack = null;
+        }
+
+        /// <summary>Writes one chamber cell directly, without going through PlaceTile.</summary>
+        internal void WriteStampedCell(int x, int y, ushort tileType, short frameX, short frameY)
+        {
+            // --- Support strips are single cells. PlaceTile would reject a lone platform.
+
+            if (!WorldGen.InWorld(x, y))
+                return;
+
+            Tile tile = Main.tile[x, y];
+            tile.HasTile = true;
+            tile.TileType = tileType;
+            tile.IsHalfBlock = false;
+            tile.BlockType = BlockType.Solid;
+            tile.TileFrameX = frameX;
+            tile.TileFrameY = frameY;
+        }
+#endif
 
         /// <summary>Starts a mutation session that snapshots touched cells and tracks a dirty AABB.</summary>
         public void BeginSession()
@@ -488,26 +511,6 @@ namespace TheArchitectsBlueprintMod.Debug
 
             NoteSessionTouch(tile.X, tile.Y);
             SuppressTileSound.Run(() => SuppressTileDrop.KillTile(tile.X, tile.Y));
-        }
-
-        /// <summary>
-        /// Snaps the player's tile center into the paste inventory reach window when out of range.
-        /// </summary>
-        public bool EnsurePlayerInReach(Player player, Rectangle targetArea)
-        {
-            // --- No-op when already in range; otherwise teleport onto the target center tile.
-
-            if (player is not { active: true })
-                return false;
-
-            if (InventoryManager.IsPlayerInInventoryRange(player, targetArea))
-                return true;
-
-            Point center = new(
-                targetArea.X + Math.Max(0, targetArea.Width / 2),
-                targetArea.Y + Math.Max(0, targetArea.Height / 2));
-            player.position = new Vector2(center.X * 16f, center.Y * 16f) - player.Size / 2f;
-            return InventoryManager.IsPlayerInInventoryRange(player, targetArea);
         }
 
         /// <summary>True when a chest footprint sits in the paste inventory reach ring around the target.</summary>

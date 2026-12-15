@@ -121,9 +121,8 @@ Source of truth: `src/UI/Style/Palette.cs`.
 
 ### ARCHITECT'S HAND / ARCHITECT'S BLUEPRINT
 
-- **Hand:** Accessory. While equipped, the player can open Architect Mode.
-- **Blueprint:** Consumable. Using it permanently unlocks Architect Mode. If already unlocked, using it opens Architect Mode.
-- **Crafting / shimmer currently disabled** — see Temporary implementation. Cheat-spawn for testing.
+- **Hand:** Accessory. While equipped, the player can open Architect Mode. Crafted at a Hellforge from the Stencil, Hand of Creation, wood, and Aetherium Blocks. Shimmer transforms it into Architect's Blueprint.
+- **Blueprint:** Consumable obtained by shimmering Architect's Hand. Using it permanently unlocks Architect Mode. If already unlocked, using it opens Architect Mode.
 
 ## Architect Mode
 
@@ -140,11 +139,7 @@ Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Archite
 ## Temporary implementation (current build)
 
 - **CUT** player toggle is the Architect Mode toolbar, world toolbox, and Debug Stick (plus `EnableCutPasteProcess` as a paste-policy debug override).
-- **Architect Mode recipes are disabled** until Mode is more stable:
-  - Architect's Hand has no craft recipe; Hand → Blueprint shimmer is off (`Content/Items/Tier4/ArchitectsHand.cs`).
-  - Hand and Blueprint items can still be spawned with cheats for testing.
-  - Fullscreen map tool interaction only works while Architect Mode is active (map stays render-only when Mode is gated off).
-  - **Panic button:** client config `Architect Mode` → *Clear permanent Architect Mode unlock* (one-shot; save while in a world) clears accidental permanent unlocks from the Blueprint item.
+- **Panic button:** client config `Architect Mode` → *Clear permanent Architect Mode unlock* (one-shot; save while in a world) clears accidental permanent unlocks from the Blueprint item.
 
 ## Notes / future optimizations
 
@@ -153,4 +148,3 @@ Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Archite
 - Execution policy belongs in `src/Core/Client/ToolActionManager.cs` rather than scattered in items.
 - RESET could be simplified to a boolean.
 - BlueprintSystem and ProjectionSystem: cleaner class hierarchy over time.
-- Re-enable Hand recipe and Hand → Blueprint shimmer when Architect Mode is stable.

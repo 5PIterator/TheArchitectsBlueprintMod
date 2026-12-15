@@ -1232,19 +1232,19 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             in PasteContext context) =>
             SelectNextPlaceCandidateIndex(allPending, allPending, in context);
 
-        /// <summary>Returns true when any pending candidate is only blocked by another unplaced frame object or a pending wall.</summary>
-        public static bool HasPendingPlaceSupportWait(
+        /// <summary>Returns true when a pending frame is waiting on a wall mutation that is still queued or in flight.</summary>
+        public static bool HasInFlightWallSupport(
             IReadOnlyList<FrameCandidate> pending,
             in PasteContext context)
         {
-            // --- Retry while a lower frame supporter or required wall may still appear.
+            // --- A payload wall that already failed will not arrive. Only a live effect can unlock the frame.
+
+            if (context.EffectSession is null)
+                return false;
 
             for (int i = 0; i < pending.Count; i++)
             {
-                if (IsBlockedFromPlace(pending[i], pending, in context))
-                    return true;
-
-                if (IsWaitingOnWallSupport(pending[i], in context))
+                if (context.EffectSession.HasPendingOrInFlightWallAt(pending[i].OriginWorld))
                     return true;
             }
 

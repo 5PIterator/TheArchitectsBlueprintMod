@@ -9,6 +9,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using TheArchitectsBlueprintMod.Core.TileMapping;
+using TheArchitectsBlueprintMod.Debug;
 
 namespace TheArchitectsBlueprintMod.Core.TestCases
 {
@@ -21,6 +22,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         CleanupAck = 4,
         ChestPrepareRequest = 5,
         ChestPrepareAck = 6,
+        TeleportRequest = 7,
+        TeleportAck = 8,
+        StampRequest = 9,
+        StampAck = 10,
+        RestoreRequest = 11,
+        RestoreAck = 12,
     }
 
     /// <summary>Chest prepare mode for multiplayer Test Case material control.</summary>
@@ -39,7 +46,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         internal const byte PacketDiscriminator = 250;
 
         /// <summary>Max Chebyshev distance from the owner player tile for setup/cleanup cells.</summary>
-        private const int MaxPlayerTileDistance = 8;
+        internal const int MaxPlayerTileDistance = 8;
 
         /// <summary>Wood chest multitile width/height used by Test Case chambers.</summary>
         internal const int ChestFootprintSize = 2;
@@ -55,6 +62,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         }
 
         private static readonly Dictionary<int, PendingClientRequest> ClientPending = new();
+        private static readonly Dictionary<int, List<(int X, int Y, TestChamberSystem.CellSnapshot Snapshot)>> StampSessions = new();
         private static int _nextCorrelationId = 1;
 
         /// <summary>Allocates a new client-side correlation id for a Test Case request.</summary>
@@ -131,19 +139,47 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 case MpMessageType.ChestPrepareAck:
                     HandleClientAck(reader);
                     return;
+                case MpMessageType.TeleportRequest:
+                    HandleTeleportRequest(mod, reader, whoAmI);
+                    return;
+                case MpMessageType.TeleportAck:
+                    HandleClientAck(reader);
+                    return;
+                case MpMessageType.StampRequest:
+                    HandleStampRequest(mod, reader, whoAmI);
+                    return;
+                case MpMessageType.StampAck:
+                    HandleClientAck(reader);
+                    return;
+                case MpMessageType.RestoreRequest:
+                    HandleRestoreRequest(mod, reader, whoAmI);
+                    return;
+                case MpMessageType.RestoreAck:
+                    HandleClientAck(reader);
+                    return;
                 default:
                     throw new InvalidDataException($"Unknown MP Test Case message type: {messageType}");
             }
         }
 
         /// <summary>Sends an authoritative world setup request for the source/target cells.</summary>
-        internal static void SendWorldSetupRequest(Mod mod, int correlationId, Point source, Point target, bool placeStoneAtSource)
+        internal static void SendWorldSetupRequest(
+            Mod mod,
+            int correlationId,
+            Point anchor,
+            int seatOffsetY,
+            Point source,
+            Point target,
+            bool placeStoneAtSource)
         {
-            // --- Client → authority: clear target, optionally place stone at source.
+            // --- Client → authority: snap the owner to the stand, clear target, optionally place stone at source.
             ModPacket packet = mod.GetPacket();
             packet.Write(PacketDiscriminator);
             packet.Write((byte)MpMessageType.WorldSetupRequest);
             packet.Write(correlationId);
+            packet.Write(anchor.X);
+            packet.Write(anchor.Y);
+            packet.Write(seatOffsetY);
             packet.Write(source.X);
             packet.Write(source.Y);
             packet.Write(target.X);
@@ -152,19 +188,38 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             packet.Send();
         }
 
+        /// <summary>Asks the authority to move this player so their center tile is <paramref name="anchor"/>.</summary>
+        internal static void SendTeleportRequest(Mod mod, int correlationId, Point anchor, int seatOffsetY)
+        {
+            // --- Client → authority: dedicated-server copies ignore client-side Player.Teleport.
+            ModPacket packet = mod.GetPacket();
+            packet.Write(PacketDiscriminator);
+            packet.Write((byte)MpMessageType.TeleportRequest);
+            packet.Write(correlationId);
+            packet.Write(anchor.X);
+            packet.Write(anchor.Y);
+            packet.Write(seatOffsetY);
+            packet.Send();
+        }
+
         /// <summary>Sends an authoritative chest prepare request (stock or empty).</summary>
         internal static void SendChestPrepareRequest(
             Mod mod,
             int correlationId,
+            Point anchor,
+            int seatOffsetY,
             Point chestOrigin,
             MpChestMode mode,
             IReadOnlyList<(int ItemId, int Count)> stockLines)
         {
-            // --- Client → authority: place wood chest and optionally fill demand lines.
+            // --- Client → authority: snap the owner, place wood chest, and optionally fill demand lines.
             ModPacket packet = mod.GetPacket();
             packet.Write(PacketDiscriminator);
             packet.Write((byte)MpMessageType.ChestPrepareRequest);
             packet.Write(correlationId);
+            packet.Write(anchor.X);
+            packet.Write(anchor.Y);
+            packet.Write(seatOffsetY);
             packet.Write(chestOrigin.X);
             packet.Write(chestOrigin.Y);
             packet.Write((byte)mode);
@@ -179,27 +234,82 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         }
 
         /// <summary>Sends a cleanup request that clears Case tiles and tears down the material chest.</summary>
-        internal static void SendCleanupRequest(Mod mod, int correlationId, Point source, Point target, Point chestOrigin)
+        internal static void SendCleanupRequest(
+            Mod mod,
+            int correlationId,
+            Point anchor,
+            int seatOffsetY,
+            Point source,
+            Point target,
+            Point chestOrigin,
+            bool clearChest)
         {
-            // --- Client → authority: clear cells and remove the temporary chest footprint.
+            // --- Client → authority: snap the owner, clear cells, and optionally remove the temporary chest footprint.
             ModPacket packet = mod.GetPacket();
             packet.Write(PacketDiscriminator);
             packet.Write((byte)MpMessageType.CleanupRequest);
             packet.Write(correlationId);
+            packet.Write(anchor.X);
+            packet.Write(anchor.Y);
+            packet.Write(seatOffsetY);
             packet.Write(source.X);
             packet.Write(source.Y);
             packet.Write(target.X);
             packet.Write(target.Y);
+            packet.Write(clearChest);
             packet.Write(chestOrigin.X);
             packet.Write(chestOrigin.Y);
+            packet.Send();
+        }
+
+        /// <summary>Sends chamber support and subject tiles for the authority to snapshot and write.</summary>
+        internal static void SendStampRequest(
+            Mod mod,
+            int correlationId,
+            Point anchor,
+            int seatOffsetY,
+            IReadOnlyList<StampCell> cells)
+        {
+            // --- Client → authority: snap onto the stand, then snapshot and overwrite each cell.
+
+            ModPacket packet = mod.GetPacket();
+            packet.Write(PacketDiscriminator);
+            packet.Write((byte)MpMessageType.StampRequest);
+            packet.Write(correlationId);
+            packet.Write(anchor.X);
+            packet.Write(anchor.Y);
+            packet.Write(seatOffsetY);
+            packet.Write(cells.Count);
+            for (int i = 0; i < cells.Count; i++)
+            {
+                StampCell cell = cells[i];
+                packet.Write(cell.X);
+                packet.Write(cell.Y);
+                packet.Write(cell.TileType);
+                packet.Write(cell.FrameX);
+                packet.Write(cell.FrameY);
+            }
+
+            packet.Send();
+        }
+
+        /// <summary>Asks the authority to put the stamped cells back.</summary>
+        internal static void SendRestoreRequest(Mod mod, int correlationId)
+        {
+            // --- Client → authority: restore the session captured by the matching stamp.
+
+            ModPacket packet = mod.GetPacket();
+            packet.Write(PacketDiscriminator);
+            packet.Write((byte)MpMessageType.RestoreRequest);
+            packet.Write(correlationId);
             packet.Send();
         }
 
         /// <summary>Applies world setup locally on the listen host without sending a packet.</summary>
         internal static bool TryApplyWorldSetupLocal(Player player, Point source, Point target, bool placeStoneAtSource, out string error)
         {
-            // --- Same mutation path as the authority packet handler, for Host & Play host Cases.
-            return TryApplyWorldSetup(player, source, target, placeStoneAtSource, out error);
+            // --- Chamber fixtures own reach. The 8-tile guard stays on the remote request path.
+            return TryApplyWorldSetup(player, source, target, placeStoneAtSource, checkPlayerRange: false, out error);
         }
 
         /// <summary>Applies chest prepare locally on the listen host without sending a packet.</summary>
@@ -215,16 +325,24 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         }
 
         /// <summary>Applies tile/chest cleanup locally on the listen host without sending a packet.</summary>
-        internal static bool TryApplyCleanupLocal(Player player, Point source, Point target, Point chestOrigin, out string error)
+        internal static bool TryApplyCleanupLocal(
+            Player player,
+            Point source,
+            Point target,
+            Point chestOrigin,
+            bool clearChest,
+            out string error)
         {
-            // --- Clear paste cells and tear down the temporary material chest.
-            return TryApplyCleanup(player, source, target, chestOrigin, out error);
+            // --- Clear paste cells and, when this case placed one, tear down the temporary material chest.
+            return TryApplyCleanup(player, source, target, chestOrigin, clearChest, out error);
         }
 
         private static void HandleWorldSetupRequest(Mod mod, BinaryReader reader, int whoAmI)
         {
-            // --- Authority only: validate owner/range, mutate tiles, sync, ACK.
+            // --- Authority only: snap owner onto the stand, validate range, mutate tiles, sync, ACK.
             int correlationId = reader.ReadInt32();
+            var anchor = new Point(reader.ReadInt32(), reader.ReadInt32());
+            int seatOffsetY = reader.ReadInt32();
             var source = new Point(reader.ReadInt32(), reader.ReadInt32());
             var target = new Point(reader.ReadInt32(), reader.ReadInt32());
             bool placeStoneAtSource = reader.ReadBoolean();
@@ -238,7 +356,13 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 return;
             }
 
-            if (!TryApplyWorldSetup(player, source, target, placeStoneAtSource, out string error))
+            if (!TrySnapOwnerToTile(player, anchor, seatOffsetY, out string snapError))
+            {
+                SendAck(mod, whoAmI, MpMessageType.WorldSetupAck, correlationId, false, snapError);
+                return;
+            }
+
+            if (!TryApplyWorldSetup(player, source, target, placeStoneAtSource, checkPlayerRange: true, out string error))
             {
                 SendAck(mod, whoAmI, MpMessageType.WorldSetupAck, correlationId, false, error);
                 return;
@@ -247,10 +371,37 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             SendAck(mod, whoAmI, MpMessageType.WorldSetupAck, correlationId, true, string.Empty);
         }
 
+        private static void HandleTeleportRequest(Mod mod, BinaryReader reader, int whoAmI)
+        {
+            // --- Authority only: move the owner onto the chamber stand and ACK the landed tile.
+            int correlationId = reader.ReadInt32();
+            var anchor = new Point(reader.ReadInt32(), reader.ReadInt32());
+            int seatOffsetY = reader.ReadInt32();
+
+            if (!IsAuthoritySide())
+                return;
+
+            if (!TryGetOwnerPlayer(whoAmI, out Player player))
+            {
+                SendAck(mod, whoAmI, MpMessageType.TeleportAck, correlationId, false, "Invalid owner player.");
+                return;
+            }
+
+            if (!TrySnapOwnerToTile(player, anchor, seatOffsetY, out string error))
+            {
+                SendAck(mod, whoAmI, MpMessageType.TeleportAck, correlationId, false, error);
+                return;
+            }
+
+            SendAck(mod, whoAmI, MpMessageType.TeleportAck, correlationId, true, string.Empty);
+        }
+
         private static void HandleChestPrepareRequest(Mod mod, BinaryReader reader, int whoAmI)
         {
             // --- Authority only: place/stock or empty the Case chest, then ACK.
             int correlationId = reader.ReadInt32();
+            var anchor = new Point(reader.ReadInt32(), reader.ReadInt32());
+            int seatOffsetY = reader.ReadInt32();
             var chestOrigin = new Point(reader.ReadInt32(), reader.ReadInt32());
             var mode = (MpChestMode)reader.ReadByte();
             int lineCount = reader.ReadInt32();
@@ -274,6 +425,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 return;
             }
 
+            if (!TrySnapOwnerToTile(player, anchor, seatOffsetY, out string snapError))
+            {
+                SendAck(mod, whoAmI, MpMessageType.ChestPrepareAck, correlationId, false, snapError);
+                return;
+            }
+
             if (!TryApplyChestPrepare(player, chestOrigin, mode, lines, out string error))
             {
                 SendAck(mod, whoAmI, MpMessageType.ChestPrepareAck, correlationId, false, error);
@@ -287,8 +444,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         {
             // --- Authority only: clear cells, tear down chest, ACK.
             int correlationId = reader.ReadInt32();
+            var anchor = new Point(reader.ReadInt32(), reader.ReadInt32());
+            int seatOffsetY = reader.ReadInt32();
             var source = new Point(reader.ReadInt32(), reader.ReadInt32());
             var target = new Point(reader.ReadInt32(), reader.ReadInt32());
+            bool clearChest = reader.ReadBoolean();
             var chestOrigin = new Point(reader.ReadInt32(), reader.ReadInt32());
 
             if (!IsAuthoritySide())
@@ -300,7 +460,13 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 return;
             }
 
-            if (!TryApplyCleanup(player, source, target, chestOrigin, out string error))
+            if (!TrySnapOwnerToTile(player, anchor, seatOffsetY, out string snapError))
+            {
+                SendAck(mod, whoAmI, MpMessageType.CleanupAck, correlationId, false, snapError);
+                return;
+            }
+
+            if (!TryApplyCleanup(player, source, target, chestOrigin, clearChest, out string error))
             {
                 SendAck(mod, whoAmI, MpMessageType.CleanupAck, correlationId, false, error);
                 return;
@@ -366,6 +532,32 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             }
         }
 
+        /// <summary>Teleports <paramref name="player"/> so their center tile is <paramref name="anchor"/>, then drops them by <paramref name="seatOffsetY"/>.</summary>
+        private static bool TrySnapOwnerToTile(Player player, Point anchor, int seatOffsetY, out string error)
+        {
+            // --- Dedicated servers keep the pre-join tile until the authority teleports. Client Teleport does not stick.
+            error = string.Empty;
+            if (!WorldGen.InWorld(anchor.X, anchor.Y))
+            {
+                error = $"Anchor tile out of world: ({anchor.X},{anchor.Y}).";
+                return false;
+            }
+
+            Vector2 dest = new Vector2(anchor.X * 16f + 8f, anchor.Y * 16f + 8f) - player.Size / 2f;
+            dest.Y += seatOffsetY;
+            player.Teleport(dest, Style: 0);
+            player.velocity = Vector2.Zero;
+
+            Point landed = player.Center.ToTileCoordinates();
+            if (landed != anchor)
+            {
+                error = $"Teleport landed on ({landed.X},{landed.Y}) instead of ({anchor.X},{anchor.Y}).";
+                return false;
+            }
+
+            return true;
+        }
+
         private static bool TryGetOwnerPlayer(int whoAmI, out Player player)
         {
             // --- Require an active player slot that matches the packet sender.
@@ -377,11 +569,18 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return player is not null && player.active;
         }
 
-        private static bool TryApplyWorldSetup(Player player, Point source, Point target, bool placeStoneAtSource, out string error)
+        private static bool TryApplyWorldSetup(
+            Player player,
+            Point source,
+            Point target,
+            bool placeStoneAtSource,
+            bool checkPlayerRange,
+            out string error)
         {
-            // --- Range-check both cells, clear target, optionally place stone, then net-sync.
+            // --- Remote requests stay near the owner. Local chamber edits skip that guard.
             error = string.Empty;
-            if (!IsCellAllowedForPlayer(player, source, out error) || !IsCellAllowedForPlayer(player, target, out error))
+            if (checkPlayerRange
+                && (!IsCellAllowedForPlayer(player, source, out error) || !IsCellAllowedForPlayer(player, target, out error)))
                 return false;
 
             ClearTileAuthoritative(source);
@@ -470,14 +669,20 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return true;
         }
 
-        private static bool TryApplyCleanup(Player player, Point source, Point target, Point chestOrigin, out string error)
+        private static bool TryApplyCleanup(
+            Player player,
+            Point source,
+            Point target,
+            Point chestOrigin,
+            bool clearChest,
+            out string error)
         {
-            // --- Clear paste cells and tear down the temporary material chest.
+            // --- Clear paste cells and, when requested, tear down the temporary material chest.
             error = string.Empty;
             if (!IsCellAllowedForPlayer(player, source, out error) || !IsCellAllowedForPlayer(player, target, out error))
                 return false;
 
-            if (!IsChestFootprintAllowedForPlayer(player, chestOrigin, out error))
+            if (clearChest && !IsChestFootprintAllowedForPlayer(player, chestOrigin, out error))
                 return false;
 
             ClearTileAuthoritative(source);
@@ -485,9 +690,128 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             SyncTile(source);
             SyncTile(target);
 
+            if (!clearChest)
+                return true;
+
             TearDownChestAt(chestOrigin);
             SyncChestFootprint(chestOrigin);
             return true;
+        }
+
+        /// <summary>Snapshots and writes stamp cells for one player, rejecting any cell outside the setup radius.</summary>
+        private static void HandleStampRequest(Mod mod, BinaryReader reader, int whoAmI)
+        {
+            // --- Authority only: remember the prior cell, write the stamp, sync, ACK.
+
+            int correlationId = reader.ReadInt32();
+            int anchorX = reader.ReadInt32();
+            int anchorY = reader.ReadInt32();
+            int seatOffsetY = reader.ReadInt32();
+            int count = reader.ReadInt32();
+            if (!IsAuthoritySide())
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    reader.ReadInt32();
+                    reader.ReadInt32();
+                    reader.ReadUInt16();
+                    reader.ReadInt16();
+                    reader.ReadInt16();
+                }
+
+                return;
+            }
+
+            if (count < 0 || count > 2048)
+            {
+                SendAck(mod, whoAmI, MpMessageType.StampAck, correlationId, false, "Invalid chamber stamp size.");
+                return;
+            }
+
+            var cells = new List<StampCell>(count);
+            for (int i = 0; i < count; i++)
+            {
+                cells.Add(new StampCell(
+                    reader.ReadInt32(),
+                    reader.ReadInt32(),
+                    reader.ReadUInt16(),
+                    reader.ReadInt16(),
+                    reader.ReadInt16()));
+            }
+
+            if (!TryGetOwnerPlayer(whoAmI, out Player player))
+            {
+                SendAck(mod, whoAmI, MpMessageType.StampAck, correlationId, false, "Invalid owner player.");
+                return;
+            }
+
+            if (!TrySnapOwnerToTile(player, new Point(anchorX, anchorY), seatOffsetY, out string snapError))
+            {
+                SendAck(mod, whoAmI, MpMessageType.StampAck, correlationId, false, snapError);
+                return;
+            }
+
+            TestChamberSystem chamber = TestChamberSystem.Instance;
+            if (!StampSessions.TryGetValue(whoAmI, out List<(int X, int Y, TestChamberSystem.CellSnapshot Snapshot)>? session))
+            {
+                session = [];
+                StampSessions[whoAmI] = session;
+            }
+
+            for (int i = 0; i < cells.Count; i++)
+            {
+                StampCell cell = cells[i];
+                if (!IsCellAllowedForPlayer(player, new Point(cell.X, cell.Y), out string error))
+                {
+                    SendAck(mod, whoAmI, MpMessageType.StampAck, correlationId, false, error);
+                    return;
+                }
+
+                bool seen = false;
+                for (int s = 0; s < session.Count; s++)
+                {
+                    if (session[s].X == cell.X && session[s].Y == cell.Y)
+                    {
+                        seen = true;
+                        break;
+                    }
+                }
+
+                if (!seen)
+                    session.Add((cell.X, cell.Y, chamber.SaveCell(cell.X, cell.Y)));
+
+                chamber.WriteStampedCell(cell.X, cell.Y, cell.TileType, cell.FrameX, cell.FrameY);
+                SyncTile(new Point(cell.X, cell.Y));
+            }
+
+            SendAck(mod, whoAmI, MpMessageType.StampAck, correlationId, true, string.Empty);
+        }
+
+        /// <summary>Restores the stamp session for one player and drops it.</summary>
+        private static void HandleRestoreRequest(Mod mod, BinaryReader reader, int whoAmI)
+        {
+            // --- Authority only: write the captured cells back and sync them.
+
+            int correlationId = reader.ReadInt32();
+            if (!IsAuthoritySide())
+                return;
+
+            if (!StampSessions.TryGetValue(whoAmI, out List<(int X, int Y, TestChamberSystem.CellSnapshot Snapshot)>? session))
+            {
+                SendAck(mod, whoAmI, MpMessageType.RestoreAck, correlationId, true, string.Empty);
+                return;
+            }
+
+            TestChamberSystem chamber = TestChamberSystem.Instance;
+            for (int i = session.Count - 1; i >= 0; i--)
+            {
+                (int x, int y, TestChamberSystem.CellSnapshot snapshot) = session[i];
+                chamber.RestoreCell(x, y, snapshot);
+                SyncTile(new Point(x, y));
+            }
+
+            StampSessions.Remove(whoAmI);
+            SendAck(mod, whoAmI, MpMessageType.RestoreAck, correlationId, true, string.Empty);
         }
 
         private static bool TryStockChest(int chestIndex, IReadOnlyList<(int ItemId, int Count)> lines, out string error)

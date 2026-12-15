@@ -1,6 +1,7 @@
 #if DEBUG
 #nullable enable
 
+using System;
 using System.Collections;
 using Terraria.ModLoader;
 using TheArchitectsBlueprintMod.Config;
@@ -17,36 +18,28 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         /// <summary>
         /// Applies <paramref name="profile"/> for the duration of <paramref name="body"/>, then restores.
         /// </summary>
-        public static IEnumerator RunWith(PasteConfigProfile profile, IEnumerator body)
+        public static IEnumerator RunWith(
+            PasteConfigProfile profile,
+            IEnumerator body,
+            ITestCaseReporter reporter,
+            string caseTag)
         {
-            // --- Snapshot all paste ModConfigs, apply a complete profile, pump body, always restore.
+            // --- Snapshot, apply, assert the profile stuck, pump the body, then assert the snapshot returned.
 
             ClientPasteConfig client = ModContent.GetInstance<ClientPasteConfig>();
             PastingConfig server = ModContent.GetInstance<PastingConfig>();
-
             ConfigSnapshot previous = Snapshot(client, server);
-            Apply(profile, client, server);
 
-            while (true)
-            {
-                bool moved;
-                try
-                {
-                    moved = body.MoveNext();
-                }
-                catch
-                {
-                    Restore(client, server, previous);
-                    throw;
-                }
-
-                if (!moved)
-                    break;
-
-                yield return body.Current;
-            }
-
-            Restore(client, server, previous);
+            return Workflow.Run(
+                reporter,
+                caseTag,
+                body,
+                precondition: () => null,
+                forward: () => Apply(profile, client, server),
+                setupPostcondition: () => DescribeProfileMismatch(profile, client, server),
+                teardown: () => Restore(client, server, previous),
+                restorationPostcondition: () =>
+                    Snapshot(client, server).Equals(previous) ? null : "Paste ModConfig was not restored.");
         }
 
         private static ConfigSnapshot Snapshot(
@@ -63,22 +56,52 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         {
             // --- Every field is assigned; no ModConfig value is left at the player's prior setting.
 
-            ApplyServerDefaults(server, retryOnMissingItems: profile == PasteConfigProfile.RetryOnMissing);
-            ApplyClientDefaults(client, retryOnMissingItems: profile == PasteConfigProfile.RetryOnMissing);
+            bool retry = profile == PasteConfigProfile.RetryOnMissing;
+            bool reach = profile == PasteConfigProfile.ReachClamped;
+            ApplyServerDefaults(server, retry, reach);
+            ApplyClientDefaults(client, retry, reach);
         }
 
-        private static void ApplyServerDefaults(PastingConfig server, bool retryOnMissingItems)
+        /// <summary>Returns why the live config does not match the profile, or null when it does.</summary>
+        private static string? DescribeProfileMismatch(
+            PasteConfigProfile profile,
+            ClientPasteConfig client,
+            PastingConfig server)
+        {
+            // --- Check the fields each profile exists to pin.
+
+            if (server.Limits.Client.PlayerOperationLimit != 1)
+                return "PlayerOperationLimit was not pinned to 1.";
+
+            bool expectRetry = profile == PasteConfigProfile.RetryOnMissing;
+            if (client.Place.Strategy.RetryOnMissingItems != expectRetry)
+                return $"Place retries expected {expectRetry}.";
+
+            if (profile == PasteConfigProfile.ReachClamped)
+            {
+                if (!client.Safeguards.LimitCopyAndPasteToPlayerReach)
+                    return "Reach limit was not enabled.";
+                if (client.Safeguards.MaxReachDistanceTiles != 16)
+                    return "Reach clamp was not 16.";
+                if (server.Limits.Client.VolumeLimit != 1)
+                    return "Volume limit was not tightened to 1.";
+            }
+
+            return null;
+        }
+
+        private static void ApplyServerDefaults(PastingConfig server, bool retryOnMissingItems, bool reachClamped)
         {
             ClientPasteLimitsConfig clientLimits = server.Limits.Client;
             clientLimits.MaxPasteWidth = 200;
             clientLimits.MaxPasteHeight = 200;
-            clientLimits.VolumeLimit = 5000;
+            clientLimits.VolumeLimit = reachClamped ? 1 : 5000;
             clientLimits.PlayerOperationLimit = 1;
             clientLimits.AllowClientSafeguardPreferences = true;
             clientLimits.RestrictCopyAndPasteToRevealedTiles = false;
-            clientLimits.LimitCopyAndPasteToPlayerReach = false;
-            clientLimits.MaxReachDistanceTiles = 5000;
-            clientLimits.MaxReachDistanceTilesCap = 5000;
+            clientLimits.LimitCopyAndPasteToPlayerReach = reachClamped;
+            clientLimits.MaxReachDistanceTiles = reachClamped ? 16 : 5000;
+            clientLimits.MaxReachDistanceTilesCap = reachClamped ? 16 : 5000;
 
             ServerPasteLimitsConfig serverLimits = server.Limits.Server;
             serverLimits.ServerOperationLimit = 8;
@@ -140,7 +163,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             custom.Tree = true;
         }
 
-        private static void ApplyClientDefaults(ClientPasteConfig client, bool retryOnMissingItems)
+        private static void ApplyClientDefaults(ClientPasteConfig client, bool retryOnMissingItems, bool reachClamped)
         {
             // --- Chamber Cases must not depend on map reveal or a tight copy/paste reach radius.
 
@@ -149,8 +172,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             client.Place.Strategy.RetryOnMissingItems = retryOnMissingItems;
             client.Place.Strategy.RetryOnInvalidPlacement = false;
             client.Safeguards.RestrictCopyAndPasteToRevealedTiles = false;
-            client.Safeguards.LimitCopyAndPasteToPlayerReach = false;
-            client.Safeguards.MaxReachDistanceTiles = 5000;
+            client.Safeguards.LimitCopyAndPasteToPlayerReach = reachClamped;
+            client.Safeguards.MaxReachDistanceTiles = reachClamped ? 16 : 5000;
             client.Arrow.Speed = 48;
             client.Arrow.MinSpeed = 2.5f;
             client.Arrow.MaxSpeed = 24f;
@@ -398,6 +421,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         /// so the first paste stays alive for lifecycle / op-limit Cases.
         /// </summary>
         RetryOnMissing,
+
+        /// <summary>
+        /// Reach limit on at the resolver floor (16) and volume limit 1, so a 1×1 paste is the volume edge.
+        /// </summary>
+        ReachClamped,
     }
 }
 #endif

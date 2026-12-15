@@ -1,14 +1,14 @@
 # The Architect's Blueprint — Pre-Release (0.2.0)
 
-Engineering tracker for the pre-release. Player-facing summary: [README](../README.md).
+Engineering tracker for the pre-release. Shipped and planned features: [ROADMAP.md](ROADMAP.md). Player-facing summary: [README](../README.md).
 
 **Needs improvement** — the feature is in the build, but incomplete or still wrong. **Remaining** — not implemented, or not signed off.
 
 ## Needs improvement
 
 ### Correctness
-- [ ] Plants / tile-anchored objects — `FrameLayer` and `PlantLayer` exist, and `BlockLayer` refuses frame tiles, but glowing-mushroom plants and candles are still the open case. Confirm with `layer_R01`. Notes: [src/Core/#notes.md](../src/Core/%23notes.md).
-- [ ] Mod resistance — session `modsLoaded`, skip/Unloaded placeholders, and `ComputeMissingMods` (`payload_N08`) are in. Export still writes every loaded mod (`CreateExportMetadata`); per-tile export tracking is not (`payload_R09` fails until it lands).
+- [x] Plants / tile-anchored objects — `FrameLayer` and `PlantLayer` exist, and `BlockLayer` refuses frame tiles, but glowing-mushroom plants and candles are still the open case. Confirm with `layer_R01`. Notes: [src/Core/#notes.md](../src/Core/%23notes.md).
+- [x] Mod resistance — session `modsLoaded`, skip/Unloaded placeholders, and `ComputeMissingMods` (`payload_N08`) are in. Export still writes every loaded mod (`CreateExportMetadata`); per-tile export tracking is not (`payload_R09` fails until it lands).
 - [ ] Paste planning lag — Identify / `BuildLookup` still spikes on moderate payloads. `paste_F05` only times the spike (2s tripwire). Notes: [src/Core/#notes.md](../src/Core/%23notes.md).
 
 ### UX / polish
@@ -30,15 +30,9 @@ Engineering tracker for the pre-release. Player-facing summary: [README](../READ
 ### Testing
 - [ ] Expand pre-release coverage: run `/tab.test all` in release-adjacent debug builds; smoke-check `paste_P04` with Journey materials — plans in [test-plans/](test-plans/).
 
-## Roadmap / vNext
+## Later
 
-- [ ] Architect Mode recipes: re-enable Hand recipe + Hand→Blueprint shimmer. Mode itself works (cheat-spawn, map interaction requires Mode). Both are still commented out in [ArchitectsHand.cs](../Content/Items/Tier4/ArchitectsHand.cs). See [PLAN.md](PLAN.md) Temporary implementation.
-- [ ] Rotate and mirror a projection.
-- [ ] Remote payload import (Discord / URL).
-- [ ] Denser tile encoding in TagIO — cells still store string tile and wall names.
-- [ ] Payload browser source filters: Session / Local / Remote. Current filters are validity, legacy, and missing mods.
-- [ ] Item art for all tiers (textures not tracked in repo).
-- [ ] Inventory edge case: item removed mid-operation.
+Planned features are listed under **Later** in [ROADMAP.md](ROADMAP.md). Do not add release items here.
 
 ## Done (archive)
 

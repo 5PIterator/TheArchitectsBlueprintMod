@@ -12,8 +12,8 @@ namespace TheArchitectsBlueprintMod.Content.Items
 	{
 		public override void SetStaticDefaults()
 		{
-			// TEMP: Architect Mode disabled — re-enable shimmer when Mode ships.
-			// ItemID.Sets.ShimmerTransformToItem[Type] = ModContent.ItemType<ArchitectsBlueprint>();
+			// --- Shimmer upgrades the Hand into the permanent Architect Mode unlock.
+			ItemID.Sets.ShimmerTransformToItem[Type] = ModContent.ItemType<ArchitectsBlueprint>();
 		}
 
 		public override void SetDefaults()
@@ -32,8 +32,7 @@ namespace TheArchitectsBlueprintMod.Content.Items
 
 		public override void AddRecipes()
 		{
-			// TEMP: Architect Mode disabled — Hand/Blueprint progression gated off.
-			/*
+			// --- Stencil plus Hand of Creation, crafted at a Hellforge.
 			CreateRecipe()
 				.AddIngredient<ArchitectsStencil>(1)
 				.AddIngredient(ItemID.HandOfCreation, 1)
@@ -42,7 +41,6 @@ namespace TheArchitectsBlueprintMod.Content.Items
 				.AddIngredient(ItemID.ShimmerBlock, 100) // Aetherium Block (1.4.9+: replace with mod block when available)
 				.AddTile(TileID.Hellforge)
 				.Register();
-			*/
 		}
 	}
 }

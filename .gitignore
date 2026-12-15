@@ -1,4 +1,8 @@
 *.png
+src/tests/testResult.log
+src/tests/testResult.bugs/
+src/tests/testResult.cases/
+
 tests/Results/latest.txt
 tests/Results/latest.json
 tests/Results/run_*

@@ -5,6 +5,7 @@ using System.Text.Json;
 using TheArchitectsBlueprintMod.Config;
 using TheArchitectsBlueprintMod.Core;
 using TheArchitectsBlueprintMod.Debug;
+using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 
@@ -55,7 +56,7 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
     /// <para><b>Pipeline overview</b></para>
     /// <list type="number">
     ///   <item><b>Compile-time</b>: TileMappingSystem.Compile writes InteractionMap.itr and InteractionMap.itr.json.</item>
-    ///   <item><b>Paste start</b>: PastingSystem calls PrepareForPaste with tile/wall IDs from the projection.</item>
+    ///   <item><b>Paste start</b>: PastingSystem calls PrepareForPaste, which ranks CompiledMaps unless <see cref="LoadPathOverride"/> is set.</item>
     ///   <item><b>Lookup</b>: Layers and PastingInventory use InteractionMapProvider.</item>
     ///   <item><b>Paste end</b>: When no operations remain, Release() clears the cache.</item>
     /// </list>
@@ -67,6 +68,10 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
         private const string CompiledInteractionMapJsonFileName = "InteractionMap.itr.json";
 
         private static InteractionMap? _map;
+
+        /// <summary>When set, paste loads this path instead of ranking files in CompiledMaps.</summary>
+        internal static string? LoadPathOverride;
+
         private static bool _loadedAllTiles;
         private static bool _loadedAllWalls;
         private static HashSet<int>? _loadedTileIds;
@@ -101,49 +106,6 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
             GetCompiledMapPath(CompiledInteractionMapJsonFileName);
 
         /// <summary>
-        /// Resolves binary and JSON paths for the InteractionMap used at paste load time.
-        /// </summary>
-        /// <remarks>
-        /// Empty config uses CompiledMaps/InteractionMap; otherwise absolute/relative path with .itr / .itr.json stem rules.
-        /// Compile output still always uses <see cref="GetCompiledInteractionMapPath"/>.
-        /// </remarks>
-        internal static void ResolveLoadPaths(out string binaryPath, out string jsonPath)
-        {
-            // --- Prefer config override; empty falls back to default compile output names.
-
-            string? configured = TileMappingConfig.Instance?.CompiledInteractionMapPath;
-            if (string.IsNullOrWhiteSpace(configured))
-            {
-                binaryPath = GetCompiledInteractionMapPath();
-                jsonPath = GetCompiledInteractionMapJsonPath();
-                return;
-            }
-
-            // Trim and resolve relative paths against the mod directory.
-            string trimmed = configured.Trim();
-            string resolved = Path.IsPathRooted(trimmed)
-                ? trimmed
-                : Path.Combine(TileMappingSystem.GetModDirectory(), trimmed);
-
-            // Split into binary (.itr) and readable (.itr.json) siblings from stem or extension.
-            if (resolved.EndsWith(".itr.json", StringComparison.OrdinalIgnoreCase))
-            {
-                jsonPath = resolved;
-                binaryPath = resolved[..^5]; // strip ".json"
-            }
-            else if (resolved.EndsWith(".itr", StringComparison.OrdinalIgnoreCase))
-            {
-                binaryPath = resolved;
-                jsonPath = resolved + ".json";
-            }
-            else
-            {
-                binaryPath = resolved + ".itr";
-                jsonPath = resolved + ".itr.json";
-            }
-        }
-
-        /// <summary>
         /// True when this game instance may load CompiledMaps from disk for paste
         /// (single-player, dedicated server, or listen-server host).
         /// </summary>
@@ -155,16 +117,17 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
         /// </summary>
         /// <param name="tileIds">Tile IDs to load from InteractionMap.itr. Null = load all.</param>
         /// <param name="wallIds">Wall IDs to load from InteractionMap.itr. Null = load all.</param>
+        /// <returns>True when a map is loaded, or when this process does not load maps. False when a required load left no map.</returns>
         /// <remarks>Remote multiplayer clients do not load from disk; only single-player, dedicated server, or listen-server host.</remarks>
-        public static void PrepareForPaste(IReadOnlySet<int>? tileIds, IReadOnlySet<int>? wallIds)
+        public static bool PrepareForPaste(IReadOnlySet<int>? tileIds, IReadOnlySet<int>? wallIds)
         {
             // --- Skip disk I/O when the cached map already covers the requested tile/wall sets.
 
             if (!CanLoadPasteInteractionMaps())
-                return;
+                return true;
 
             if (InteractionMapProvider.Current is not null && CoversRequestedIds(tileIds, wallIds))
-                return;
+                return true;
 
             ClearLoadedCoverage();
             _map = null;
@@ -173,16 +136,16 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
             if (tileIds is null)
             {
                 if (!TryLoadInteractionMap(null, wallIds))
-                    return;
+                    return false;
 
                 RememberCoverage(null, wallIds);
-                return;
+                return true;
             }
 
             var expandedTileIds = new HashSet<int>(tileIds);
             HashSet<int>? wallSet = wallIds is null ? null : new HashSet<int>(wallIds);
             if (!TryLoadInteractionMap(expandedTileIds, wallSet) || _map is null)
-                return;
+                return false;
 
             // Expand conversion bases and Echo/fake place targets, then reload the filtered map.
             bool expandedBases = ExpandTileIdsWithRequiredBases(expandedTileIds, _map);
@@ -192,17 +155,14 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
                 _map = null;
                 InteractionMapProvider.Current = null;
                 if (!TryLoadInteractionMap(expandedTileIds, wallSet))
-                    return;
+                    return false;
             }
 
             RememberCoverage(expandedTileIds, wallSet);
-
-            if (TABLog.IsDebugEnabled)
-            {
-                TABLog.Debug(
-                    $"Interaction map loaded with {expandedTileIds.Count} tile ids (payload + conversion bases + fakes)",
-                    "InteractionMap");
-            }
+            TABLog.Info(
+                $"Interaction map covers {expandedTileIds.Count} tile ids (payload + conversion bases + fakes).",
+                "InteractionMap");
+            return InteractionMapProvider.Current is not null;
         }
 
         /// <summary>True when the cached coverage already includes every requested tile and wall id.</summary>
@@ -265,47 +225,549 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
             _loadedWallIds = null;
         }
 
+        private enum CompiledMapFit
+        {
+            Failed = 0,
+            Warning = 1,
+            Compatible = 2,
+            Exact = 3,
+        }
+
+        private enum VersionRelation
+        {
+            Equal,
+            Older,
+            Mismatch,
+        }
+
+        /// <summary>One compiled-map stem and how well its metadata matches the live game.</summary>
+        private sealed class CompiledMapCandidate
+        {
+            public int Order;
+            public string Stem = "";
+            public string BinaryPath = "";
+            public string JsonPath = "";
+            public bool HasBinary;
+            public bool HasJson;
+            public bool BinarySchemaCurrent;
+            public CompiledMapFit Fit;
+            public DateTime GeneratedAt;
+            public string Detail = "";
+        }
+
+        /// <summary>Loads the compiled interaction map from the override path, or the best file in CompiledMaps.</summary>
         private static bool TryLoadInteractionMap(IReadOnlySet<int>? tileIds, IReadOnlySet<int>? wallIds)
         {
-            // --- Resolve configured load paths, try binary then JSON sibling.
+            // --- A pinned path loads that file; otherwise rank every stem in CompiledMaps.
 
-            ResolveLoadPaths(out string binaryPath, out string jsonPath);
+            if (!string.IsNullOrWhiteSpace(LoadPathOverride))
+                return TryLoadPinnedPath(LoadPathOverride, tileIds, wallIds);
+
+            return TryLoadBestCompiledMap(tileIds, wallIds);
+        }
+
+        /// <summary>Loads the binary map at the pinned path, then its JSON sibling.</summary>
+        private static bool TryLoadPinnedPath(string configured, IReadOnlySet<int>? tileIds, IReadOnlySet<int>? wallIds)
+        {
+            // --- Resolve the override to a .itr / .itr.json pair and try the binary first.
+
+            string trimmed = configured.Trim();
+            string resolved = Path.IsPathRooted(trimmed)
+                ? trimmed
+                : Path.Combine(TileMappingSystem.GetModDirectory(), trimmed);
+
+            string binaryPath;
+            string jsonPath;
+            if (resolved.EndsWith(".itr.json", StringComparison.OrdinalIgnoreCase))
+            {
+                jsonPath = resolved;
+                binaryPath = resolved[..^5];
+            }
+            else if (resolved.EndsWith(".itr", StringComparison.OrdinalIgnoreCase))
+            {
+                binaryPath = resolved;
+                jsonPath = resolved + ".json";
+            }
+            else
+            {
+                binaryPath = resolved + ".itr";
+                jsonPath = resolved + ".itr.json";
+            }
+
             TABLog.Info($"Loading interaction map binary='{binaryPath}' json='{jsonPath}'", "InteractionMap");
 
-            if (File.Exists(binaryPath))
+            if (!File.Exists(binaryPath))
             {
-                using var stream = File.OpenRead(binaryPath);
-                if (InteractionMapTagIO.TryReadBinaryDocument(stream, out InteractionMap map, tileIds, wallIds, out string? error))
-                {
-                    _map = map;
-                    InteractionMapProvider.Current = _map;
-                    return true;
-                }
-
-                TABLog.Warn($"Failed to load compiled interaction map '{binaryPath}': {error}", "InteractionMap");
+                TABLog.Info($"Compiled interaction map binary not found '{binaryPath}'. Trying JSON.", "InteractionMap");
+            }
+            else if (TryLoadBinaryFile(binaryPath, tileIds, wallIds, requireMatchingMods: true))
+            {
+                return true;
             }
 
             if (!File.Exists(jsonPath))
+            {
+                TABLog.Error(
+                    $"Interaction map failed to load. Readable map not found '{jsonPath}'.",
+                    "InteractionMap");
                 return false;
+            }
+
+            return TryLoadJsonFile(jsonPath, tileIds, wallIds, warnOnModGap: true, failureIsError: true);
+        }
+
+        /// <summary>Ranks every stem in CompiledMaps and loads the best readable file.</summary>
+        private static bool TryLoadBestCompiledMap(IReadOnlySet<int>? tileIds, IReadOnlySet<int>? wallIds)
+        {
+            // --- Group .itr and .itr.json by stem, rank metadata, then load from best to worst.
+
+            string directory = GetCompiledMapsDirectory();
+            string[] files;
+            try
+            {
+                files = Directory.GetFiles(directory);
+            }
+            catch (Exception ex)
+            {
+                TABLog.Error($"Failed to read compiled maps directory '{directory}'.", ex, "InteractionMap");
+                return false;
+            }
+
+            var stems = new Dictionary<string, (string? Binary, string? Json)>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < files.Length; i++)
+            {
+                string name = Path.GetFileName(files[i]);
+                if (name.EndsWith(".itr.json", StringComparison.OrdinalIgnoreCase))
+                {
+                    string stem = name[..^".itr.json".Length];
+                    if (stem.Length == 0)
+                        continue;
+
+                    stems.TryGetValue(stem, out var pair);
+                    stems[stem] = (pair.Binary, files[i]);
+                }
+                else if (name.EndsWith(".itr", StringComparison.OrdinalIgnoreCase))
+                {
+                    string stem = name[..^".itr".Length];
+                    if (stem.Length == 0)
+                        continue;
+
+                    stems.TryGetValue(stem, out var pair);
+                    stems[stem] = (files[i], pair.Json);
+                }
+            }
+
+            if (stems.Count == 0)
+            {
+                TABLog.Error($"Interaction map failed to load. No compiled maps in '{directory}'.", "InteractionMap");
+                return false;
+            }
+
+            Mod? self = ModLoader.GetMod(global::TheArchitectsBlueprintMod.TheArchitectsBlueprintMod.ModInternalName);
+            string currentModVersion = self?.Version?.ToString() ?? "";
+            string currentTerrariaVersion = Main.versionNumber ?? "";
+            List<string> currentMods = InteractionMapTagIO.CollectCurrentModNames();
+
+            var candidates = new List<CompiledMapCandidate>(stems.Count);
+            int order = 0;
+            foreach (KeyValuePair<string, (string? Binary, string? Json)> entry in stems)
+            {
+                string binaryPath = entry.Value.Binary ?? Path.Combine(directory, entry.Key + ".itr");
+                string jsonPath = entry.Value.Json ?? Path.Combine(directory, entry.Key + ".itr.json");
+                candidates.Add(RankCompiledMap(
+                    order++,
+                    entry.Key,
+                    binaryPath,
+                    jsonPath,
+                    entry.Value.Binary is not null,
+                    entry.Value.Json is not null,
+                    currentMods,
+                    currentModVersion,
+                    currentTerrariaVersion));
+            }
+
+            // Best fit first. Equal fits use the newer generatedAt, then directory order.
+            candidates.Sort(static (a, b) =>
+            {
+                int byFit = b.Fit.CompareTo(a.Fit);
+                if (byFit != 0)
+                    return byFit;
+
+                int byTime = b.GeneratedAt.CompareTo(a.GeneratedAt);
+                if (byTime != 0)
+                    return byTime;
+
+                return a.Order.CompareTo(b.Order);
+            });
+
+            var notes = new List<string>();
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                CompiledMapCandidate candidate = candidates[i];
+                if (candidate.Fit == CompiledMapFit.Failed)
+                {
+                    notes.Add($"{candidate.Stem}: {candidate.Detail}");
+                    continue;
+                }
+
+                TABLog.Info(
+                    $"Selected interaction map stem='{candidate.Stem}' fit={candidate.Fit}.",
+                    "InteractionMap");
+                if (TryLoadRankedCandidate(candidate, tileIds, wallIds))
+                    return true;
+
+                notes.Add($"{candidate.Stem}: {candidate.Detail}; file could not be loaded");
+            }
+
+            TABLog.Error(
+                $"Interaction map failed to load. No usable file in '{directory}'. {string.Join(" | ", notes)}",
+                "InteractionMap");
+            return false;
+        }
+
+        /// <summary>Reads a stem's metadata and assigns Exact, Compatible, Warning, or Failed.</summary>
+        private static CompiledMapCandidate RankCompiledMap(
+            int order,
+            string stem,
+            string binaryPath,
+            string jsonPath,
+            bool hasBinary,
+            bool hasJson,
+            List<string> currentMods,
+            string currentModVersion,
+            string currentTerrariaVersion)
+        {
+            // --- Prefer JSON metadata, take schema from the binary, then compare mods and versions.
+
+            var candidate = new CompiledMapCandidate
+            {
+                Order = order,
+                Stem = stem,
+                BinaryPath = binaryPath,
+                JsonPath = jsonPath,
+                HasBinary = hasBinary,
+                HasJson = hasJson,
+            };
+
+            int schemaVersion = 0;
+            bool binaryHeaderRead = false;
+            string? binaryError = null;
+            InteractionMapMetadata? binaryMeta = null;
+            if (hasBinary)
+            {
+                binaryHeaderRead = InteractionMapTagIO.TryPeekBinaryHeader(
+                    binaryPath, out schemaVersion, out binaryMeta, out binaryError);
+            }
+
+            InteractionMapMetadata? jsonMeta = null;
+            string? jsonError = null;
+            bool jsonHeaderRead = false;
+            if (hasJson)
+                jsonHeaderRead = TryPeekJsonMetadata(jsonPath, out jsonMeta, out jsonError);
+
+            bool binarySchemaCurrent = binaryHeaderRead && schemaVersion == InteractionMapTagIO.SchemaVersion;
+            candidate.BinarySchemaCurrent = binarySchemaCurrent;
+            candidate.HasJson = jsonHeaderRead;
+
+            if (!jsonHeaderRead && !binaryHeaderRead)
+            {
+                candidate.Fit = CompiledMapFit.Failed;
+                candidate.Detail = jsonError ?? binaryError ?? "Metadata could not be read.";
+                return candidate;
+            }
+
+            // An unsupported schema stays unread until a reader exists. A JSON sibling can still rank.
+            if (hasBinary && !binarySchemaCurrent && !jsonHeaderRead)
+            {
+                candidate.Fit = CompiledMapFit.Failed;
+                candidate.Detail = binaryHeaderRead
+                    ? $"Unsupported interaction map schema version {schemaVersion}."
+                    : (binaryError ?? "Metadata could not be read.");
+                return candidate;
+            }
+
+            InteractionMapMetadata? meta = jsonHeaderRead ? jsonMeta : binaryMeta;
+            if (meta is null)
+            {
+                candidate.Fit = CompiledMapFit.Failed;
+                candidate.Detail = "Metadata could not be read.";
+                return candidate;
+            }
+
+            candidate.GeneratedAt = meta.GeneratedAt ?? DateTime.MinValue;
+
+            // JSON-only files have no schemaVersion; a readable JSON header counts as the current schema.
+            bool schemaCurrent = binarySchemaCurrent || (!hasBinary && jsonHeaderRead);
+            VersionRelation modRel = CompareCompiledVersion(meta.ModVersion, currentModVersion);
+            VersionRelation terraRel = CompareCompiledVersion(meta.TerrariaVersion, currentTerrariaVersion);
+            bool versionsExact = modRel == VersionRelation.Equal && terraRel == VersionRelation.Equal;
+            bool versionsCurrentOrOlder = modRel != VersionRelation.Mismatch && terraRel != VersionRelation.Mismatch;
+
+            List<string>? mods = meta.ModsLoaded;
+            var missingNames = new List<string>();
+            var active = new HashSet<string>(currentMods, StringComparer.OrdinalIgnoreCase);
+            if (mods is { Count: > 0 })
+            {
+                for (int i = 0; i < mods.Count; i++)
+                {
+                    string name = mods[i];
+                    if (!string.IsNullOrEmpty(name) && !active.Contains(name))
+                        missingNames.Add(name);
+                }
+            }
+
+            bool modsExact;
+            if (mods is null || mods.Count == 0)
+            {
+                modsExact = currentMods.Count <= 1;
+            }
+            else
+            {
+                var compiled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < mods.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(mods[i]))
+                        compiled.Add(mods[i]);
+                }
+
+                modsExact = compiled.SetEquals(active);
+            }
+
+            bool everyListedModLoaded = missingNames.Count == 0
+                && (mods is { Count: > 0 } || currentMods.Count <= 1);
+
+            if (schemaCurrent && modsExact && versionsExact)
+            {
+                candidate.Fit = CompiledMapFit.Exact;
+                candidate.Detail = "schema, mods, and versions match";
+                return candidate;
+            }
+
+            if ((binarySchemaCurrent || jsonHeaderRead) && everyListedModLoaded && versionsCurrentOrOlder)
+            {
+                candidate.Fit = CompiledMapFit.Compatible;
+                candidate.Detail = "required mods are loaded and the file version is current or older";
+                return candidate;
+            }
+
+            var reasons = new List<string>();
+            if (mods is null || mods.Count == 0)
+            {
+                if (currentMods.Count > 1)
+                    reasons.Add("modsLoaded is empty while content mods are active");
+            }
+            else if (missingNames.Count > 0)
+            {
+                reasons.Add("missing mods [" + string.Join(", ", missingNames) + "]");
+            }
+
+            if (modRel == VersionRelation.Older)
+                reasons.Add($"modVersion '{meta.ModVersion}' is older than '{currentModVersion}'");
+            else if (modRel == VersionRelation.Mismatch)
+                reasons.Add($"modVersion '{meta.ModVersion ?? ""}' does not match '{currentModVersion}'");
+            if (terraRel == VersionRelation.Older)
+                reasons.Add($"terrariaVersion '{meta.TerrariaVersion}' is older than '{currentTerrariaVersion}'");
+            else if (terraRel == VersionRelation.Mismatch)
+                reasons.Add($"terrariaVersion '{meta.TerrariaVersion ?? ""}' does not match '{currentTerrariaVersion}'");
+
+            candidate.Fit = CompiledMapFit.Warning;
+            candidate.Detail = reasons.Count > 0
+                ? string.Join("; ", reasons)
+                : "compiled map does not match the live game";
+            return candidate;
+        }
+
+        /// <summary>Compares a compiled version string with the live version.</summary>
+        private static VersionRelation CompareCompiledVersion(string? compiled, string? live)
+        {
+            // --- Equal when the text matches; older when the file parses below the live version.
+
+            if (string.IsNullOrWhiteSpace(compiled) || string.IsNullOrWhiteSpace(live))
+                return VersionRelation.Mismatch;
+
+            string compiledText = compiled.Trim();
+            string liveText = live.Trim();
+            if (string.Equals(compiledText, liveText, StringComparison.OrdinalIgnoreCase))
+                return VersionRelation.Equal;
+
+            if (!TryParse(compiledText, out Version? file) || file is null
+                || !TryParse(liveText, out Version? current) || current is null)
+                return VersionRelation.Mismatch;
+
+            int cmp = file.CompareTo(current);
+            if (cmp == 0)
+                return VersionRelation.Equal;
+
+            return cmp < 0 ? VersionRelation.Older : VersionRelation.Mismatch;
+
+            static bool TryParse(string text, out Version? version)
+            {
+                if (text.StartsWith("v", StringComparison.OrdinalIgnoreCase))
+                    text = text[1..];
+
+                if (Version.TryParse(text, out Version? parsedVersion))
+                {
+                    version = parsedVersion;
+                    return parsedVersion is not null;
+                }
+
+                version = null;
+                return false;
+            }
+        }
+
+        /// <summary>Reads the metadata object from a readable interaction map.</summary>
+        private static bool TryPeekJsonMetadata(string path, out InteractionMapMetadata? metadata, out string? error)
+        {
+            // --- Parse the file and deserialize only the metadata object.
+
+            metadata = null;
+            error = null;
+            try
+            {
+                using FileStream stream = File.OpenRead(path);
+                using var doc = JsonDocument.Parse(stream);
+                if (!doc.RootElement.TryGetProperty("metadata", out JsonElement metaEl)
+                    || metaEl.ValueKind != JsonValueKind.Object)
+                {
+                    error = "Interaction map JSON is missing metadata.";
+                    return false;
+                }
+
+                var opts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                metadata = JsonSerializer.Deserialize<InteractionMapMetadata>(metaEl.GetRawText(), opts);
+                if (metadata is null)
+                {
+                    error = "Invalid metadata.";
+                    return false;
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>Loads the ranked file, using the binary only when the mod set matches exactly.</summary>
+        private static bool TryLoadRankedCandidate(
+            CompiledMapCandidate candidate,
+            IReadOnlySet<int>? tileIds,
+            IReadOnlySet<int>? wallIds)
+        {
+            // --- Exact loads the .itr. Other ranks load .itr.json, or the binary when that sibling is missing.
+
+            if (candidate.Fit == CompiledMapFit.Exact
+                && candidate.HasBinary
+                && candidate.BinarySchemaCurrent)
+            {
+                if (TryLoadBinaryFile(candidate.BinaryPath, tileIds, wallIds, requireMatchingMods: true))
+                    return true;
+
+                if (!candidate.HasJson)
+                    return false;
+
+                TABLog.Warn(
+                    $"Interaction map '{candidate.Stem}' exact binary failed; loading '{Path.GetFileName(candidate.JsonPath)}'.",
+                    "InteractionMap");
+            }
+            else if (!candidate.HasJson && candidate.HasBinary && candidate.BinarySchemaCurrent)
+            {
+                TABLog.Warn(
+                    $"Interaction map '{Path.GetFileName(candidate.BinaryPath)}': {candidate.Detail}. Loading binary numeric ids because no .itr.json sibling is readable.",
+                    "InteractionMap");
+                return TryLoadBinaryFile(candidate.BinaryPath, tileIds, wallIds, requireMatchingMods: false);
+            }
+            else if (candidate.Fit == CompiledMapFit.Warning && candidate.HasJson)
+            {
+                TABLog.Warn(
+                    $"Interaction map '{Path.GetFileName(candidate.JsonPath)}': {candidate.Detail}",
+                    "InteractionMap");
+            }
+
+            if (!candidate.HasJson)
+                return false;
+
+            if (TryLoadJsonFile(candidate.JsonPath, tileIds, wallIds, warnOnModGap: false, failureIsError: false))
+                return true;
+
+            // The name-resolved sibling failed. A current-schema binary is the remaining document for this stem.
+            if (!candidate.HasBinary || !candidate.BinarySchemaCurrent || candidate.Fit == CompiledMapFit.Exact)
+                return false;
+
+            TABLog.Warn(
+                $"Interaction map '{Path.GetFileName(candidate.BinaryPath)}': {candidate.Detail}. Loading binary numeric ids because '{Path.GetFileName(candidate.JsonPath)}' failed.",
+                "InteractionMap");
+            return TryLoadBinaryFile(candidate.BinaryPath, tileIds, wallIds, requireMatchingMods: false);
+        }
+
+        /// <summary>Reads a compiled .itr into the paste cache.</summary>
+        private static bool TryLoadBinaryFile(
+            string binaryPath,
+            IReadOnlySet<int>? tileIds,
+            IReadOnlySet<int>? wallIds,
+            bool requireMatchingMods)
+        {
+            // --- Open the binary document and publish it when the tag reader accepts it.
+
+            try
+            {
+                using var stream = File.OpenRead(binaryPath);
+                if (!InteractionMapTagIO.TryReadBinaryDocument(
+                    stream, out InteractionMap map, tileIds, wallIds, out string? error, requireMatchingMods))
+                {
+                    TABLog.Warn($"Failed to load compiled interaction map '{binaryPath}': {error}", "InteractionMap");
+                    return false;
+                }
+
+                _map = map;
+                InteractionMapProvider.Current = _map;
+                TABLog.Info($"Loaded interaction map from '{binaryPath}'.", "InteractionMap");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                TABLog.Error($"Failed to read compiled interaction map '{binaryPath}'.", ex, "InteractionMap");
+                return false;
+            }
+        }
+
+        /// <summary>Reads a compiled .itr.json into the paste cache.</summary>
+        private static bool TryLoadJsonFile(
+            string jsonPath,
+            IReadOnlySet<int>? tileIds,
+            IReadOnlySet<int>? wallIds,
+            bool warnOnModGap,
+            bool failureIsError)
+        {
+            // --- Read the name-resolved document and publish it when the JSON reader accepts it.
 
             try
             {
                 string json = File.ReadAllText(jsonPath);
-                if (InteractionMapTagIO.TryReadJsonDocument(json, out InteractionMap map, tileIds, wallIds, out string? error))
+                if (!InteractionMapTagIO.TryReadJsonDocument(
+                    json, out InteractionMap map, tileIds, wallIds, out string? error, warnOnModGap))
                 {
-                    _map = map;
-                    InteractionMapProvider.Current = _map;
-                    return true;
+                    if (failureIsError)
+                        TABLog.Error($"Interaction map failed to load '{jsonPath}': {error}", "InteractionMap");
+                    else
+                        TABLog.Warn($"Failed to load interaction map '{jsonPath}': {error}", "InteractionMap");
+
+                    return false;
                 }
 
-                TABLog.Warn($"Failed to load readable interaction map '{jsonPath}': {error}", "InteractionMap");
+                _map = map;
+                InteractionMapProvider.Current = _map;
+                TABLog.Info($"Loaded interaction map from '{jsonPath}'.", "InteractionMap");
+                return true;
             }
             catch (Exception ex)
             {
-                TABLog.Warn($"Failed to read readable interaction map '{jsonPath}': {ex.Message}", "InteractionMap");
+                TABLog.Error($"Failed to read readable interaction map '{jsonPath}'.", ex, "InteractionMap");
+                return false;
             }
-
-            return false;
         }
 
         /// <summary>Adds interaction-map base tile ids required by conversion placements in <paramref name="tileIds"/>.</summary>

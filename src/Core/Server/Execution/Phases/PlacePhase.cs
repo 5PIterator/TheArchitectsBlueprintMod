@@ -101,8 +101,8 @@ namespace TheArchitectsBlueprintMod.Core.Phases
                         $"Frame place tick: no ready candidate queue={queue.Count} pending={pending.Count} {blockers}",
                         "Paste");
 
-                    // Defer while support, missing items, or invalid-placement retry may still unlock candidates.
-                    if (FrameOperations.HasPendingPlaceSupportWait(pending, in context)
+                    // Defer only while a live wall, missing-item retry, or invalid-placement retry can still unlock a candidate.
+                    if (FrameOperations.HasInFlightWallSupport(pending, in context)
                         || (context.RetryOnMissingItems && HasPendingMissingItems(pending, in context))
                         || context.RetryOnInvalidPlacement)
                     {

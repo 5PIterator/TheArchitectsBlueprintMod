@@ -74,21 +74,25 @@ namespace TheArchitectsBlueprintMod.Core
             return session.TryGetArrowFlightProfile(arrowId, out profile);
         }
 
-        internal static void ProcessSessions()
+        /// <summary>Drains queued mutations. A budget stops a manual paste step from emptying the whole queue.</summary>
+        internal static void ProcessSessions(int? mutationBudget = null)
         {
+            // --- Null drains every pending mutation. A budget leaves the rest for later frames.
+
             if (Main.gameMenu || Sessions.Count == 0)
                 return;
 
+            int remaining = mutationBudget ?? int.MaxValue;
             SessionKeyScratch.Clear();
             foreach (int key in Sessions.Keys)
                 SessionKeyScratch.Add(key);
 
-            for (int i = 0; i < SessionKeyScratch.Count; i++)
+            for (int i = 0; i < SessionKeyScratch.Count && remaining > 0; i++)
             {
                 if (!Sessions.TryGetValue(SessionKeyScratch[i], out TileEffectSession? session))
                     continue;
 
-                while (session.Pending.Count > 0)
+                while (session.Pending.Count > 0 && remaining > 0)
                 {
                     TileMutation next = session.Pending.Peek();
                     if (next.ProjectileMode is not null && !session.CanLaunchArrow())
@@ -98,6 +102,7 @@ namespace TheArchitectsBlueprintMod.Core
                         break;
 
                     TileExecutor.ProcessQueuedMutation(session, mutation);
+                    remaining--;
                 }
 
                 PasteArrow.ProcessActive(session);

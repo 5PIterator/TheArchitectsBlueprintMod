@@ -36,8 +36,8 @@ Copy a region of your world, refine which tiles belong in the build, and paste a
 | **Execution Wand** | Paste-focused wand (PST/RST)|
 | **Blueprint Core** | Crafting ingredient for the Stencil |
 | **Architect's Stencil** | All-in-one tool: PIN, SET, INC, EXC, CPY, PST, RST |
-| **Architect's Hand** | Mid-game accessory; Provides benefits for both Builder's Hand and opens Architect's GUI |
-| **Architect's Blueprint** | Mid-game permanent buff; Turns Architect's Hand into a permanent buff (full behavior not yet implemented) |
+| **Architect's Hand** | Accessory. While equipped, opens Architect Mode. Crafted at a Hellforge; shimmers into Architect's Blueprint |
+| **Architect's Blueprint** | Consumable. Permanently unlocks Architect Mode. Use again to open it |
 
 Crafting progresses from tier-1 sticks → tier-2 wands + Blueprint Core → Architect's Stencil → Architect's Hand → Architect's Blueprint.
 
@@ -59,11 +59,10 @@ Payloads live in `SavePath/TheArchitectsBlueprintMod/Payloads/` as `.tab` (compa
 
 ## Not yet / roadmap
 
-See [docs/TODO.md](docs/TODO.md) for the full tracker. Highlights:
+The full list of shipped and planned features is in [docs/ROADMAP.md](docs/ROADMAP.md). Highlights:
 
 - Rotate and mirror projections
 - Remote / shared payload import
-- Architect's Blueprint GUI and tier-5 behavior
 - More visible selection resize handles
 - Performance tuning for very large structures
 - Stronger mod-compatibility for heavily modded payloads (TAB supports mods natively and discovery should cover most cases, plus the interactions can be modified manually. There is still a chance that some mods will conflict.)
@@ -74,7 +73,8 @@ See [docs/TODO.md](docs/TODO.md) for the full tracker. Highlights:
 |-------|-------------|
 | [docs/INTERACTION_MAPS.md](docs/INTERACTION_MAPS.md) | Custom paste behavior — discovery, SourceMaps, compile |
 | [docs/PLAN.md](docs/PLAN.md) | Actions, tools, and target UX |
-| [docs/TODO.md](docs/TODO.md) | Pre-release tracker and roadmap |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Shipped and planned features |
+| [docs/TODO.md](docs/TODO.md) | Pre-release engineering tracker |
 | [docs/TESTING.md](docs/TESTING.md) | Running headless and in-game tests |
 | [docs/README.md](docs/README.md) | Full documentation index |
 
@@ -84,6 +84,8 @@ See [docs/TODO.md](docs/TODO.md) for the full tracker. Highlights:
 2. Enable **The Architect's Blueprint** from the Mod Browser or your mod source.
 
 ## Version history
+
+Feature detail for each release is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 - **0.2.1 (pre-release)** — Removed the on-screen cursor tile-coordinate overlay.
 - **0.2.0 (pre-release)** — Local import/export, payload browser, map tool support, multiplayer paste authority, Architect's Stencil, phased paste with inventory consumption, interaction maps.

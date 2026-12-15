@@ -45,6 +45,8 @@ namespace TheArchitectsBlueprintMod.Core
                     return IntListToJson(ints);
                 case IList<TagCompound> tags:
                     return CompoundListToJson(tags);
+                case byte[] bytes:
+                    return Typed("byte[]", Convert.ToBase64String(bytes));
                 default:
                     return JValue.CreateNull();
             }
@@ -292,6 +294,25 @@ namespace TheArchitectsBlueprintMod.Core
                         return false;
                     typed = raw.Value<double>();
                     return true;
+                case "byte[]":
+                    if (raw.Type != JTokenType.String)
+                        return false;
+                    string? encoded = raw.Value<string>();
+                    if (string.IsNullOrEmpty(encoded))
+                    {
+                        typed = Array.Empty<byte>();
+                        return true;
+                    }
+
+                    try
+                    {
+                        typed = Convert.FromBase64String(encoded);
+                        return true;
+                    }
+                    catch (FormatException)
+                    {
+                        return false;
+                    }
                 default:
                     return false;
             }

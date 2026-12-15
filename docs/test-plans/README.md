@@ -1,22 +1,23 @@
 # Test Plans
 
-One **feature** → one **Test Plan** → several **Test Cases** grouped under the production system folder.  
-Plan: `docs/test-plans/{feature-slug}.md`  
-Cases: `src/tests/{system}/test_<subject>.cs` (behavior class `Test<Behavior> : ITestCase`)  
-Case Tag / Trigger: `{feature}_{T}{nn}`
+One feature maps to a plan and to `src/tests/<layer>/<group>/test_<subject>.cs`.
+Outcomes are `test_<outcome>` methods on `class Test<Behavior>`.
+Case Tag / Trigger: `{feature}_{T}{nn}`. Node id: `path::Test<Behavior>::test_<outcome>`.
 
-Terminology and workflow: personal skill `draft-test-plan`.
+Categories: positive, boundary, negative, other.
 
 | Feature slug | Plan | Cases folder | Example tags |
 |--------------|------|--------------|--------------|
-| `payload` | [payload.md](payload.md) | `src/tests/payload/` | `payload_P01` … `payload_R09` |
-| `selection` | [selection.md](selection.md) | `src/tests/selection/` | `selection_P01` … `selection_P03` |
-| `projection` | [projection.md](projection.md) | `src/tests/projection/` | `projection_P01` … `projection_P03` |
-| `paste` | [paste.md](paste.md) | `src/tests/paste/world/`, `paste/planning/` | `paste_P01` … `paste_F05` |
-| `paste-mp` | [paste-mp.md](paste-mp.md) | `src/tests/paste/multiplayer/` | `paste-mp_P01` … `paste-mp_B04` |
-| `layer` | [layer.md](layer.md) | `src/tests/layers/`, `src/tests/mapping/` | `layer_R01` … `layer_R03` |
+| `payload` | [payload.md](payload.md) | `src/tests/core/payload/` | `payload_P01` … `payload_N14` |
+| `selection` | [selection.md](selection.md) | `src/tests/world/selection/` | `selection_P01` … `selection_O08` |
+| `projection` | [projection.md](projection.md) | `src/tests/world/projection/` | `projection_P01` … `projection_O07` |
+| `paste` | [paste.md](paste.md) | `src/tests/world/paste/` | `paste_P01` … `paste_O08` |
+| `paste-mp` | [paste-mp.md](paste-mp.md) | `src/tests/multiplayer/paste/` | `paste-mp_P01` … `paste-mp_B04` |
+| `layer` | [layer.md](layer.md) | `src/tests/core/layers/`, `src/tests/core/mapping/` | `layer_R01` … `layer_O06` |
+| `blueprint` | [blueprint.md](blueprint.md) | `src/tests/core/blueprint/` | `blueprint_P01` … `blueprint_O05` |
+| `manifest` | [manifest.md](manifest.md) | `src/tests/core/manifest/` | `manifest_P01` … `manifest_O04` |
+| `tool` | [tools.md](tools.md) | `src/tests/world/tools/` | `tool_P01` … `tool_O12` |
+| `architect` | [architect.md](architect.md) | `src/tests/client/architect/` | `architect_P01` … `architect_O05` |
+| `browser` | [browser.md](browser.md) | `src/tests/client/browser/` | `browser_P01` … `browser_O04` |
 
-Type codes: `P` Positive, `N` Negative, `B` Boundary, `F` Performance, `R` Regression, `O` Other.
-
-Shared harness/fixtures: `src/tests/harness/`, `src/tests/fixtures/`.  
 How to run: [../TESTING.md](../TESTING.md).

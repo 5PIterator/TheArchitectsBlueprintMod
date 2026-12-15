@@ -22,6 +22,9 @@ namespace TheArchitectsBlueprintMod.Debug
 
         public static bool DebugStickEquipped { get; internal set; }
 
+        /// <summary>When false, holding the debug stick does not divert paste or discovery into click-to-step.</summary>
+        public static bool ManualStepping { get; set; }
+
         /// <summary>
         /// Whether the player is holding the debug stick (by type).
         /// </summary>
@@ -96,7 +99,7 @@ namespace TheArchitectsBlueprintMod.Debug
         {
             // --- Prefer click-to-step when debugging with the stick; otherwise spread work across frames.
 
-            if (allowStepping && player is not null && IsHoldingDebugStick(player))
+            if (allowStepping && ManualStepping && player is not null && IsHoldingDebugStick(player))
             {
                 StartSession(player, enumerator, onComplete: null, onCancel: onCancel, log: log);
                 return;
@@ -184,16 +187,18 @@ namespace TheArchitectsBlueprintMod.Debug
                 _requireStickToAdvance = requireStickToAdvance;
             }
 
-            /// <summary>Marks finished and invokes the cancel callback once.</summary>
+            /// <summary>Marks finished, notifies cancel (stop pastes / fail Case), then disposes fixtures.</summary>
             public void Cancel()
             {
-                // --- Stop pumping and let callers restore chambers / UI state.
+                // --- onCancel first (Case still active); Dispose restores chambers; onComplete prints the summary.
 
                 if (_finished)
                     return;
 
                 _finished = true;
                 _onCancel?.Invoke();
+                (_enumerator as IDisposable)?.Dispose();
+                _onComplete?.Invoke();
                 Log?.Invoke("Debug stepper: cancelled.");
             }
 
@@ -268,6 +273,7 @@ namespace TheArchitectsBlueprintMod.Debug
                 if (!hasMore)
                 {
                     _finished = true;
+                    (_enumerator as IDisposable)?.Dispose();
                     _onComplete?.Invoke();
                     Log?.Invoke("Debug stepper: complete.");
                     return false;

@@ -7,22 +7,36 @@ using Terraria;
 namespace TheArchitectsBlueprintMod.Core.TestCases
 {
     /// <summary>
-    /// In-game Test Case contract. Id is the Case Tag ({feature}_{T}{nn});
-    /// Description is the Test Scenario title; Type matches the tag's type code;
-    /// Run produces the Test Report via the reporter.
+    /// One discovered outcome. Id is the Case Tag; Description is the Test Scenario;
+    /// NodeId is the catalogue key without a partition suffix.
     /// </summary>
     internal interface ITestCase
     {
-        /// <summary>Case Tag — e.g. paste_P01; paste-mp_P01 (file/class: paste_mp_P01).</summary>
+        /// <summary>Case Tag, with [partition-id] appended when the outcome is parametrized.</summary>
         string Id { get; }
 
-        /// <summary>Test Scenario — descriptive title only (not the tag).</summary>
+        /// <summary>Test Scenario title.</summary>
         string Description { get; }
 
-        /// <summary>Primary Test Type for this Case (must match the tag's type code).</summary>
+        /// <summary>Category. Matches the attribute on the outcome method.</summary>
         TestCaseType Type { get; }
 
-        /// <summary>Runs the Test Case; may yield across frames for long operations such as paste.</summary>
+        /// <summary>Catalogue key: subject path, behavior class, and outcome method.</summary>
+        string NodeId { get; }
+
+        /// <summary>Repo-relative subject file path.</summary>
+        string SubjectPath { get; }
+
+        /// <summary>Behavior class name.</summary>
+        string BehaviorName { get; }
+
+        /// <summary>Outcome method name.</summary>
+        string OutcomeName { get; }
+
+        /// <summary>Layer folder: core, world, client, or multiplayer.</summary>
+        string Layer { get; }
+
+        /// <summary>Runs the outcome. May yield across frames.</summary>
         IEnumerator Run(Player player, ITestCaseReporter reporter);
     }
 }

@@ -2,13 +2,12 @@
 #nullable enable
 
 using System.Collections;
-using Terraria.ModLoader;
-using TheArchitectsBlueprintMod.Config;
+using TheArchitectsBlueprintMod.Core.TileMapping;
 
 namespace TheArchitectsBlueprintMod.Core.TestCases
 {
     /// <summary>
-    /// Test Fixture that pins TileMappingConfig.CompiledInteractionMapPath for a Case body, then restores.
+    /// Test Fixture that pins <see cref="ItrStorage.LoadPathOverride"/> for a Case body, then restores.
     /// </summary>
     internal static class InteractionMapPathFixture
     {
@@ -17,32 +16,19 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         /// </summary>
         public static IEnumerator RunWith(string absoluteMapPath, IEnumerator body)
         {
-            // --- Snapshot the config path, pin the fixture absolute path, pump body, always restore.
+            // --- Snapshot the internal override, pin the fixture absolute path, pump body, always restore.
 
-            TileMappingConfig config = ModContent.GetInstance<TileMappingConfig>();
-            string previous = config.CompiledInteractionMapPath ?? "";
-            config.CompiledInteractionMapPath = absoluteMapPath;
-
-            while (true)
+            string? previous = ItrStorage.LoadPathOverride;
+            ItrStorage.LoadPathOverride = absoluteMapPath;
+            try
             {
-                bool moved;
-                try
-                {
-                    moved = body.MoveNext();
-                }
-                catch
-                {
-                    config.CompiledInteractionMapPath = previous;
-                    throw;
-                }
-
-                if (!moved)
-                    break;
-
-                yield return body.Current;
+                while (body.MoveNext())
+                    yield return body.Current;
             }
-
-            config.CompiledInteractionMapPath = previous;
+            finally
+            {
+                ItrStorage.LoadPathOverride = previous;
+            }
         }
     }
 }

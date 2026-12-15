@@ -117,6 +117,19 @@ namespace TheArchitectsBlueprintMod.Content.Items
 					"CHM",
 					onSelect: () => _mode = DebugStickAction.SetTestChamberOrigin,
 					isSelected: () => _mode == DebugStickAction.SetTestChamberOrigin),
+				new ActionWheelEntry(
+					"toggle_manual_step",
+					"MAN",
+					onSelect: () =>
+					{
+						DebugStepper.ManualStepping = !DebugStepper.ManualStepping;
+						Main.NewText(
+							DebugStepper.ManualStepping
+								? "Manual stepping on."
+								: "Manual stepping off.",
+							DebugStepper.ManualStepping ? Color.LightGreen : Color.Gray);
+					},
+					isSelected: () => DebugStepper.ManualStepping),
 #if DEBUG
 				new ActionWheelEntry(
 					"run_tests",

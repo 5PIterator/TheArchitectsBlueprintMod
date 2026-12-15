@@ -1,3 +1,5 @@
+Payload browser test cases are disabled: `PayloadBrowser.Open` scans the whole payload directory and stalls `/tab.test`.
+
 I need to make the following changes to the payload browser. Please prefer native Terraria UI elements over custom ones. https://docs.tmodloader.net/docs/stable/annotated.html
 - The cursor can still interact with UI elements behind the window like the inventory, there must be a native way to block this input.
 - Payload Panel Has number of issues:

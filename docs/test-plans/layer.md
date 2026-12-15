@@ -2,17 +2,17 @@
 
 ## Scope
 
-- **Feature slug:** `layer` (Cases: `src/tests/layers/` for ownership; `src/tests/mapping/` for pinned `.itr` maps)
+- **Feature slug:** `layer` (Cases: `src/tests/core/layers/` for ownership; `src/tests/core/mapping/` for pinned `.itr` maps)
 - **In scope:** User-visible layer routing for plants/frames vs blocks (normal mushrooms, water candles, small pebbles vs stone), ambient rubble Echo decode, and strict `.itr` zero-count item channels against pinned VanillaMap / ModdedMap fixtures.
 - **Out of scope:** Full modular layer paste coverage (`paste_P04`); paste planning perf (`paste_F05`).
-- **Environment:** In-world, CHM origin; `LayerSupport(0..3)` columns for `layer_R01`. Map Cases need a role that can load InteractionMap files (SP / listen host / dedicated).
+- **Environment:** In-world, CHM origin. `layer_R01` stacks one chamber per column (mushroom on grass, candle on stone, pebble on stone, stone with no support). `layer_O06` stacks the mushroom chamber. Map Cases need a role that can load InteractionMap files (SP / listen host / dedicated).
 
 ## Harness mapping
 
 | Skill term | Project equivalent |
 |------------|--------------------|
-| Test Case | `ITestCase` |
-| Test Scenario | `Description` |
+| Test Case | `test_<outcome>` on `Test<Behavior>` |
+| Test Scenario | `[Scenario]` |
 | Test Report | `ITestCaseReporter` + log dump |
 | Test Fixture | `LayerColumnFixture`, `LayerIdentifyFixture`, `MapFixturePaths`, `InteractionMapPathFixture` |
 | Test Trigger | `/tab.test run layer_R01` / `layer_R02` / `layer_R03` |
@@ -21,11 +21,11 @@
 
 ```text
 ChamberOrigin
-  → LayerColumnsPlaced   ← LayerColumnFixture.TryJoinSupportSubject / TryJoinStoneControl
+  → LayerColumnsPlaced   ← LayerColumnFixture.RunColumns / RunMushroom
   → IdentifyReady        ← LayerIdentifyFixture.TryJoinLookup → IdentifyPayload
   → OwnershipObserve     ← TryObserveAnchoredOrPlantOwnership / TryObserveFrameOwnership / TryObserveBlockOwnership
   → ItrChannelObserve    ← TryObserveZeroCountPlantChannel / TryObserveUnresolvedWhenUnmapped
-  → Teardown             ← LayerColumnFixture.ClearTile
+  → Teardown             ← ChamberStack restores stamped cells
 
 RequireInteractionMapLoadable → MapFixturePaths → InteractionMapPathFixture
   → ItrChannelObserve (VanillaMap / ModdedMap)
@@ -33,7 +33,7 @@ RequireInteractionMapLoadable → MapFixturePaths → InteractionMapPathFixture
 
 | Fixture | Purpose | Prerequisites | Side effects / teardown |
 |---------|---------|---------------|-------------------------|
-| `LayerColumnsPlaced` | Stamp support/subject or stone control on `LayerSupport(i)` | ChamberOrigin | `ClearTile` in Case finally |
+| `LayerColumnsPlaced` | One chamber per column. Bottom support is the anchor tile. The stone control has no support. | ChamberOrigin | stack restores stamped cells |
 | `IdentifyReady` | 1×1 lookup + Identify pipeline | LayerColumnsPlaced | none |
 | `OwnershipObserve` | Classifier + Identify ownership checks for the Case Report | IdentifyReady | none |
 | `ItrChannelObserve` | Zero-count `.itr` availability / UnresolvedInteraction | Compiled InteractionMap or pinned fixture | `ItrStorage.Release` |
@@ -43,7 +43,7 @@ RequireInteractionMapLoadable → MapFixturePaths → InteractionMapPathFixture
 
 ### layer_R01 — Normal mushrooms, water candles, and small pebbles classify as Plant/Frame; stone stays Block; `.itr` zero-count resolves mushrooms
 
-- **Type:** Regression
+- **Category:** positive (tag kept)
 - **Trigger:** `/tab.test run layer_R01`
 - **Fixture join:** `LayerColumnsPlaced` → `OwnershipObserve` → `ItrChannelObserve`
 - **Steps:**
@@ -58,7 +58,7 @@ RequireInteractionMapLoadable → MapFixturePaths → InteractionMapPathFixture
 
 ### layer_R02 — VanillaMap.itr: Plants style 8 zero-count resolves Mushroom; SmallPiles Echo maps style 3
 
-- **Type:** Regression
+- **Category:** positive (tag kept)
 - **Trigger:** `/tab.test run layer_R02`
 - **Fixture join:** `RequireInteractionMapLoadable` → `MapFixturePaths(VanillaMap.itr)` → `InteractionMapPathFixture` → `ItrChannelObserve`
 - **Steps:**
@@ -70,7 +70,7 @@ RequireInteractionMapLoadable → MapFixturePaths → InteractionMapPathFixture
 
 ### layer_R03 — ModdedMap.itr: Calamity AstralDirt zero-count + AstralNormalSmallPiles Echo ammo
 
-- **Type:** Regression
+- **Category:** positive (tag kept)
 - **Trigger:** `/tab.test run layer_R03`
 - **Fixture join:** `RequireInteractionMapLoadable` → `RequireModsLoaded(CalamityMod)` → `MapFixturePaths(ModdedMap.itr)` → `InteractionMapPathFixture`
 - **Steps:**
@@ -80,18 +80,33 @@ RequireInteractionMapLoadable → MapFixturePaths → InteractionMapPathFixture
   4. Assert AstralNormalSmallPiles style 0 has Fake Echo + AstralDirt ammo.
 - **Expected Report:** Pass when Calamity is loaded and ModdedMap rows match; Abandon without Calamity.
 
+### layer_B04 — Zero-count `.itr` channel resolves a mushroom
+
+- **Category:** boundary
+- **Trigger:** `/tab.test run layer_B04`
+
+### layer_N05 — Unmapped tile stays unresolved
+
+- **Category:** negative
+- **Trigger:** `/tab.test run layer_N05`
+
+### layer_O06 — Identify twice is idempotent
+
+- **Category:** other
+- **Trigger:** `/tab.test run layer_O06`
+
 ## Coverage matrix
 
-| Behavior | Positive | Negative | Boundary | Performance | Regression | Other |
-|----------|----------|----------|----------|-------------|------------|-------|
-| Plant/frame vs block | — | — | — | — | layer_R01 | — |
-| Ambient rubble Echo | — | — | — | — | layer_R01, layer_R02 | — |
-| Strict `.itr` zero-count | — | layer_R01 (unmapped) | — | — | layer_R01, layer_R02, layer_R03 | — |
-| Pinned VanillaMap | — | — | — | — | layer_R02 | — |
-| Pinned ModdedMap (Calamity) | — | — | — | — | layer_R03 | — |
+| Behavior | Positive | Boundary | Negative | Other |
+|----------|----------|----------|----------|-------|
+| Plant/frame vs block | layer_R01 | — | — | layer_O06 |
+| Ambient rubble Echo | layer_R01, layer_R02 | — | — | — |
+| Strict `.itr` zero-count | layer_R02, layer_R03 | layer_B04 | layer_N05 | — |
+| Pinned VanillaMap | layer_R02 | — | — | — |
+| Pinned ModdedMap (Calamity) | layer_R03 | — | — | — |
 
 ## Runbook
 
 1. Prerequisites: world + CHM origin. `layer_R02`/`layer_R03` need SP or listen host (or dedicated). `layer_R03` needs CalamityMod.
 2. Trigger: `/tab.test run layer_R01` / `layer_R02` / `layer_R03`.
-3. Report: chat + case log dump (`[ABANDON]` when topology/mods are wrong).
+3. Report: chat, `testResult.log`, and `testResult.bugs/` on Fail or Error (`[ABANDON]` when topology/mods are wrong).

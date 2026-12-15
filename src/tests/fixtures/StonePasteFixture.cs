@@ -1,7 +1,9 @@
 #if DEBUG
 #nullable enable
 
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -96,6 +98,64 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         }
 
         /// <summary>
+        /// Packs source and target chambers, seats the player, applies supports, then runs <paramref name="body"/>.
+        /// </summary>
+        public static IEnumerator RunChamber(
+            Player player,
+            IEnumerator body,
+            ITestCaseReporter reporter,
+            string caseTag,
+            bool inRange,
+            bool chest = false,
+            bool secondTarget = false)
+        {
+            // --- Bottom support is obsidian brick. A chest, when requested, shares the top edge of the targets.
+
+            if (!TestChamberSystem.Instance.HasOrigin)
+            {
+                reporter.Fail(caseTag, "Test chamber origin is not set.", TestPhase.Setup);
+                yield break;
+            }
+
+            ChamberStack stack = TestChamberSystem.Instance.BeginStack();
+            IEnumerator? run = null;
+            try
+            {
+                stack.Push(1, 1, SupportSide.Bottom, supportTile: TileID.ObsidianBrick, name: "source");
+                Chamber target = stack.Push(1, 1, SupportSide.Bottom, supportTile: TileID.ObsidianBrick, name: "target");
+                var anchors = new List<Chamber> { target };
+                if (secondTarget)
+                {
+                    Chamber targetB = stack.Push(1, 1, SupportSide.Bottom, supportTile: TileID.ObsidianBrick, name: "targetB");
+                    anchors.Add(targetB);
+                }
+
+                if (chest)
+                {
+                    stack.PushAgainst(
+                        anchors,
+                        SupportSide.Top,
+                        width: 2,
+                        height: 2,
+                        support: SupportSide.Bottom,
+                        supportTile: TileID.ObsidianBrick,
+                        chest: true,
+                        name: "chest");
+                }
+
+                run = stack.Run(player, reporter, caseTag, body, inRange, target.Subject);
+                while (run.MoveNext())
+                    yield return run.Current;
+            }
+            finally
+            {
+                if (run is null)
+                    stack.Dispose();
+                (run as IDisposable)?.Dispose();
+            }
+        }
+
+        /// <summary>
         /// Join at ProjectionMoved via authority world setup (SP / listen host / remote).
         /// Caller must Cleanup projection; use <see cref="ClearWorldCells"/> for chamber tiles.
         /// </summary>
@@ -108,6 +168,18 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             // --- Authority place stone + clear target, then copy/move like paste-mp stone Cases.
 
             MpCoordinator.GetStoneCells(out Point source, out Point target);
+
+            if (Workflow.FailIf(
+                    reporter,
+                    caseTag,
+                    TestPhase.Setup,
+                    WorldGen.InWorld(source.X, source.Y) && WorldGen.InWorld(target.X, target.Y)
+                        ? null
+                        : $"Stone cells are outside the world: ({source.X},{source.Y}) ({target.X},{target.Y})."))
+            {
+                onComplete(false, null, Payload.Empty, source, target, "Stone cells are outside the world.");
+                yield break;
+            }
 
             bool setupOk = false;
             string? setupError = null;
@@ -128,7 +200,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             if (!setupOk)
             {
-                onComplete(false, null, Payload.Empty, source, target, setupError ?? "World setup failed.");
+                string error = setupError ?? "World setup failed.";
+                Workflow.FailIf(reporter, caseTag, TestPhase.Setup, error);
+                onComplete(false, null, Payload.Empty, source, target, error);
                 yield break;
             }
 
@@ -141,14 +215,26 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                     out string? projectionError)
                 || projection is null)
             {
-                onComplete(false, null, Payload.Empty, source, target, projectionError ?? "Projection setup failed.");
+                string error = projectionError ?? "Projection setup failed.";
+                Workflow.FailIf(reporter, caseTag, TestPhase.Setup, error);
+                onComplete(false, null, Payload.Empty, source, target, error);
+                yield break;
+            }
+
+            if (Workflow.FailIf(
+                    reporter,
+                    caseTag,
+                    TestPhase.Setup,
+                    projection.IsDefined ? null : "Moved stone projection is not defined."))
+            {
+                onComplete(false, null, Payload.Empty, source, target, "Moved stone projection is not defined.");
                 yield break;
             }
 
             onComplete(true, projection, expected, source, target, null);
         }
 
-        /// <summary>Clears chamber stone cells (and material-chest slot) on the paste authority.</summary>
+        /// <summary>Clears chamber stone cells and the material chest, when this case placed one, on the paste authority.</summary>
         public static IEnumerator ClearWorldCells(
             Player player,
             Point source,
@@ -158,7 +244,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         {
             // --- Reuse MP cleanup so remote joiners do not leave authoritative residue.
 
-            Point chestOrigin = MpCoordinator.GetMaterialChestOrigin();
+            bool clearChest = MpCoordinator.HasChestChamber();
+            Point chestOrigin = clearChest ? MpCoordinator.GetMaterialChestOrigin() : source;
             IEnumerator cleanup = MpCoordinator.RequestCleanup(
                 player,
                 source,
@@ -166,7 +253,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 chestOrigin,
                 reporter,
                 caseTag,
-                (_, _) => { });
+                (_, _) => { },
+                clearChest);
             while (cleanup.MoveNext())
                 yield return cleanup.Current;
         }
@@ -202,6 +290,10 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             if (!pasteOk)
             {
                 reporter.Fail(caseTag, pasteError ?? "Paste execution failed.");
+                IEnumerator teardownFailed = PasteHelpers.TeardownPasteArea(
+                    projection, expected.Width, expected.Height, reporter, caseTag);
+                while (teardownFailed.MoveNext())
+                    yield return teardownFailed.Current;
                 Cleanup(player, projection);
                 yield break;
             }
@@ -273,6 +365,16 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             while (paste.MoveNext())
                 yield return paste.Current;
 
+            if (!pasteFinished)
+            {
+                reporter.Fail(caseTag, pasteError ?? PasteHelpers.InterruptedMessage);
+                Cleanup(player, projection);
+                IEnumerator clearInterrupt = ClearWorldCells(player, clearSource, clearTarget, reporter, caseTag);
+                while (clearInterrupt.MoveNext())
+                    yield return clearInterrupt.Current;
+                yield break;
+            }
+
             Tile targetTile = Main.tile[clearTarget.X, clearTarget.Y];
             if (targetTile.HasTile)
             {
@@ -290,10 +392,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 yield break;
             }
 
-            reporter.Info(
-                pasteFinished
-                    ? $"{caseTag}: paste finished without placing (missing materials dropped place tasks)."
-                    : $"{caseTag}: paste did not finish ({pasteError}); target stayed air.");
+            reporter.Info($"{caseTag}: paste finished without placing.");
             Cleanup(player, projection);
             IEnumerator clear = ClearWorldCells(player, clearSource, clearTarget, reporter, caseTag);
             while (clear.MoveNext())

@@ -2,19 +2,19 @@
 
 ## Scope
 
-- **Feature slug:** `selection` (Cases: `src/tests/selection/`)
+- **Feature slug:** `selection` (Cases: `src/tests/world/selection/`)
 - **In scope:** Defining selection bounds, include/exclude mask, translating selection.
 - **Out of scope:** Paste, projection copy internals.
-- **Environment:** In-world, CHM origin; uses `SelectionOrigin` chamber slot.
+- **Environment:** In-world, CHM origin. Each case pushes one chamber the size of its selection rectangle, with support off.
 
 ## Harness mapping
 
 | Skill term | Project equivalent |
 |------------|--------------------|
-| Test Case | `ITestCase` |
-| Test Scenario | `Description` |
+| Test Case | `test_<outcome>` on `Test<Behavior>` |
+| Test Scenario | `[Scenario]` |
 | Test Report | `ITestCaseReporter` + log dump |
-| Test Fixture | Chamber `SelectionOrigin` via `TestChamberSystem` |
+| Test Fixture | Selection rectangle as a chamber via `TestChamberSystem.SubjectOrigin` |
 | Test Trigger | `/tab.test run <id>` |
 
 ## Fixture network
@@ -26,7 +26,7 @@ ChamberOrigin → SelectionOriginReady → (bounds | mask | move)
 | Fixture | Purpose | Prerequisites | Side effects / teardown |
 |---------|---------|---------------|-------------------------|
 | `ChamberOrigin` | CHM pinned (runner guard) | Debug Stick CHM | persisted in world |
-| `SelectionOriginReady` | Work at `SelectionOrigin` | ChamberOrigin | Cases clear selection |
+| `SelectionOriginReady` | Selection rectangle is a chamber, support off | ChamberOrigin | Cases clear selection |
 
 ## Test Cases
 
@@ -54,16 +54,41 @@ ChamberOrigin → SelectionOriginReady → (bounds | mask | move)
 - **Steps:** Define selection → TranslateSelection → assert origin/size.
 - **Expected Report:** Pass when origin shifts and size is unchanged.
 
+### selection_B04 — 1×1 bounds from one point
+
+- **Category:** boundary
+- **Trigger:** `/tab.test run selection_B04`
+
+### selection_B05 — Include the only excluded cell
+
+- **Category:** boundary
+- **Trigger:** `/tab.test run selection_B05`
+
+### selection_N06 — Empty bounds do not define a selection
+
+- **Category:** negative
+- **Trigger:** `/tab.test run selection_N06`
+
+### selection_O07 — Include then exclude restores the mask
+
+- **Category:** other
+- **Trigger:** `/tab.test run selection_O07`
+
+### selection_O08 — ClearSelection twice stays clear
+
+- **Category:** other
+- **Trigger:** `/tab.test run selection_O08`
+
 ## Coverage matrix
 
-| Behavior | Positive | Negative | Boundary | Performance | Regression | Other |
-|----------|----------|----------|----------|-------------|------------|-------|
-| Bounds define/clear | selection_P01 | — | — | — | — | — |
-| Mask include/exclude | selection_P02 | — | — | — | — | — |
-| Translate | selection_P03 | — | — | — | — | — |
+| Behavior | Positive | Boundary | Negative | Other |
+|----------|----------|----------|----------|-------|
+| Bounds define/clear | selection_P01 | selection_B04 | selection_N06 | selection_O08 |
+| Mask include/exclude | selection_P02 | selection_B05 | — | selection_O07 |
+| Translate | selection_P03 | — | — | — |
 
 ## Runbook
 
 1. Prerequisites: world + CHM origin.
 2. Trigger: `/tab.test run selection_{T}{nn}`.
-3. Report: chat + case log dump.
+3. Report: chat, `testResult.log`, and `testResult.bugs/` on Fail or Error.

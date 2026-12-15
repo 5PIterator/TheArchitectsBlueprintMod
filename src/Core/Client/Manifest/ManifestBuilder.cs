@@ -137,8 +137,7 @@ namespace TheArchitectsBlueprintMod.Core
 
             bool hadMap = InteractionMapProvider.Current is not null;
             var (tileIds, wallIds) = PastingSystem.CollectTileAndWallIds(execution);
-            ItrStorage.PrepareForPaste(tileIds, wallIds);
-            bool mapLoaded = InteractionMapProvider.Current is not null;
+            bool mapLoaded = ItrStorage.PrepareForPaste(tileIds, wallIds);
             LogMapStatus(mapLoaded, ownedLoad: false, reusedExisting: hadMap && mapLoaded);
             return mapLoaded;
         }

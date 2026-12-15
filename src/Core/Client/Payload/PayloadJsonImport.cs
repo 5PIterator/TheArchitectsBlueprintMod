@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -31,15 +32,22 @@ namespace TheArchitectsBlueprintMod.Core
                 return false;
             }
 
+            PayloadTagIO.MirrorJsonRead streamed = PayloadTagIO.TryReadMirrorJson(new StringReader(json), out payload, out info, out error);
+            if (streamed == PayloadTagIO.MirrorJsonRead.Imported)
+            {
+                isLegacy = false;
+                return true;
+            }
+
+            if (streamed == PayloadTagIO.MirrorJsonRead.Rejected)
+            {
+                isLegacy = false;
+                return false;
+            }
+
             try
             {
                 JToken root = JToken.Parse(json);
-
-                if (root is JObject obj && PayloadMetadata.IsMirrorJsonRoot(obj))
-                {
-                    isLegacy = false;
-                    return PayloadTagIO.TryReadJsonDocument(json, out payload, out info, out error);
-                }
 
                 isLegacy = true;
 
@@ -71,16 +79,22 @@ namespace TheArchitectsBlueprintMod.Core
                 return false;
             }
 
+            if (PayloadTagIO.TryPeekMirrorHeader(new StringReader(json), out info, out error, out bool fallback))
+            {
+                isLegacy = false;
+                return true;
+            }
+
+            if (!fallback)
+            {
+                isLegacy = false;
+                return false;
+            }
+
+            error = null;
             try
             {
                 JToken root = JToken.Parse(json);
-
-                if (root is JObject obj && PayloadMetadata.IsMirrorJsonRoot(obj))
-                {
-                    isLegacy = false;
-                    return PayloadTagIO.TryReadJsonDocumentInfo(json, out info, out error);
-                }
-
                 isLegacy = true;
 
                 if (root is JObject wrapObj)

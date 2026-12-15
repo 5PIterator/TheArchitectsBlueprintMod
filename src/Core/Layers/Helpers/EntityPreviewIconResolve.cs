@@ -86,7 +86,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
 
             if (fullName == PayloadEntityNames.Chest)
             {
-                if (TryResolveFromHostTile(in args.OriginCell, out int chestDrop))
+                if (TryResolveFromHostTile(args.OriginCell, out int chestDrop))
                     return EntityTypeMarker.FromItem(chestDrop);
                 if (TryResolveVanillaMap(fullName, out int chestFallback))
                     return EntityTypeMarker.FromItem(chestFallback);
@@ -96,7 +96,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             if (TryResolveVanillaMap(fullName, out int fromMap))
                 return EntityTypeMarker.FromItem(fromMap);
 
-            if (TryResolveFromHostTile(in args.OriginCell, out int fromHost))
+            if (TryResolveFromHostTile(args.OriginCell, out int fromHost))
                 return EntityTypeMarker.FromItem(fromHost);
 
             return ResolveGlyph(fullName);

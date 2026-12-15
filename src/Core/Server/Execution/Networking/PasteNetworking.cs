@@ -243,6 +243,17 @@ namespace TheArchitectsBlueprintMod.Core.Server
             SendAck(mod, toClient, requestId, PasteAckKind.Finished, PasteRejectReason.None);
         }
 
+        /// <summary>Notifies the requesting client that a server-side paste operation was interrupted.</summary>
+        internal static void SendCancelled(Mod mod, int toClient, int requestId)
+        {
+            // --- Same authority gate as Finished; used when the op stops before IsCompleted.
+
+            if (Main.netMode != NetmodeID.Server || requestId <= 0)
+                return;
+
+            SendAck(mod, toClient, requestId, PasteAckKind.Cancelled, PasteRejectReason.None);
+        }
+
         private static void HandlePasteRequest(Mod mod, BinaryReader reader, int whoAmI)
         {
             // --- Server-only: parse request, rebuild projection for whoAmI, execute, always ACK.
@@ -427,6 +438,7 @@ namespace TheArchitectsBlueprintMod.Core.Server
                 PasteRejectReason.OutOfWorldTiles => "Mods.TheArchitectsBlueprintMod.UI.Paste.OutOfWorldTiles",
                 PasteRejectReason.UnrevealedTiles => "Mods.TheArchitectsBlueprintMod.UI.Paste.UnrevealedTiles",
                 PasteRejectReason.OutOfRange => "Mods.TheArchitectsBlueprintMod.UI.Paste.OutOfRange",
+                PasteRejectReason.InteractionMap => "Mods.TheArchitectsBlueprintMod.UI.Paste.InteractionMap",
                 _ => "Mods.TheArchitectsBlueprintMod.UI.Paste.Unsupported",
             };
 

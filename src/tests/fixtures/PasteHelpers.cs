@@ -17,6 +17,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         /// <summary>Hard cap so missing-material place retries cannot spin for minutes.</summary>
         private const int MaxPasteSteps = 10_000;
 
+        /// <summary>Shared failure text when a paste stops before natural completion.</summary>
+        internal const string InterruptedMessage = "Paste interrupted.";
+
         /// <summary>Builds an empty defined payload used to clear a paste area.</summary>
         internal static Payload CreateEmptyPayload(int width, int height) =>
             Payload.FromSparse([], width, height);
@@ -24,6 +27,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         /// <summary>
         /// Starts a paste and yields one frame at a time until it finishes or times out.
         /// Local authority waits on active operations; remote clients wait on projection unlock / paste ACKs.
+        /// Succeeds only on natural completion (Finished); cancel/interrupt fails the Case.
         /// </summary>
         internal static IEnumerator RunPasteAndAwait(
             Projection projection,
@@ -62,26 +66,37 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 if (steps++ >= maxSteps)
                 {
                     pastingSystem.StopPaste(projection);
-                    onComplete(
-                        false,
-                        $"Paste did not complete within {maxSteps} frames (often missing materials / stuck place retries).");
+                    onComplete(false, InterruptedMessage);
                     yield break;
                 }
 
                 // ProcessOperations skips ops while the debug stick is held; step those manually once per frame.
                 Player local = Main.LocalPlayer;
-                if (local is not null && DebugStepper.IsHoldingDebugStick(local))
+                if (DebugStepper.ManualStepping && local is not null && DebugStepper.IsHoldingDebugStick(local))
                 {
                     bool keep = pastingSystem.DebugStepOperation(projection);
                     if (!keep && pastingSystem.HasActiveOperationFor(projection))
                     {
                         pastingSystem.StopPaste(projection);
-                        onComplete(false, "Paste stalled while operation was still active.");
+                        onComplete(false, InterruptedMessage);
                         yield break;
                     }
                 }
 
                 yield return null;
+            }
+
+            // Require a recorded Completed outcome; missing/interrupted outcomes fail the Case.
+            if (!pastingSystem.TryConsumePasteEnded(projection, out bool completed, out string? placementError) || !completed)
+            {
+                onComplete(false, InterruptedMessage);
+                yield break;
+            }
+
+            if (!string.IsNullOrEmpty(placementError))
+            {
+                onComplete(false, $"Paste placement errors: {placementError}");
+                yield break;
             }
 
             reporter.Info($"{caseTag}: paste completed in {steps} frame(s).");
@@ -213,7 +228,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             Action<bool, string?> onComplete,
             int maxSteps)
         {
-            // --- Remote paste has no local op; wait for unlock plus a Finished/Rejected/Cancelled ACK.
+            // --- Remote paste has no local op; wait for unlock plus a Finished ACK (Cancelled fails).
 
             int requestId = projection.Id;
             if (requestId <= 0)
@@ -238,8 +253,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
                 if (PasteNetworking.TryGetLatestAck(requestId, PasteAckKind.Cancelled, out _))
                 {
-                    reporter.Info($"{caseTag}: remote paste Cancelled after {steps} frame(s).");
-                    onComplete(true, null);
+                    onComplete(false, InterruptedMessage);
                     yield break;
                 }
 
@@ -255,7 +269,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                     if (PasteNetworking.TryGetLatestAck(requestId, out var latest))
                     {
                         reporter.Info($"{caseTag}: remote paste ended with {latest.Kind} after unlock.");
-                        onComplete(latest.Kind is PasteAckKind.Finished or PasteAckKind.Cancelled, null);
+                        onComplete(latest.Kind == PasteAckKind.Finished, latest.Kind == PasteAckKind.Finished
+                            ? null
+                            : InterruptedMessage);
                         yield break;
                     }
 
@@ -267,7 +283,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             }
 
             ModContent.GetInstance<PastingSystem>().StopPaste(projection);
-            onComplete(false, $"Remote paste did not complete within {maxSteps} frames.");
+            onComplete(false, InterruptedMessage);
         }
     }
 }

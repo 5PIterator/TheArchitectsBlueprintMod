@@ -1,0 +1,18 @@
+# Test Plan: Payload browser
+
+## Scope
+
+- **Feature slug:** `browser` (Cases: `src/tests/client/browser/`)
+- **In scope:** `PayloadBrowser` list, unmatched search, missing-path select, and close.
+- **Environment:** Copies `TABModularTest.tab` into the mod payload directory for the run and deletes it afterward.
+
+## Test Cases
+
+| Tag | Category | Outcome |
+|-----|----------|---------|
+| `browser_P01` | positive | The copied file is listed |
+| `browser_B02` | boundary | A search that matches nothing shows no rows |
+| `browser_N03` | negative | A missing path fails select |
+| `browser_O04` | other | Close after a failed select leaves the browser inactive |
+
+Trigger: `/tab.test run <tag>`.

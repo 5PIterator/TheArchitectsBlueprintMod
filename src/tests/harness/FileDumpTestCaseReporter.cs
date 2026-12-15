@@ -44,10 +44,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             _inner.Pass(caseTag, message);
         }
 
-        public void Fail(string caseTag, string message)
+        public void Fail(string caseTag, string message) => Fail(caseTag, message, TestPhase.Call);
+
+        public void Fail(string caseTag, string message, TestPhase phase)
         {
-            Write("FAIL", $"{caseTag} | {message}");
-            _inner.Fail(caseTag, message);
+            Write("FAIL", $"{phase} | {caseTag} | {message}");
+            _inner.Fail(caseTag, message, phase);
         }
 
         public void Abandon(string caseTag, string message)
@@ -56,10 +58,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             _inner.Abandon(caseTag, message);
         }
 
-        public void Error(string caseTag, string message)
+        public void Error(string caseTag, string message) => Error(caseTag, message, TestPhase.Call);
+
+        public void Error(string caseTag, string message, TestPhase phase)
         {
-            Write("ERROR", $"{caseTag} | {message}");
-            _inner.Error(caseTag, message);
+            Write("ERROR", $"{phase} | {caseTag} | {message}");
+            _inner.Error(caseTag, message, phase);
         }
 
         /// <summary>Closes the dump file and reports the final path once more.</summary>

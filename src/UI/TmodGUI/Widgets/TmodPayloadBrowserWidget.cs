@@ -10,6 +10,7 @@ using Terraria.ModLoader.UI.Elements;
 using Terraria.UI;
 using TheArchitectsBlueprintMod.Core;
 using TheArchitectsBlueprintMod.Core.Preview;
+using TheArchitectsBlueprintMod.Debug;
 using TheArchitectsBlueprintMod.UI.TmodGUI.Elements;
 using TheArchitectsBlueprintMod.UI.Style;
 
@@ -652,11 +653,14 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
         {
             if (!_browser.TrySelectEntry(entry, out string? error))
             {
-                string message = string.IsNullOrWhiteSpace(error)
+                string detail = string.IsNullOrWhiteSpace(error)
                     ? Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserStatusPreviewFailed")
                     : error;
-                Main.NewText($"Import preview failed: {message}", Color.OrangeRed);
-                SetStatus(message);
+                string name = string.IsNullOrWhiteSpace(entry.DisplayName) ? "payload" : entry.DisplayName;
+                string line = $"Import preview failed for {name}: {detail}";
+                Main.NewText(line, Color.OrangeRed);
+                TABLog.Warn(line, "Payload");
+                SetStatus(detail);
                 return;
             }
 

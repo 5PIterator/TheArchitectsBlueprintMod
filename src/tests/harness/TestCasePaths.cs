@@ -23,6 +23,22 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return dir;
         }
 
+        /// <summary>Returns the session tree log path under the tests dump directory.</summary>
+        public static string GetResultLogPath()
+        {
+            // --- One file per save folder, replaced at the start of each run.
+            return Path.Combine(GetTestsDirectory(), "testResult.log");
+        }
+
+        /// <summary>Returns the bug-report directory, creating it when missing.</summary>
+        public static string GetBugsDirectory()
+        {
+            // --- Session start wipes this folder before new reports are written.
+            string dir = Path.Combine(GetTestsDirectory(), "testResult.bugs");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
         /// <summary>Builds a unique log file path under the tests dump directory.</summary>
         public static string CreateRunLogPath(string runLabel)
         {

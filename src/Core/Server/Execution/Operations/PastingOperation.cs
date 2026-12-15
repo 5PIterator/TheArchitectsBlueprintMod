@@ -9,6 +9,19 @@ using TheArchitectsBlueprintMod.Debug;
 
 namespace TheArchitectsBlueprintMod.Core
 {
+    /// <summary>How a paste operation left the active set.</summary>
+    internal enum PasteTerminalState
+    {
+        /// <summary>Still running or not yet classified.</summary>
+        Running = 0,
+
+        /// <summary>All phases drained and tile effects idle.</summary>
+        Completed = 1,
+
+        /// <summary>Stopped early (cancel, invalid owner, or step aborted with work remaining).</summary>
+        Interrupted = 2,
+    }
+
     /// <summary>
     /// A single paste operation. Fire-and-discard; each instance builds and executes its own task queues.
     /// </summary>
@@ -89,6 +102,32 @@ namespace TheArchitectsBlueprintMod.Core
         /// <summary>True while tile mutations are still queued or projectiles are in flight for this operation.</summary>
         internal bool IsWaitingForTileEffects => !EffectSession.IsIdle;
 
+        /// <summary>Terminal classification used when the operation is removed from <see cref="PastingSystem"/>.</summary>
+        internal PasteTerminalState TerminalState { get; private set; } = PasteTerminalState.Running;
+
+        /// <summary>Grouped place and clear failures, or empty when every task succeeded.</summary>
+        internal string PlacementFailureSummary => _progress.FailedCount == 0 ? string.Empty : _progress.FormatFailureSummary();
+
+        /// <summary>Marks this operation as naturally completed.</summary>
+        internal void MarkCompleted()
+        {
+            // --- Only Completed wins; do not overwrite an earlier interrupt.
+            if (TerminalState == PasteTerminalState.Interrupted)
+                return;
+
+            TerminalState = PasteTerminalState.Completed;
+        }
+
+        /// <summary>Marks this operation as stopped before <see cref="IsCompleted"/>.</summary>
+        internal void MarkInterrupted()
+        {
+            // --- Interrupt always wins over a still-Running state.
+            if (TerminalState == PasteTerminalState.Completed)
+                return;
+
+            TerminalState = PasteTerminalState.Interrupted;
+        }
+
         private readonly EffectivePastePolicy _policy;
 
         /// <summary>
@@ -164,15 +203,24 @@ namespace TheArchitectsBlueprintMod.Core
         {
             /// Process current phase queue and schedule the next allowed step time.
 
-            // Validate the player.
+            // Validate the player; a missing/dead owner aborts with work remaining.
             Player player = Context.Player;
             if (player is null || !player.active || player.dead)
+            {
+                MarkInterrupted();
                 return false;
+            }
 
             if (_currentPhase is null)
             {
                 NextStepTime = 0;
-                return !IsCompleted;
+                if (IsCompleted)
+                {
+                    MarkCompleted();
+                    return false;
+                }
+
+                return true;
             }
 
             SyncProgressIdentity();
@@ -185,7 +233,13 @@ namespace TheArchitectsBlueprintMod.Core
             else
                 NextStepTime = Environment.TickCount64 + activePhase.TickSpeed;
 
-            return !IsCompleted;
+            if (IsCompleted)
+            {
+                MarkCompleted();
+                return false;
+            }
+
+            return true;
         }
 
         private void SyncProgressIdentity()

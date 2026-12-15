@@ -141,6 +141,20 @@ namespace TheArchitectsBlueprintMod.Core
 
                 if (PayloadMetadata.IsJsonPath(fullPath))
                 {
+                    using (FileStream jsonStream = File.OpenRead(fullPath))
+                    using (var text = new StreamReader(jsonStream, Encoding.UTF8))
+                    {
+                        PayloadTagIO.MirrorJsonRead status = PayloadTagIO.TryReadMirrorJson(
+                            text,
+                            out payload,
+                            out documentInfo,
+                            out error);
+                        if (status == PayloadTagIO.MirrorJsonRead.Imported)
+                            return true;
+                        if (status == PayloadTagIO.MirrorJsonRead.Rejected)
+                            return false;
+                    }
+
                     string json = File.ReadAllText(fullPath, Encoding.UTF8);
                     if (!PayloadJsonImport.TryImport(json, out payload, out documentInfo, out _, out error))
                         return false;

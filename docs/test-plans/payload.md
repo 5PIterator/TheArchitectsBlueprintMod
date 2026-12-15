@@ -2,7 +2,7 @@
 
 ## Scope
 
-- **Feature slug:** `payload` (Cases: `src/tests/payload/`)
+- **Feature slug:** `payload` (Cases: `src/tests/core/payload/`)
 - **In scope:** Import/export document roundtrips, JSON import, sparse bounds, validate/skip incompatible tiles, missing-mod reporting, modded `.tab` load, export `modsLoaded` content awareness.
 - **Out of scope:** World paste diffs (see paste plans); private TagIO field layout.
 - **Environment:** In-world with CHM origin set. No SP/MP paste required.
@@ -11,8 +11,8 @@
 
 | Skill term | Project equivalent |
 |------------|--------------------|
-| Test Case | `ITestCase` |
-| Test Scenario | `Description` |
+| Test Case | `test_<outcome>` on `Test<Behavior>` |
+| Test Scenario | `[Scenario]` |
 | Test Report | `ITestCaseReporter` + `case-*.log` |
 | Test Fixture | `PayloadCellFixture`, `PayloadJsonFixture`, `PayloadFixturePaths` |
 | Test Trigger | `/tab.test run <id>` |
@@ -101,27 +101,52 @@ PayloadFixturePaths(.tab) ─────────→ payload_O07
 
 ### payload_R09 — Vanilla-only stone export must not list unused session mods
 
-- **Type:** Regression
+- **Category:** positive (tag `payload_R09` kept)
 - **Trigger:** `/tab.test run payload_R09`
 - **Fixture join:** `PayloadCellStone`
 - **Steps:** CreateExportMetadata for vanilla stone → assert ModsLoaded empty/content-aware.
 - **Expected Report:** Pass when unused session mods are absent; currently expected red until per-tile tracking.
 - **Notes:** Known failing gate in TODO.
 
+### payload_N10 — Empty tag document is rejected
+
+- **Category:** negative
+- **Trigger:** `/tab.test run payload_N10`
+
+### payload_N11 — Empty stream is rejected
+
+- **Category:** negative
+- **Trigger:** `/tab.test run payload_N11`
+
+### payload_N12 — Malformed JSON is rejected
+
+- **Category:** negative
+- **Trigger:** `/tab.test run payload_N12`
+
+### payload_P13 — In-bounds sparse cell is kept
+
+- **Category:** positive
+- **Trigger:** `/tab.test run payload_P13`
+
+### payload_N14 — Out-of-range sparse cells are dropped
+
+- **Category:** negative
+- **Trigger:** `/tab.test run payload_N14`
+
 ## Coverage matrix
 
-| Behavior | Positive | Negative | Boundary | Performance | Regression | Other |
-|----------|----------|----------|----------|-------------|------------|-------|
-| Tag/stream roundtrip | payload_P01, payload_P02 | — | — | — | — | — |
-| JSON import | payload_P03 | — | — | — | — | — |
-| Sparse bounds | — | — | payload_B04 | — | — | — |
-| Compat / skip | payload_P05, payload_P06 | — | — | — | — | — |
-| Missing mods | — | payload_N08 | — | — | — | — |
-| Modded load | — | — | — | — | — | payload_O07 |
-| Export mods list | — | — | — | — | payload_R09 | — |
+| Behavior | Positive | Boundary | Negative | Other |
+|----------|----------|----------|----------|-------|
+| Tag/stream roundtrip | — | — | payload_N10, payload_N11 | payload_P01, payload_P02 |
+| JSON import | payload_P03 | — | payload_N12 | — |
+| Sparse bounds | payload_P13 | payload_B04 | payload_N14 | — |
+| Compat / skip | payload_P05, payload_P06 | — | — | — |
+| Missing mods | — | — | payload_N08 | — |
+| Modded load | — | — | — | payload_O07 |
+| Export mods list | payload_R09 | — | — | — |
 
 ## Runbook
 
 1. Prerequisites: join world, set CHM origin (Debug Stick **CHM**).
 2. Trigger: `/tab.test run payload_{T}{nn}` or `/tab.test all`.
-3. Report: chat + `{SavePath}/TheArchitectsBlueprintMod/tests/case-*.log`.
+3. Report: chat, `testResult.log`, and `testResult.bugs/` on Fail or Error. Case dumps stay `case-*.log`.

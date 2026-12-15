@@ -14,5 +14,6 @@ namespace TheArchitectsBlueprintMod.Core
         OutOfWorldTiles = 9,
         UnrevealedTiles = 10,
         OutOfRange = 11,
+        InteractionMap = 12,
     }
 }

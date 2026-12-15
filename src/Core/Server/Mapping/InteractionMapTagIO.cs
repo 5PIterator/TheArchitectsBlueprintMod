@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -64,14 +65,15 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
             out InteractionMap map,
             IReadOnlySet<int>? tileIdsToLoad,
             IReadOnlySet<int>? wallIdsToLoad,
-            out string? error)
+            out string? error,
+            bool requireMatchingMods = true)
         {
             map = new InteractionMap();
             error = null;
             try
             {
                 TagCompound root = TagIO.FromStream(stream);
-                return TryReadBinaryDocument(root, out map, tileIdsToLoad, wallIdsToLoad, out error);
+                return TryReadBinaryDocument(root, out map, tileIdsToLoad, wallIdsToLoad, out error, requireMatchingMods);
             }
             catch (Exception ex)
             {
@@ -86,7 +88,8 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
             out InteractionMap map,
             IReadOnlySet<int>? tileIdsToLoad,
             IReadOnlySet<int>? wallIdsToLoad,
-            out string? error)
+            out string? error,
+            bool warnOnModGap = true)
         {
             map = new InteractionMap();
             error = null;
@@ -113,7 +116,8 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
                     return false;
                 }
 
-                if (root.TryGetProperty("metadata", out JsonElement metaEl)
+                if (warnOnModGap
+                    && root.TryGetProperty("metadata", out JsonElement metaEl)
                     && metaEl.ValueKind == JsonValueKind.Object
                     && metaEl.TryGetProperty("modsLoaded", out JsonElement modsEl)
                     && modsEl.ValueKind == JsonValueKind.Array)
@@ -189,7 +193,8 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
             out InteractionMap map,
             IReadOnlySet<int>? tileIdsToLoad,
             IReadOnlySet<int>? wallIdsToLoad,
-            out string? error)
+            out string? error,
+            bool requireMatchingMods)
         {
             map = new InteractionMap();
             error = null;
@@ -213,8 +218,9 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
                 return false;
             }
 
-            // Binary maps store raw numeric ids; reject when the compiled mod list no longer matches.
-            if (root.ContainsKey(KeyMetadata))
+            // Pinned loads still reject a binary whose numeric ids belong to a different mod set.
+            // Directory ranking decides for itself and passes requireMatchingMods false when it loads one.
+            if (requireMatchingMods && root.ContainsKey(KeyMetadata))
             {
                 TagCompound metaTag = root.GetCompound(KeyMetadata);
                 if (!ModsLoadedMatchesCurrent(ReadModsLoaded(metaTag), out string? mismatch))
@@ -392,6 +398,57 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
             return list.Count > 0 ? list : null;
         }
 
+        /// <summary>Reads schema version and metadata from a compiled interaction map without loading entries.</summary>
+        internal static bool TryPeekBinaryHeader(string path, out int schemaVersion, out InteractionMapMetadata? metadata, out string? error)
+        {
+            // --- Open the compressed tag document and copy the header fields the ranker needs.
+
+            schemaVersion = 0;
+            metadata = null;
+            error = null;
+            try
+            {
+                using FileStream stream = File.OpenRead(path);
+                TagCompound root = TagIO.FromStream(stream);
+                if (!root.ContainsKey(KeyFormat) || !string.Equals(root.GetString(KeyFormat), FormatId, StringComparison.Ordinal))
+                {
+                    error = "Unrecognized interaction map format.";
+                    return false;
+                }
+
+                // Schema is ranked even when it is not the version this reader accepts.
+                if (root.ContainsKey(KeySchemaVersion))
+                    schemaVersion = root.GetInt(KeySchemaVersion);
+
+                if (!root.ContainsKey(KeyMetadata))
+                    return true;
+
+                TagCompound metaTag = root.GetCompound(KeyMetadata);
+                var read = new InteractionMapMetadata();
+                if (metaTag.ContainsKey("format") && metaTag.GetString("format") is string format)
+                    read.Format = format;
+                if (metaTag.ContainsKey("mapType"))
+                    read.MapType = metaTag.GetString("mapType");
+                if (metaTag.ContainsKey("modVersion"))
+                    read.ModVersion = metaTag.GetString("modVersion");
+                if (metaTag.ContainsKey("terrariaVersion"))
+                    read.TerrariaVersion = metaTag.GetString("terrariaVersion");
+                read.ModsLoaded = ReadModsLoaded(metaTag);
+                if (metaTag.ContainsKey("generatedAt")
+                    && metaTag.GetString("generatedAt") is string generatedAtText
+                    && DateTime.TryParse(generatedAtText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime generatedAt))
+                    read.GeneratedAt = generatedAt;
+
+                metadata = read;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
         private static TagCompound MetadataToTag(InteractionMapMetadata metadata)
         {
             var tag = new TagCompound();
@@ -483,7 +540,7 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
         }
 
         /// <summary>Collects currently loaded mod names for modsLoaded comparisons.</summary>
-        private static List<string> CollectCurrentModNames()
+        internal static List<string> CollectCurrentModNames()
         {
             // --- Mirror InteractionMapMetadata.Create so compile and load agree on membership.
 

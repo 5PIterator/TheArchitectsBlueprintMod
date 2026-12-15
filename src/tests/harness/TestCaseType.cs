@@ -3,14 +3,12 @@
 
 namespace TheArchitectsBlueprintMod.Core.TestCases
 {
-    /// <summary>Primary Test Type for a Test Case (see draft-test-plan skill).</summary>
+    /// <summary>Case category. Every outcome carries exactly one.</summary>
     internal enum TestCaseType
     {
         Positive,
         Negative,
         Boundary,
-        Performance,
-        Regression,
         Other,
     }
 }
