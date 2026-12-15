@@ -28,7 +28,7 @@ Architect's Hand, Architect's Blueprint, and Architect Mode are in the build. Th
 
 ### 0.3.0
 
-- Architect's Blueprint integrates the Hand of Creation (placement range, speed, and auto-paint)
+- Architect's Hand, while equipped, and Architect's Blueprint, permanently, grant the Hand of Creation effects. Reach and item pickup have inventory toggles.
 - Map controls in Architect Mode: cursor, pan, and tool use on the fullscreen map
 - A test arrangement for Architect Mode and Map mode
 - CUT toggle tells the player when the projection has no payload

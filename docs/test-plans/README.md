@@ -17,7 +17,7 @@ Categories: positive, boundary, negative, other.
 | `blueprint` | [blueprint.md](blueprint.md) | `src/tests/core/blueprint/` | `blueprint_P01` … `blueprint_O05` |
 | `manifest` | [manifest.md](manifest.md) | `src/tests/core/manifest/` | `manifest_P01` … `manifest_O04` |
 | `tool` | [tools.md](tools.md) | `src/tests/world/tools/` | `tool_P01` … `tool_O12` |
-| `architect` | [architect.md](architect.md) | `src/tests/client/architect/` | `architect_P01` … `architect_O05` |
+| `architect` | [architect.md](architect.md) | `src/tests/client/architect/` | `architect_P01` … `architect_N10` |
 | `browser` | [browser.md](browser.md) | `src/tests/client/browser/` | `browser_P01` … `browser_O04` |
 
 How to run: [../TESTING.md](../TESTING.md).

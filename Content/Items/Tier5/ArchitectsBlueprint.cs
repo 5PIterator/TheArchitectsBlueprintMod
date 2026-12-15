@@ -1,6 +1,4 @@
-using System;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
@@ -28,26 +26,23 @@ namespace TheArchitectsBlueprintMod.Content.Items
 			Item.maxStack = 1;
 		}
 
+		/// <summary>Allows use only while Architect Mode is still locked.</summary>
+		public override bool CanUseItem(Player player)
+		{
+			// --- A later use would only repeat the unlock.
+			return !player.GetModPlayer<ArchitectModePlayer>().ArchitectGuiUnlocked;
+		}
+
+		/// <summary>Permanently unlocks Architect Mode for this character.</summary>
 		public override bool? UseItem(Player player)/* tModPorter Suggestion: Return null instead of false */
 		{
+			// --- Apply the unlock on the local player, then consume the Blueprint.
+
 			if (player.whoAmI != Main.myPlayer)
 				return null;
 
-			var architectPlayer = player.GetModPlayer<ArchitectModePlayer>();
-			if (!architectPlayer.ArchitectGuiUnlocked)
-			{
-				architectPlayer.UnlockArchitectGuiPermanently();
-				Main.NewText(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.UnlockChat"), byte.MaxValue, 220, 120);
-				SoundEngine.PlaySound(SoundID.Item4);
-				return true;
-			}
-
-			var architectMode = ModContent.GetInstance<ArchitectSystem>();
-			if (!architectMode.Active && architectMode.CanOpen(player))
-				architectMode.Toggle(true);
-			else
-				Main.NewText(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.AlreadyUnlocked"), byte.MaxValue, 220, 120);
-
+			player.GetModPlayer<ArchitectModePlayer>().UnlockArchitectGuiPermanently();
+			Main.NewText(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.UnlockChat"), byte.MaxValue, 220, 120);
 			return true;
 		}
 	}

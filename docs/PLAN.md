@@ -121,8 +121,8 @@ Source of truth: `src/UI/Style/Palette.cs`.
 
 ### ARCHITECT'S HAND / ARCHITECT'S BLUEPRINT
 
-- **Hand:** Accessory. While equipped, the player can open Architect Mode. Crafted at a Hellforge from the Stencil, Hand of Creation, wood, and Aetherium Blocks. Shimmer transforms it into Architect's Blueprint.
-- **Blueprint:** Consumable obtained by shimmering Architect's Hand. Using it permanently unlocks Architect Mode. If already unlocked, using it opens Architect Mode.
+- **Hand:** Accessory. While equipped, the player can open Architect Mode and gains the Hand of Creation's reach, tile and wall placement speed, auto-paint, mining speed, item pickup range, and step stool. Reach and item pickup have inventory toggles. Auto-paint uses the vanilla paint button. Crafted at a Hellforge from the Stencil, Hand of Creation, wood, and Aetherium Blocks. Shimmer transforms it into Architect's Blueprint.
+- **Blueprint:** Consumable obtained by shimmering Architect's Hand. Using it permanently unlocks Architect Mode and those same effects.
 
 ## Architect Mode
 

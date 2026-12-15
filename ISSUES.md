@@ -4,12 +4,13 @@ Architect Mode is first. Planned work stays in [ROADMAP.md](ROADMAP.md).
 
 ## Architect Mode
 
-- [ ] Hand of Creation is consumed and not replaced.
-    - The Hellforge recipe takes an Architect's Stencil, a Hand of Creation, 100 wood, and 100 Aetherium Blocks.
-    - Equipping the Hand or using the Blueprint only unlocks Architect Mode.
-    - Placement range, placement speed, and auto-paint do not carry over.
-    - Decide whether the Hand grants those benefits while equipped, and whether the Blueprint grants them permanently.
-    - Start at `Content/Items/Tier4/ArchitectsHand.cs` and `ArchitectModePlayer`.
+- [x] Hand of Creation is consumed and not replaced.
+    - The Hand grants the seven effects while equipped. The Blueprint makes them permanent.
+    - Reach and item pickup have inventory toggles. Auto-paint uses the vanilla paint button.
+- [ ] The step stool has no inventory toggle.
+    - While the Hand is equipped or the Blueprint has been used, hold Up to grow one tile higher.
+    - Reach and item pickup can be switched off. The stool cannot.
+    - Add a builder toggle later, next to those two. Do not build it yet.
 - [ ] Fullscreen map controls are unfinished.
     - `ArchitectSystem.TryGetCursorTile` returns a map tile only while Architect Mode is active.
     - The map pan locks while a selection, inclusion, or projection gesture is dragging.

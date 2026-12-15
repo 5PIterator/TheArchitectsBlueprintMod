@@ -115,6 +115,7 @@ src/
     ArchitectOverlayScope.cs
     ArchitectOverlayVisibility.cs
     ArchitectSystem.cs
+    HandCreationBuilderToggle.cs
    Blueprint/
     Blueprint.cs
     BlueprintGuard.cs
@@ -275,7 +276,9 @@ src/
  Systems/ArchitectRecipeGroups.cs
  tests/
   client/
-   architect/test_architect_access.cs
+   architect/
+    test_architect_access.cs
+    test_hand_of_creation.cs
    browser/
     bench_browser.cs
     test_browser.cs
@@ -365,7 +368,6 @@ src/
     TmodUIPayloadPreview.cs
     TmodUISeparator.cs
     TmodUITextActionButton.cs
-    TmodUITextField.cs
     TmodUITextOptionsPopup.cs
     TmodWindowPanel.cs
    Widgets/
@@ -546,7 +548,6 @@ obj/Debug/net8.0/TheArchitectsBlueprintMod.GeneratedMSBuildEditorConfig.editorco
  Selection Wand.png
 Content/
  Icons/
-  #notes.txt
   ArchitectMode.png
   Button_Search.png
   Camera_icon.png

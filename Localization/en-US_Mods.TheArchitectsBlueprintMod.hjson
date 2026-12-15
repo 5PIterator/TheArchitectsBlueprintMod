@@ -31,8 +31,7 @@ UI: {
 		Header: Architect Mode — {0}
 		EntryOpen: Architect Mode
 		EntryClose: Close Architect Mode
-		UnlockChat: Architect's Blueprint GUI permanently unlocked.
-		AlreadyUnlocked: Architect Mode is already unlocked.
+		UnlockChat: Architect's Blueprint permanently unlocks Architect Mode and the Hand of Creation's building effects.
 		PanicNeedsWorld: Enter a world before clearing permanent Architect Mode unlock.
 		PanicCleared: Permanent Architect Mode unlock cleared for this character.
 		PanicAlreadyCleared: This character did not have a permanent Architect Mode unlock.
@@ -137,8 +136,13 @@ Items: {
 		DisplayName: Architect's Hand
 		Tooltip:
 			'''
-			Enables Architect Mode while equipped.
-			Shimmer to upgrade into Architect's Blueprint.
+			Increases tile and wall placement speed.
+			Increases placement and tool reach.
+			Increases mining speed by 25%.
+			Automatically paints placed objects.
+			Increases item pickup range.
+			Hold UP to reach one tile higher.
+			[c/FFDC78:Enables Architect Mode while equipped.]
 			'''
 	}
 
@@ -146,9 +150,13 @@ Items: {
 		DisplayName: Architect's Blueprint
 		Tooltip:
 			'''
-			Permanently unlocks Architect Mode.
-			If already unlocked, use it to open Architect Mode.
-			Shimmer an Architect's Hand to create this.
+			[c/FFDC78:Makes the following effects permanent:]
+			[c/FFDC78:Increases tile and wall placement speed.]
+			Increases placement and tool reach.
+			Increases mining speed by 25%.
+			Automatically paints placed objects.
+			Increases item pickup range.
+			Hold UP to reach one tile higher.
 			'''
 	}
 
@@ -1888,3 +1896,15 @@ Configs: {
 }
 
 Projectiles.PasteArrow.DisplayName: Paste Arrow
+
+BuilderToggles: {
+	HandReach: {
+		On: Extended reach: On
+		Off: Extended reach: Off
+	}
+
+	HandMagnet: {
+		On: Item pickup range: On
+		Off: Item pickup range: Off
+	}
+}

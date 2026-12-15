@@ -5,7 +5,7 @@ using Terraria.ModLoader.IO;
 
 namespace TheArchitectsBlueprintMod.Core.Architect
 {
-    /// <summary>Tracks Architect Mode GUI unlock and whether Architect's Hand is currently equipped.</summary>
+    /// <summary>Tracks Architect Mode access and reapplies the Hand of Creation effects that access grants.</summary>
     public sealed class ArchitectModePlayer : ModPlayer
     {
         /// <summary>Permanent unlock from using Architect's Blueprint.</summary>
@@ -14,7 +14,10 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         /// <summary>Set each frame by <see cref="Content.Items.ArchitectsHand"/> via <see cref="UpdateAccessory"/>.</summary>
         public bool HandEquipped { get; private set; }
 
-        /// <summary>True when the GUI entry tab should appear and mode can be toggled.</summary>
+        /// <summary>Pixel lift of the Hand of Creation step stool, applied to every stool stat.</summary>
+        internal const int StepStoolLift = 26;
+
+        /// <summary>True when the Hand is equipped or the Blueprint has been used.</summary>
         public bool CanAccessArchitectGui => ArchitectGuiUnlocked || HandEquipped;
 
         /// <summary>Marks Architect Mode as permanently unlocked for this character.</summary>
@@ -25,6 +28,29 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
         /// <summary>Called from Architect's Hand while the accessory is equipped.</summary>
         internal void NotifyHandEquipped() => HandEquipped = true;
+
+        /// <summary>Reapplies the Hand of Creation effects while the Hand is worn or the Blueprint has been used.</summary>
+        public override void UpdateEquips()
+        {
+            // --- Set the same flags the Hand of Creation sets, and let vanilla turn them into numbers.
+
+            if (!CanAccessArchitectGui)
+                return;
+
+            // Placement speed, wall speed, mining speed, auto-paint, and the step stool stay on.
+            Player.equippedAnyTileSpeedAcc = true;
+            Player.equippedAnyWallSpeedAcc = true;
+            Player.chiselSpeed = true;
+            Player.autoPaint = true;
+            Player.portableStoolInfo.SetStats(StepStoolLift, StepStoolLift, StepStoolLift);
+
+            // Reach and item pickup follow this player's switch. Zero is on.
+            if (Player.builderAccStatus[ModContent.GetInstance<HandReachBuilderToggle>().Type] == 0)
+                Player.equippedAnyTileRangeAcc = true;
+
+            if (Player.builderAccStatus[ModContent.GetInstance<HandMagnetBuilderToggle>().Type] == 0)
+                Player.treasureMagnet = true;
+        }
 
         public override void ResetEffects() => HandEquipped = false;
 
