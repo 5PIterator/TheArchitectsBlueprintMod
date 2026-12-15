@@ -7,10 +7,13 @@ Architect Mode is first. Planned work stays in [ROADMAP.md](ROADMAP.md).
 - [x] Hand of Creation is consumed and not replaced.
     - The Hand grants the seven effects while equipped. The Blueprint makes them permanent.
     - Reach and item pickup have inventory toggles. Auto-paint uses the vanilla paint button.
-- [ ] The step stool has no inventory toggle.
-    - While the Hand is equipped or the Blueprint has been used, hold Up to grow one tile higher.
-    - Reach and item pickup can be switched off. The stool cannot.
-    - Add a builder toggle later, next to those two. Do not build it yet.
+- [x] The Architect Mode button is in the wrong place.
+    - The entry tab is the fourth inventory page slot, one stride left of Capture (`ArchitectModeHud.GetEntryTabRect`).
+    - It follows `DrawPageIcons`: overlay-minimap shift, short-screen accessory squeeze, and the 0.9 draw scale.
+    - A held item does not hover or open the tab.
+- [ ] The Architect Mode page icon does not look right.
+    - The slot and the click work.
+    - The icon sits poorly next to the vanilla page icons.
 - [ ] Fullscreen map controls are unfinished.
     - `ArchitectSystem.TryGetCursorTile` returns a map tile only while Architect Mode is active.
     - The map pan locks while a selection, inclusion, or projection gesture is dragging.
@@ -35,6 +38,10 @@ Architect Mode is first. Planned work stays in [ROADMAP.md](ROADMAP.md).
     - The toolbar is search, manifest, PIN, SET, include, copy, paste, cut, and exit.
     - A later window would list client paste preferences: retry, clear style, and arrow speeds (`ClientPasteConfig`).
     - Plan only. Do not build the window yet.
+- [ ] The step stool has no inventory toggle.
+    - While the Hand is equipped or the Blueprint has been used, hold Up to grow one tile higher.
+    - Reach and item pickup can be switched off. The stool cannot.
+    - Add a builder toggle later, next to those two. Do not build it yet.
 
 ## Paste
 

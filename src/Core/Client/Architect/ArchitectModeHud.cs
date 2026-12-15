@@ -10,13 +10,17 @@ namespace TheArchitectsBlueprintMod.Core.Architect
     /// <summary>Suppresses vanilla HUD layers during Architect Mode and anchors the equip-page entry tab.</summary>
     internal static class ArchitectModeHud
     {
-        private const int VanillaEquipPageIconSize = 32;
-
-        /// <summary>
-        /// Vanilla Camera page-icon top-left X offset from the right edge of the UI virtual screen
-        /// (same constant Main uses for the equipment page strip).
-        /// </summary>
-        private const int VanillaCameraIconOffsetFromRight = 162;
+        // DrawInventory / DrawPageIcons. Capture's top-left is screenWidth - 162 + 82 - 48 - 48.
+        private const int VanillaPageIconStride = 48;
+        private const int VanillaCaptureIconOffsetFromRight = 176;
+        private const int VanillaPageIconSize = 32;
+        private const int VanillaEquipmentRowTop = 174;
+        private const int VanillaPageIconRowLift = 32;
+        private const int VanillaMapOverlayPush = 256;
+        private const int VanillaShortScreenHeight = 950;
+        private const int VanillaShownAccessoryBase = 8;
+        private const int VanillaAccessorySlotsBeforeSqueeze = 9;
+        private const float VanillaAccessorySlotPitch = 56f;
 
         /// <summary>Vanilla interface layers skipped after Camera Mode draws (same HUD elements hidden).</summary>
         private static readonly string[] SuppressedLayerNames =
@@ -39,10 +43,6 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             "Vanilla: Mouse Over",
         ];
 
-        /// <summary>True when the equip-page entry tab should appear (inventory open, mode inactive).</summary>
-        public static bool ShouldShowEntryTab(bool architectModeActive) =>
-            Main.playerInventory && !architectModeActive;
-
         /// <summary>Disables vanilla HUD layers that Camera Mode skips while Architect Mode is active.</summary>
         public static void ApplyLayerSuppression(List<GameInterfaceLayer> layers, bool active)
         {
@@ -60,25 +60,33 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             }
         }
 
-        /// <summary>
-        /// Returns the equip-page tab rect immediately left of the Camera page icon (32×32 UI space).
-        /// Callers must already be in UI zoom (<see cref="PlayerInput.SetZoom_UI"/>).
-        /// </summary>
+        /// <summary>Returns the fourth inventory page slot, one stride left of Capture.</summary>
         public static Rectangle GetEntryTabRect()
         {
-            // --- Mirror vanilla Camera icon top-left, then sit one page-icon width to its left.
+            // --- Copy DrawPageIcons' row, then step one stride left of Capture.
 
             PlayerInput.SetZoom_UI();
 
-            int tabSize = VanillaEquipPageIconSize;
-            int cameraTopLeftX = Main.screenWidth - VanillaCameraIconOffsetFromRight;
-            int cameraTopLeftY = GetVanillaEquipPageIconTopY();
+            // Overlay minimap pushes the equipment column down, then clamps so that column still fits.
+            int mapPush = 0;
+            if (Main.mapEnabled && !Main.mapFullscreen && Main.mapStyle == 1)
+            {
+                mapPush = VanillaMapOverlayPush;
+                int pushLimit = Main.instance.RecommendedEquipmentAreaPushUp;
+                if (mapPush + pushLimit > Main.screenHeight)
+                    mapPush = Main.screenHeight - pushLimit;
+            }
 
-            return new Rectangle(cameraTopLeftX - tabSize, cameraTopLeftY, tabSize, tabSize);
+            // Eight slots, plus demon heart and master-mode extras. Short screens then drop one pitch per slot past nine.
+            int rowTop = VanillaEquipmentRowTop + mapPush;
+            int shownSlots = VanillaShownAccessoryBase + Main.LocalPlayer.GetAmountOfExtraAccessorySlotsToShow();
+            if (Main.screenHeight < VanillaShortScreenHeight && shownSlots > VanillaAccessorySlotsBeforeSqueeze)
+                rowTop -= (int)(VanillaAccessorySlotPitch * Main.inventoryScale * (shownSlots - VanillaAccessorySlotsBeforeSqueeze));
+
+            int x = Main.screenWidth - VanillaCaptureIconOffsetFromRight - VanillaPageIconStride;
+            int y = rowTop - VanillaPageIconRowLift;
+            return new Rectangle(x, y, VanillaPageIconSize, VanillaPageIconSize);
         }
-
-        private static int GetVanillaEquipPageIconTopY() =>
-            174 - PlayerInput.SettingsForUI.PushEquipmentAreaUp.ToInt() * 30;
 
         private static bool ShouldSuppressLayer(string layerName)
         {

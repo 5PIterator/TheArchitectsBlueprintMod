@@ -522,21 +522,32 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             return true;
         }
 
+        /// <summary>True when the inventory page slot should be drawn.</summary>
+        private bool CanShowEntryTab()
+        {
+            // --- Require an open inventory, Architect Mode off, a living player, and GUI access.
+
+            if (Active || !Main.playerInventory)
+                return false;
+
+            Player player = Main.LocalPlayer;
+            if (Main.gameMenu || player.dead)
+                return false;
+
+            return player.GetModPlayer<ArchitectModePlayer>().CanAccessArchitectGui;
+        }
+
         private void UpdateEntryTab(bool uiClicked)
         {
-            // --- Hit-test the equip-page tab and open Architect Mode on a fresh click.
+            // --- Hit-test the page slot and open Architect Mode on a fresh click.
 
             _entryHovered = false;
 
-            if (Active || !ArchitectModeHud.ShouldShowEntryTab(Active))
+            if (!CanShowEntryTab())
                 return;
 
-            Player player = Main.LocalPlayer;
-            var architectPlayer = player.GetModPlayer<ArchitectModePlayer>();
-            if (!architectPlayer.CanAccessArchitectGui)
-                return;
-
-            if (Main.gameMenu || player.dead)
+            // Capture ignores its page icon while the cursor holds an item.
+            if (Main.mouseItem.stack > 0)
                 return;
 
             Rectangle rect = ArchitectModeHud.GetEntryTabRect();
@@ -545,7 +556,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                 return;
 
             _entryHovered = true;
-            player.mouseInterface = true;
+            Main.LocalPlayer.mouseInterface = true;
             Main.instance.MouseText(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.EntryOpen"));
 
             if (CaptureManager.Instance.Active || !uiClicked)
@@ -559,15 +570,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         {
             // --- Draw a Camera-row page icon in UI space (layer already applies Main.UIScaleMatrix).
 
-            if (!ArchitectModeHud.ShouldShowEntryTab(Active))
-                return;
-
-            Player player = Main.LocalPlayer;
-            var architectPlayer = player.GetModPlayer<ArchitectModePlayer>();
-            if (!architectPlayer.CanAccessArchitectGui)
-                return;
-
-            if (Main.gameMenu || player.dead)
+            if (!CanShowEntryTab())
                 return;
 
             Texture2D? icon = TryGetEntryIconTexture();
@@ -578,22 +581,18 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             bool captureActive = CaptureManager.Instance.Active;
             bool hovered = _entryHovered && !captureActive;
 
-            // Fit the asset into the 32×32 page-icon cell, then nudge scale on hover like vanilla tabs.
-            float fitScale = Math.Min(
-                (float)rect.Width / Math.Max(1, icon.Width),
-                (float)rect.Height / Math.Max(1, icon.Height));
-            float scale = fitScale * (hovered ? 1.08f : 1f);
+            // Draw from the slot top-left at Capture's 0.9 scale. Fit a wider fallback into the 32px cell first.
+            float cellFit = (float)rect.Width / Math.Max(1, icon.Width);
+            float scale = 0.9f * cellFit;
             Color tint = captureActive ? Color.Gray : hovered ? Color.White : Color.White * 0.92f;
 
-            Vector2 origin = new(icon.Width * 0.5f, icon.Height * 0.5f);
-            Vector2 center = new(rect.X + rect.Width * 0.5f, rect.Y + rect.Height * 0.5f);
             Main.spriteBatch.Draw(
                 icon,
-                center,
+                new Vector2(rect.X, rect.Y),
                 null,
                 tint,
                 0f,
-                origin,
+                Vector2.Zero,
                 scale,
                 SpriteEffects.None,
                 0f);
