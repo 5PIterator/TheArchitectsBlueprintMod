@@ -59,7 +59,7 @@ Payloads live in `SavePath/TheArchitectsBlueprintMod/Payloads/` as `.tab` (compa
 
 ## Not yet / roadmap
 
-The full list of shipped and planned features is in [docs/ROADMAP.md](docs/ROADMAP.md). Highlights:
+The full list of shipped and planned features is in [ROADMAP.md](ROADMAP.md). Open defects are in [ISSUES.md](ISSUES.md). Highlights:
 
 - Rotate and mirror projections
 - Remote / shared payload import
@@ -73,8 +73,9 @@ The full list of shipped and planned features is in [docs/ROADMAP.md](docs/ROADM
 |-------|-------------|
 | [docs/INTERACTION_MAPS.md](docs/INTERACTION_MAPS.md) | Custom paste behavior — discovery, SourceMaps, compile |
 | [docs/PLAN.md](docs/PLAN.md) | Actions, tools, and target UX |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Shipped and planned features |
-| [docs/TODO.md](docs/TODO.md) | Pre-release engineering tracker |
+| [ROADMAP.md](ROADMAP.md) | Shipped and planned features |
+| [TODO.md](TODO.md) | Pre-release engineering tracker |
+| [ISSUES.md](ISSUES.md) | Open defects, Architect Mode first |
 | [docs/TESTING.md](docs/TESTING.md) | Running headless and in-game tests |
 | [docs/README.md](docs/README.md) | Full documentation index |
 
@@ -85,7 +86,7 @@ The full list of shipped and planned features is in [docs/ROADMAP.md](docs/ROADM
 
 ## Version history
 
-Feature detail for each release is in [docs/ROADMAP.md](docs/ROADMAP.md).
+Feature detail for each release is in [ROADMAP.md](ROADMAP.md).
 
 - **0.2.1 (pre-release)** — Removed the on-screen cursor tile-coordinate overlay.
 - **0.2.0 (pre-release)** — Local import/export, payload browser, map tool support, multiplayer paste authority, Architect's Stencil, phased paste with inventory consumption, interaction maps.

@@ -2,48 +2,21 @@
 
 Engineering tracker for the pre-release. Shipped and planned features: [ROADMAP.md](ROADMAP.md). Player-facing summary: [README](../README.md).
 
-**Needs improvement** — the feature is in the build, but incomplete or still wrong. **Remaining** — not implemented, or not signed off.
-
-## Needs improvement
-
-### Correctness
-- [x] Plants / tile-anchored objects — `FrameLayer` and `PlantLayer` exist, and `BlockLayer` refuses frame tiles, but glowing-mushroom plants and candles are still the open case. Confirm with `layer_R01`. Notes: [src/Core/#notes.md](../src/Core/%23notes.md).
-- [x] Mod resistance — session `modsLoaded`, skip/Unloaded placeholders, and `ComputeMissingMods` (`payload_N08`) are in. Export still writes every loaded mod (`CreateExportMetadata`); per-tile export tracking is not (`payload_R09` fails until it lands).
-- [ ] Paste planning lag — Identify / `BuildLookup` still spikes on moderate payloads. `paste_F05` only times the spike (2s tripwire). Notes: [src/Core/#notes.md](../src/Core/%23notes.md).
-
-### UX / polish
-- [ ] Payload browser — import/export works. Text fields, hint text replacing input, layout, click-through, and which payload is selected still need work. Notes: [src/UI/TmodGUI/#notes.md](../src/UI/TmodGUI/%23notes.md).
-- [ ] Export target — export still always uses the topmost projection with a payload. No picker like import.
-- [ ] Selection overlay — SET resize handles exist (12px, 16px on hover) and are still too easy to miss.
-- [ ] Entity paste — chest/sign/TE sidecars wipe and rewrite in place. Store/clear still has no paste arrows (`TODO(entity-arrows)` in [EntityLayer.cs](../src/Core/Layers/Operations/EntityLayer.cs)). The entity layer defaults off, so a cut can leave source chests and signs behind.
-
-## Remaining (pre-release / known issues)
-
-### Multiplayer
-- [ ] Playtest paste on dedicated server + remote client + host-and-play. Cases `paste-mp_P01`–`B04` are written; topologies A/B/C in [TESTING.md](TESTING.md) are not signed off.
-
-### UX / polish
-- [ ] Clear operations may hang on stubborn inventories — skip after first failure + chat message is not implemented.
-- [ ] Large payload move/scale/export performance (untested at ~548×339).
-- [ ] Pasting an empty payload should clear the area. Empty cells are skipped during place planning and do not clear the target.
-
-### Testing
-- [ ] Expand pre-release coverage: run `/tab.test all` in release-adjacent debug builds; smoke-check `paste_P04` with Journey materials — plans in [test-plans/](test-plans/).
-
-## Later
-
-Planned features are listed under **Later** in [ROADMAP.md](ROADMAP.md). Do not add release items here.
+Open defects, in priority order: [ISSUES.md](ISSUES.md). Architect Mode is first.
 
 ## Done (archive)
 
-- Map overlays + map cursor input — [ArchitectOverlayMapLayer.cs](../src/UI/ArchitectOverlayMapLayer.cs), [ArchitectSystem.cs](../src/Core/Client/Architect/ArchitectSystem.cs)
+- Map overlays + map cursor input — [ArchitectOverlayMapLayer.cs](src/UI/ArchitectOverlayMapLayer.cs), [ArchitectSystem.cs](src/Core/Client/Architect/ArchitectSystem.cs)
 - Projection sprite preview overlay — `PayloadPreview`, `ProjectionSystem`
 - Blueprint data model — `Blueprint` / `Selection` / `Projection`, `BlueprintSystem`
 - Local import/export browser — `PayloadBrowser`, `TmodPayloadBrowserWidget`
+- Payload browser click-through, search hint text, and panel layout — accepted as ordinary Terraria UI limits. Do not patch them.
 - Export metadata — project name, author, player name, mods, versions, thumbnail
 - Host-authoritative multiplayer paste — separate operations per player, per-player and server caps, owner-only ACK and overlay — `PasteNetworking`, `PastingSystem`
-- Automated MP paste cases — `paste-mp_P01`, `P02`, `N03`, `B04` (playtest still open above)
+- Automated MP paste cases — `paste-mp_P01`, `P02`, `N03`, `B04` (playtest still open in [ISSUES.md](ISSUES.md))
 - Discovery + interaction mapping + phased paste stack
 - Mod rename to The Architect's Blueprint
 - Tier 1–3 tools + Stencil; Tier 4 Hand (accessory); Tier 5 Blueprint unlocks and opens Architect Mode
-- In-game Test Case suite + Test Plans — [TESTING.md](TESTING.md), [test-plans/](test-plans/)
+- In-game Test Case suite + Test Plans — [TESTING.md](docs/TESTING.md), [test-plans/](docs/test-plans/)
+- Plants / tile-anchored objects — `FrameLayer` and `PlantLayer` classify mushrooms, candles, and pebbles. Confirm with `layer_R01`.
+- Mod resistance — session `modsLoaded`, skip/Unloaded placeholders, and `ComputeMissingMods` (`payload_N08`). Per-tile export tracking is still open (`payload_R09`, [ISSUES.md](ISSUES.md)).

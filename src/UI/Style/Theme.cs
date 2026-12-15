@@ -45,7 +45,6 @@ namespace TheArchitectsBlueprintMod.UI.Style
         public const float Spacing = 8f;
         public const float ButtonWidth = 100f;
         public const float ButtonHeight = 28f;
-        public const float TextFieldHeight = 32f;
         public const float FooterHeight = 48f;
         public const float TitleHeight = 24f;
 

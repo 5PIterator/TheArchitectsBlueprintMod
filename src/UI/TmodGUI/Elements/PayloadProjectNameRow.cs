@@ -73,8 +73,6 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Elements
 
             if (ctx.ProjectNameEditing != _editing)
                 SetEditing(ctx.ProjectNameEditing, force: false);
-            else if (_editing)
-                SyncEditorContents();
         }
 
         public string GetCommittedName() => (_displayName ?? string.Empty).Trim();
@@ -145,7 +143,6 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Elements
             _editor.Width.Set(0f, 1f);
             _editor.Height.Set(0f, 1f);
             _editor.ContentsChanged += value => _editingName = value;
-            _editor.StartTakingInput += () => { };
         }
 
         private void SyncEditorContents()

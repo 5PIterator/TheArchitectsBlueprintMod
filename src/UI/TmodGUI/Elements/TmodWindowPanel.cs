@@ -80,8 +80,7 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Elements
                 if (element is UITextPanel<string>
                     or UITextBox
                     or UISearchBar
-                    or TmodFramedControl
-                    or TmodUITextField)
+                    or TmodFramedControl)
                 {
                     return true;
                 }
@@ -117,7 +116,8 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Elements
         }
 
         /// <summary>
-        /// Non-modal capture: block world clicks only over this window; block all gameplay input while typing.
+        /// Claims world input over this window, and gameplay keys while a text field is writing.
+        /// Other Terraria windows, including the inventory, still receive clicks.
         /// </summary>
         private void ApplyPointerCapture()
         {
