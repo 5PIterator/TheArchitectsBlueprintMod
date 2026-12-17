@@ -14,6 +14,7 @@ UI: {
 	OpenPayloadBrowser: Open payload browser
 	PrintManifest: Print item manifest
 	ToggleCut: Toggle cut from source
+	OpenArchitectSettings: Architect Mode settings
 	BrowserRevert: Revert
 	BrowserApply: Apply
 	BrowserExport: Export
@@ -46,8 +47,17 @@ UI: {
 			Copy: Copy projection (CPY)
 			Paste: Paste projection (PST)
 			Reset: Reset selection (RST)
-			Settings: Client paste settings
+			Settings: Architect Mode settings
 			Exit: Exit Architect Mode
+		}
+
+		Settings: {
+			Title: Architect Mode Settings
+			HandEffects: Hand of Creation effects
+			HandReach: Extended reach
+			HandMagnet: Item pickup range
+			On: On
+			Off: Off
 		}
 	}
 

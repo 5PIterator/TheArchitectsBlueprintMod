@@ -15,7 +15,6 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.UI;
 using Terraria.UI.Chat;
-using TheArchitectsBlueprintMod.Config;
 using TheArchitectsBlueprintMod.Content.Items;
 using TheArchitectsBlueprintMod.Core;
 using TheArchitectsBlueprintMod.Core.Preview;
@@ -51,6 +50,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         internal const string SearchIconPath = "Content/Icons/Button_Search";
         internal const string ManifestIconPath = "Content/Icons/Manifest";
         internal const string CutIconPath = "Content/Icons/Cut";
+        internal const string SettingsIconPath = "Content/Icons/settings";
 
         private static readonly string[] ToolbarIconPaths =
         [
@@ -60,7 +60,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             "Content/Icons/PIN",
             "Content/Icons/Include",
             "",
-            "Content/Icons/settings",
+            SettingsIconPath,
             "Content/Icons/EXIT",
         ];
 
@@ -76,7 +76,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             "Content/Icons/Copy",
             "Content/Icons/Paste",
             "Content/Icons/Reset",
-            "Content/Icons/settings",
+            SettingsIconPath,
             CutIconPath,
             "Content/Icons/EXIT",
         ];
@@ -331,6 +331,12 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
             UpdateEntryTab(uiClicked);
 
+            // Toolbox and TmodGUI set mouseInterface before world tools read it (held tools already see that flag).
+            Toolbox.UpdateUI(gameTime);
+
+            if (_ui?.CurrentState != null)
+                _ui.Update(gameTime);
+
             if (Active)
             {
                 Player player = Main.LocalPlayer;
@@ -355,11 +361,6 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                     }
                 }
             }
-
-            Toolbox.UpdateUI(gameTime);
-
-            if (_ui?.CurrentState != null)
-                _ui.Update(gameTime);
 
             UpdateMapDragCapture(Main.LocalPlayer);
             _uiPrevLeftDown = Main.mouseLeft;
@@ -810,9 +811,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                     Main.mapFullscreen = !Main.mapFullscreen;
                     break;
                 case ToolbarSettings:
-                    // The session stop hides fancy UI, and the map path never draws it.
-                    Main.mapFullscreen = false;
-                    ModContent.GetInstance<ClientPasteConfig>().Open(playSound: false);
+                    BlueprintCommands.OpenArchitectSettings();
                     break;
                 case ToolbarExit:
                     Toggle(false);
@@ -1004,10 +1003,8 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             if (ActionWheel.IsActive || ActionWheel.IsPendingOpen)
                 return false;
 
-            if (IsToolbarHovered || IsEntryHovered)
-                return false;
-
-            if (TmodGUI.GetActiveWidget() is not null && player.mouseInterface)
+            // Same gate held tools get from vanilla: UI under the cursor owns the click.
+            if (IsToolbarHovered || IsEntryHovered || Toolbox.IsHovering || player.mouseInterface)
                 return false;
 
             return true;

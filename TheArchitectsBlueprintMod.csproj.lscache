@@ -370,12 +370,14 @@ src/
     TmodUIImageButton.cs
     TmodUILabel.cs
     TmodUIMetadataDefaultRow.cs
+    TmodUIOnOffRow.cs
     TmodUIPayloadPreview.cs
     TmodUISeparator.cs
     TmodUITextActionButton.cs
     TmodUITextOptionsPopup.cs
     TmodWindowPanel.cs
    Widgets/
+    TmodArchitectSettingsWidget.cs
     TmodPayloadBrowserWidget.cs
     TmodWidgetBase.cs
    TmodGUI.cs

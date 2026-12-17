@@ -19,7 +19,7 @@ namespace TheArchitectsBlueprintMod.UI
         private const int ButtonSizePx = 24;
         private const int ToolboxPaddingPx = 2;
         private const int ToolboxOffsetPx = 4;
-        private const int ToolboxButtonCount = 3;
+        private const int ToolboxButtonCount = 4;
 
         private Blueprint? _target;
         private int _hoveredButtonIndex = -1;
@@ -145,6 +145,9 @@ namespace TheArchitectsBlueprintMod.UI
                 case 2:
                     BlueprintCommands.ToggleCut();
                     break;
+                case 3:
+                    BlueprintCommands.OpenArchitectSettings();
+                    break;
             }
         }
 
@@ -203,6 +206,7 @@ namespace TheArchitectsBlueprintMod.UI
                     ?? TmodUIAssets.RequestTexture(TmodUIAssets.Bestiary.ButtonSearchPath).Value,
                 1 => architect.TryGetIconTexture(ArchitectSystem.ManifestIconPath),
                 2 => architect.TryGetIconTexture(ArchitectSystem.CutIconPath),
+                3 => architect.TryGetIconTexture(ArchitectSystem.SettingsIconPath),
                 _ => null
             };
         }
@@ -217,6 +221,7 @@ namespace TheArchitectsBlueprintMod.UI
                 0 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.OpenPayloadBrowser"),
                 1 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.PrintManifest"),
                 2 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ToggleCut"),
+                3 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.OpenArchitectSettings"),
                 _ => string.Empty
             };
         }

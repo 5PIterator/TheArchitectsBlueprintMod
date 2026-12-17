@@ -8,23 +8,24 @@ Open defects, in priority order: [ISSUES.md](ISSUES.md).
 
 ### Architect Mode
 
-- [ ] Dedicated Architect paste-preferences window is only a sketch.
-    - Architect Mode Settings already opens `ClientPasteConfig`.
-    - A later window could surface retry, clear style, and arrow speeds without the full config UI.
-    - Plan only. Do not build the window yet.
-- [ ] The step stool has no inventory toggle.
+- [ ] Architect Settings still needs paste preferences.
+    - The TmodGUI settings window already hosts Hand reach and item-pickup toggles.
+    - Later: surface retry, clear style, and arrow speeds here (leave `ClientPasteConfig` until then).
+    - Plan only. Do not add those controls yet.
+- [ ] The step stool has no settings toggle.
     - While the Hand is equipped or the Blueprint has been used, hold Up to grow one tile higher.
-    - Reach and item pickup can be switched off. The stool cannot.
-    - Add a builder toggle later, next to those two. Do not build it yet.
+    - Reach and item pickup are in Architect Settings. The stool cannot be switched off.
+    - Add a stool toggle later in that same Hand effects section. Do not build it yet.
 
 ## Done (archive)
 
+- Architect Settings TmodGUI — toolbar + payload toolbox open `TmodArchitectSettingsWidget`; Hand reach/pickup toggles live there (hidden from the inventory builder row); paste prefs and stool still planned
 - PIN/SET Capture-parity chrome — outside silver/white/gold frame, visible corner grips, outlined pins 16/20px with matching hit size; COPY projection border sky blue (`Palette.ProjectionCopyColor`)
 - Payload browser selection highlight — previewed entry glows in the grid; world projection gets the cyan IO border. Selected-vs-applied overhaul deferred ([ISSUES.md](ISSUES.md)).
 - CUT toggle — toolbox-only (`BlueprintCommands.ToggleCut`); Debug Stick CUT removed; chat warns on no projection / no payload
 - Architect Mode session tests — open/close, toolbar hotkeys, map PIN/cursor (`architect_P11`–`architect_O22`); inventory give preflight + restore; compact layer-sample for `paste_P04`
 - Fullscreen map controls — Camera Mode's map button, drag gate, map-frame cursor, and session-only map overlays.
-- Hand of Creation effects — the Hand grants them while equipped; the Blueprint makes them permanent. Reach and item pickup have inventory toggles. Auto-paint uses the vanilla paint button.
+- Hand of Creation effects — the Hand grants them while equipped; the Blueprint makes them permanent. Reach and item pickup toggle in Architect Settings. Auto-paint uses the vanilla paint button.
 - Architect Mode entry tab — fourth inventory page slot, one stride left of Capture (`ArchitectModeHud.GetEntryTabRect`). Overlay-minimap shift, short-screen accessory squeeze, and the 0.9 draw scale. A held item does not hover or open the tab.
 - Map overlays + map cursor input — [ArchitectOverlayMapLayer.cs](src/UI/ArchitectOverlayMapLayer.cs), [ArchitectSystem.cs](src/Core/Client/Architect/ArchitectSystem.cs)
 - Projection sprite preview overlay — `PayloadPreview`, `ProjectionSystem`

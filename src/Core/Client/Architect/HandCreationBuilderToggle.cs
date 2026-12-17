@@ -1,6 +1,5 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Terraria;
 using Terraria.DataStructures;
 using Terraria.Localization;
 using Terraria.ModLoader;
@@ -13,9 +12,8 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         /// <summary>Localization key under BuilderToggles, without the On or Off suffix.</summary>
         protected abstract string LocalizationKey { get; }
 
-        /// <summary>Shows the switch while the Hand is worn or the Blueprint has been used.</summary>
-        public override bool Active() =>
-            Main.LocalPlayer.GetModPlayer<ArchitectModePlayer>().CanAccessArchitectGui;
+        /// <summary>Hidden from the inventory row; Architect Settings owns these switches.</summary>
+        public override bool Active() => false;
 
         /// <summary>Returns the on or off label for this switch.</summary>
         public override string DisplayValue()

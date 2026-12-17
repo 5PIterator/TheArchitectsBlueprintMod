@@ -76,6 +76,16 @@ namespace TheArchitectsBlueprintMod.Core
             TmodPayloadBrowserWidget.Open(projection);
         }
 
+        /// <summary>Opens Architect settings, or closes that window when it is already open.</summary>
+        public static void OpenArchitectSettings()
+        {
+            // --- Leave the fullscreen map so the TmodGUI panel can draw, then toggle the widget.
+
+            Main.mapFullscreen = false;
+            SoundEngine.PlaySound(SoundID.MenuTick);
+            TmodArchitectSettingsWidget.Open();
+        }
+
         /// <summary>Prints the paste manifest for the frontmost blueprint into chat.</summary>
         public static void PrintManifest()
         {

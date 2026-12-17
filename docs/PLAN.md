@@ -122,7 +122,7 @@ Source of truth: `src/UI/Style/Palette.cs`.
 
 ### ARCHITECT'S HAND / ARCHITECT'S BLUEPRINT
 
-- **Hand:** Accessory. While equipped, the player can open Architect Mode and gains the Hand of Creation's reach, tile and wall placement speed, auto-paint, mining speed, item pickup range, and step stool. Reach and item pickup have inventory toggles. Auto-paint uses the vanilla paint button. Crafted at a Hellforge from the Stencil, Hand of Creation, wood, and Aetherium Blocks. Shimmer transforms it into Architect's Blueprint.
+- **Hand:** Accessory. While equipped, the player can open Architect Mode and gains the Hand of Creation's reach, tile and wall placement speed, auto-paint, mining speed, item pickup range, and step stool. Reach and item pickup toggle in Architect Settings. Auto-paint uses the vanilla paint button. Crafted at a Hellforge from the Stencil, Hand of Creation, wood, and Aetherium Blocks. Shimmer transforms it into Architect's Blueprint.
 - **Blueprint:** Consumable obtained by shimmering Architect's Hand. Using it permanently unlocks Architect Mode and those same effects.
 
 ## Architect Mode
@@ -131,11 +131,13 @@ Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Archite
 
 **Entry:** Equip-page tab (inventory open) or the Toggle Architect Mode key (default F5) when `ArchitectModePlayer.CanAccessArchitectGui` is true (Hand equipped or Blueprint unlock). The session stops the interface walk, so the inventory, fancy UI, and modded UI stay open in state and are only hidden. F5 closes Camera Mode and opens Architect Mode; the camera key closes Architect Mode so Camera Mode can open on that draw. Esc or the inventory key leaves the session and does not collapse the inventory. The same keybind also exits. The tab hides itself while the session is open.
 
-**Toolbar:** COPY, PASTE, RESET, PIN/SET toggle, Include/Exclude toggle, fullscreen map, Settings (`ClientPasteConfig`), exit. The map button uses Camera Mode's slot, icons, and tooltips. World tool clicks select `ToolAction` and feed mouse edges through `ToolActionManager.Handle` (same path as held sticks/wands).
+**Toolbar:** COPY, PASTE, RESET, PIN/SET toggle, Include/Exclude toggle, fullscreen map, Settings (`TmodArchitectSettingsWidget`), exit. The map button uses Camera Mode's slot, icons, and tooltips. World tool clicks select `ToolAction` and feed mouse edges through `ToolActionManager.Handle` (same path as held sticks/wands).
 
 **Map:** The toolbar map button toggles the fullscreen map the same way Camera Mode does, and the vanilla map key still works. Tool use on that map runs only while Architect Mode is active. Left-drag pans unless a selection, inclusion, or projection gesture is in progress, or the pointer is on the toolbar or a TmodGUI window. Map overlays draw during the session only. Held items do not edit on the map.
 
-**World toolbox** (`ProjectionToolboxControl`, hosted by `ArchitectSystem`): payload browser + print manifest + CUT toggle on the frontmost defined selection or projection via `BlueprintCommands`. Visible during Architect Mode in the world; hidden on the fullscreen map.
+**World toolbox** (`ProjectionToolboxControl`, hosted by `ArchitectSystem`): payload browser + print manifest + CUT toggle + Settings on the frontmost defined selection or projection via `BlueprintCommands`. Visible during Architect Mode in the world; hidden on the fullscreen map.
+
+**Settings** (`TmodArchitectSettingsWidget`): TmodGUI window opened from the Architect toolbar or the world toolbox (`BlueprintCommands.OpenArchitectSettings`). Hosts Hand of Creation effect toggles first; paste preferences move here later.
 
 ## Temporary implementation (current build)
 
