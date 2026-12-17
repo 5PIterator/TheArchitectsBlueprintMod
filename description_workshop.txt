@@ -12,6 +12,8 @@ Save structures locally, load them back later, and build the same way in singlep
 [*][b]Paste[/b] using inventory and adjacent chests
 [*]Optional [b]cut[/b]: clear the source and reuse those materials first
 [*][b]Import / export[/b] local [b].tab[/b] payloads via the in-game browser
+[*]Open [b]Architect Mode[/b] with the Architect's Hand or Architect's Blueprint: tool toolbar and fullscreen map cursor
+[*]Toggle [b]reach[/b], [b]item pickup[/b], and the [b]step stool[/b] in Architect Settings
 [*]Use tools in the world [b]and[/b] on the fullscreen map
 [*]Multiplayer-ready: the host or dedicated server runs pastes
 [/list]
@@ -34,7 +36,7 @@ Payloads live in your save folder under [b]TheArchitectsBlueprintMod/Payloads/[/
 [hr][/hr]
 
 [h2]Pre-release notes[/h2]
-Version [b]0.2.1[/b] is a pre-release. Core select → copy → paste, local save/load, map tools, and multiplayer paste authority are in. Rotate/mirror, remote sharing, and fuller endgame Blueprint behavior are still on the roadmap.
+Version [b]0.3.0[/b] is a pre-release. Core select → copy → paste, local save/load, map tools, Architect Mode, and multiplayer paste authority are in. Rotate/mirror and remote sharing are still on the roadmap.
 
 Works with modded tiles via interaction maps and discovery. Most cases should work, and maps can be customized if needed.
 

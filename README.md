@@ -1,8 +1,9 @@
 # The Architect's Blueprint
 
-**Version 0.2.1 (pre-release)**
+**Version 0.3.0 (pre-release)**
 
-Copy a region of your world, refine which tiles belong in the build, and paste a ghost copy elsewhere using materials from your inventory and nearby chests. Save structures locally and load them back later.
+Copy a region of your world, refine which tiles belong in the build, and paste a ghost copy elsewhere using materials from your inventory and nearby chests. Save structures locally and load them back later. Progress through the tiers of tools to access the Architect mode, which functions like Capture Mode, and allows you to fully utilize this mod's capabilities.
+
 
 ## What you can do
 
@@ -10,7 +11,9 @@ Copy a region of your world, refine which tiles belong in the build, and paste a
 - **Copy** the region into a movable **projection** (ghost preview)
 - **Paste** using inventory and adjacent chests; optional **cut** clears the source and reuses those materials first
 - **Import/export** local `.tab` payloads via the in-game browser
-- Use tools on the **fullscreen map** as well as in the world
+- Open **Architect Mode** from the inventory page or the toggle key for a tool toolbar after acquiring the ability to do so with the Architect's Hand or Architect's Blueprint
+- On the **fullscreen map**, move a cursor, pan, and use the same tools
+- Toggle **reach**, **item pickup**, and the **step stool** in Architect Settings (Hand of Creation). Auto-paint stays on the vanilla paint button
 - In **multiplayer**, the host or dedicated server runs pastes; other players send requests with a payload
 - **Customize paste behavior** by editing interaction maps and running discovery — see [Interaction maps & discovery](docs/INTERACTION_MAPS.md)
 
@@ -63,7 +66,6 @@ The full list of shipped and planned features is in [ROADMAP.md](ROADMAP.md). Op
 
 - Rotate and mirror projections
 - Remote / shared payload import
-- More visible selection resize handles
 - Performance tuning for very large structures
 - Stronger mod-compatibility for heavily modded payloads (TAB supports mods natively and discovery should cover most cases, plus the interactions can be modified manually. There is still a chance that some mods will conflict.)
 
@@ -88,6 +90,8 @@ The full list of shipped and planned features is in [ROADMAP.md](ROADMAP.md). Op
 
 Feature detail for each release is in [ROADMAP.md](ROADMAP.md).
 
+- **0.3.0 (pre-release)** — Architect Mode: inventory-page entry, tool toolbar, and fullscreen map cursor, pan, and tool use. Architect's Hand (while equipped) and Architect's Blueprint (permanently) grant Hand of Creation effects; reach, item pickup, and the step stool toggle in Architect Settings. The world toolbox follows the nearest blueprint edge. Selection frames use corner grips. Cut is a toolbox toggle.
+- **Through 5 Dec 2026** — Copy replaces the old Capture name. Projection preview can cache a blit or draw nearby tiles only. Large paste manifests page in chat. Paste arrows keep the item type in sync.
 - **0.2.1 (pre-release)** — Removed the on-screen cursor tile-coordinate overlay.
 - **0.2.0 (pre-release)** — Local import/export, payload browser, map tool support, multiplayer paste authority, Architect's Stencil, phased paste with inventory consumption, interaction maps.
 - **0.1.x** — Initial selection, inclusion, projection, and paste mechanics.
