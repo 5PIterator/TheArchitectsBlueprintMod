@@ -26,9 +26,9 @@ TAB is a Terraria mod that allows players to copy and paste structures using the
   - Internal to blueprint tools; pairs well with a **red / ruby** accent in UI (see theme table below).
 - **ADD:** Adds tiles to the selection of the Blueprint or Projection. (Yellow/Topaz/+)
 - **REMOVE:** Removes tiles from the selection of the Blueprint or Projection. (Purple/Amethyst/-)
-- **COPY:** Creates or moves a **Projection** of the current Blueprint payload at the cursor. (Green/Emerald/C)
+- **COPY:** Creates or moves a **Projection** of the current Blueprint payload at the cursor. (Blue/Aquamarine/C)
   - There is a single projection type; optional cut is not a separate “Cut Projection.”
-- **PASTE:** Starts the pasting process for a Projection under the cursor. (Blue/Sapphire/V)
+- **PASTE:** Starts the pasting process for a Projection under the cursor. (Green/Emerald/V)
   - Uses the player’s inventory or an inventory adjacent to the Blueprint or Projection.
   - Clears tiles in the **target** area according to paste rules, then fills from inventory. If **CUT** is on for that projection, the paste pipeline also clears the **source copy area**.
 - **CUT** (per projection, optional): **Target UX** — toggle with an interactive control on the projection overlay. **Current build** — see Temporary implementation below.
@@ -43,9 +43,10 @@ Source of truth: `src/UI/Style/Palette.cs`.
 | SET | Sapphire | Sapphire | Pin B / bounds edit; Selection Wand. |
 | INCLUDE | Yellow | Topaz | Include Stick. |
 | EXCLUDE | Amber | Amber | Exclude Stick. |
-| COPY | Amethyst | Amethyst | Copy Stick; projection border when cut is off. |
+| COPY | Sky blue | Aquamarine | Copy Stick; projection border when cut is off. |
 | PASTE | Emerald | Emerald | Paste Stick. |
-| CUT | Ruby | Ruby | Projection chrome when cut-from-source is on. Not a tier‑1 stick. |
+| Selection frame | Silver / white | Capture | Idle frame. SET hover lights a corner's two edges. Pins A and B are the white and blue corners. |
+| CUT | Ruby | Ruby | Source-area chrome and the CUT toggle. The projection target stays the COPY color. Not a tier‑1 stick. |
 | RESET | Obsidian | Obsidian | Internal manipulator. |
 
 ## Current items by tier (`Content/Items/`)

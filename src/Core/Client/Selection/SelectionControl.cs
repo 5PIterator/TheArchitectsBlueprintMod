@@ -1,10 +1,14 @@
 using System;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.ModLoader;
-using TheArchitectsBlueprintMod.UI;
-
+using TheArchitectsBlueprintMod.Content.Items;
 using TheArchitectsBlueprintMod.Core.Architect;
+using TheArchitectsBlueprintMod.UI;
+using TheArchitectsBlueprintMod.UI.Style;
+using TheArchitectsBlueprintMod.Utils;
+using static TheArchitectsBlueprintMod.Core.ToolActionManager;
 
 namespace TheArchitectsBlueprintMod.Core
 {
@@ -18,8 +22,11 @@ namespace TheArchitectsBlueprintMod.Core
     {
         private const int TilePixelSize = 16;
         private const int HandleThicknessPx = 8;
-        private const int CornerHandleSizePx = 12;
-        private const int PointHandleSizePx = 12;
+        private const int CornerHandleSizePx = 16;
+        private const int CornerHandlePopPx = 20;
+        private const int EdgeHitInflatePx = 8;
+        private const int FrameIdleThicknessPx = 2;
+        private const int FrameActiveThicknessPx = 4;
 
         private enum Mode
         {
@@ -44,6 +51,7 @@ namespace TheArchitectsBlueprintMod.Core
             PointB,
         }
 
+        /// <summary>Screen-space hit region for selection SET chrome and gestures.</summary>
         private enum HitRegion
         {
             None,
@@ -73,6 +81,28 @@ namespace TheArchitectsBlueprintMod.Core
             public Point DragStartPointB;
         }
 
+        private readonly struct HandleGeometry(
+            Rectangle cornerTopLeft,
+            Rectangle cornerTopRight,
+            Rectangle cornerBottomLeft,
+            Rectangle cornerBottomRight,
+            Rectangle edgeTop,
+            Rectangle edgeBottom,
+            Rectangle edgeLeft,
+            Rectangle edgeRight,
+            Rectangle inside)
+        {
+            public Rectangle CornerTopLeft { get; } = cornerTopLeft;
+            public Rectangle CornerTopRight { get; } = cornerTopRight;
+            public Rectangle CornerBottomLeft { get; } = cornerBottomLeft;
+            public Rectangle CornerBottomRight { get; } = cornerBottomRight;
+            public Rectangle EdgeTop { get; } = edgeTop;
+            public Rectangle EdgeBottom { get; } = edgeBottom;
+            public Rectangle EdgeLeft { get; } = edgeLeft;
+            public Rectangle EdgeRight { get; } = edgeRight;
+            public Rectangle Inside { get; } = inside;
+        }
+
         private readonly GestureState _gesture = new();
 
         public static SelectionSystem SelectionSystem => ModContent.GetInstance<SelectionSystem>();
@@ -86,6 +116,83 @@ namespace TheArchitectsBlueprintMod.Core
                 return false;
 
             return _gesture.Mode != Mode.None;
+        }
+
+        /// <summary>Returns the SET hit region under the cursor for the local player's selection chrome.</summary>
+        private HitRegion GetHoveredRegion(Player player)
+        {
+            // --- Resolve screen bounds, then run the same hit test BeginSet uses.
+
+            if (player is null || player.whoAmI != Main.myPlayer || Main.gameMenu)
+                return HitRegion.None;
+
+            Selection selection = SelectionSystem.GetSelection();
+            if (selection is not { IsDefined: true })
+                return HitRegion.None;
+
+            Rectangle screenBounds = GetSelectionScreenBounds(selection);
+            return HitTest(player, screenBounds, new Point(Main.mouseX, Main.mouseY));
+        }
+
+        /// <summary>Returns the chrome region that should highlight (active drag, else hover).</summary>
+        private HitRegion GetChromeHighlightRegion(Player player)
+        {
+            // --- A SET drag keeps its grip lit. PIN placement does not highlight.
+
+            if (player is null || player.whoAmI != Main.myPlayer || Main.gameMenu)
+                return HitRegion.None;
+
+            if (_gesture.Mode == Mode.EdgeSelection)
+                return HitRegion.None;
+
+            if (_gesture.Mode == Mode.Drag)
+                return HitRegionFromDragKind(_gesture.DragKind);
+
+            return GetHoveredRegion(player);
+        }
+
+        /// <summary>Draws the selection frame and corner grips. Pins A and B are the white and blue corners.</summary>
+        public void DrawChrome()
+        {
+            // --- Idle silver frame, then SET-only edge accents and popped corners.
+
+            if (Main.myPlayer < 0 || Main.gameMenu)
+                return;
+
+            Player player = Main.LocalPlayer;
+            Selection selection = SelectionSystem.GetSelection();
+            if (selection is not { IsDefined: true })
+                return;
+
+            Rectangle screenBounds = GetSelectionScreenBounds(selection);
+            if (screenBounds.Width <= 0 || screenBounds.Height <= 0)
+                return;
+
+            bool setArmed = IsSetArmed();
+            HitRegion highlight = setArmed ? GetChromeHighlightRegion(player) : HitRegion.None;
+            HandleGeometry visual = BuildHandleGeometry(screenBounds, inflateEdges: false);
+            Texture2D pixel = ModUtils.DummyTexture;
+            var pixelSource = new Rectangle(0, 0, 1, 1);
+
+            SelectionSystem.TryGetPoints(player, out Point a, out Point b);
+            HitRegion cornerA = CornerForPoint(selection.Area, a);
+            HitRegion cornerB = CornerForPoint(selection.Area, b);
+
+            Color fill = Palette.CaptureFrameIdle * 0.08f;
+            Main.spriteBatch.Draw(pixel, screenBounds, pixelSource, fill);
+            DrawOutsideFrame(pixel, pixelSource, screenBounds, Palette.CaptureFrameIdle, FrameIdleThicknessPx);
+            if (setArmed)
+                DrawHighlightedEdges(pixel, pixelSource, screenBounds, highlight, cornerA, cornerB);
+
+            (Rectangle Rect, HitRegion Corner)[] corners =
+            [
+                (visual.CornerTopLeft, HitRegion.CornerTopLeft),
+                (visual.CornerTopRight, HitRegion.CornerTopRight),
+                (visual.CornerBottomLeft, HitRegion.CornerBottomLeft),
+                (visual.CornerBottomRight, HitRegion.CornerBottomRight),
+            ];
+            for (int i = 0; i < corners.Length; i++)
+                DrawCornerGrip(pixel, pixelSource, corners[i].Rect, corners[i].Corner, cornerA, cornerB, highlight);
         }
 
         /// <summary>Begins a PIN gesture (left click).</summary>
@@ -113,9 +220,7 @@ namespace TheArchitectsBlueprintMod.Core
             if (selection is not { IsDefined: true })
                 return false;
 
-            Rectangle screenBounds = ArchitectMapTransform.IsMapViewActive
-                ? OverlaySystem.GetTileRectangleScreenPixels(selection.Area)
-                : selection.GetScreenPixelBounds(Main.screenPosition, TilePixelSize);
+            Rectangle screenBounds = GetSelectionScreenBounds(selection);
             Point mouse = new(Main.mouseX, Main.mouseY);
 
             HitRegion region = HitTest(player, screenBounds, mouse);
@@ -184,6 +289,15 @@ namespace TheArchitectsBlueprintMod.Core
 
             state.Mode = Mode.None;
             state.DragKind = DragKind.None;
+        }
+
+        private static Rectangle GetSelectionScreenBounds(Selection selection)
+        {
+            // --- Map view uses map pixels; world view uses screen-space tile bounds.
+
+            return ArchitectMapTransform.IsMapViewActive
+                ? OverlaySystem.GetTileRectangleScreenPixels(selection.Area)
+                : selection.GetScreenPixelBounds(Main.screenPosition, TilePixelSize);
         }
 
         private static void BeginDrag(GestureState state, DragKind kind, Player player, Selection selection, Point cursorTile)
@@ -273,57 +387,134 @@ namespace TheArchitectsBlueprintMod.Core
             };
         }
 
-        private static HitRegion HitTest(Player player, Rectangle screenBounds, Point mouse)
+        private static HitRegion HitRegionFromDragKind(DragKind kind)
         {
-            // Point A/B handles (prefer these over corner handles so dragging endpoints feels "sticky").
-            if (SelectionSystem.TryGetPoints(player, out var a, out var b))
+            return kind switch
             {
-                if (GetPointHandleRect(a).Contains(mouse))
-                {
-                    return HitRegion.PointA;
-                }
+                DragKind.PointA => HitRegion.PointA,
+                DragKind.PointB => HitRegion.PointB,
+                DragKind.Move => HitRegion.Inside,
+                DragKind.ResizeLeft => HitRegion.EdgeLeft,
+                DragKind.ResizeRight => HitRegion.EdgeRight,
+                DragKind.ResizeTop => HitRegion.EdgeTop,
+                DragKind.ResizeBottom => HitRegion.EdgeBottom,
+                DragKind.ResizeTopLeft => HitRegion.CornerTopLeft,
+                DragKind.ResizeTopRight => HitRegion.CornerTopRight,
+                DragKind.ResizeBottomLeft => HitRegion.CornerBottomLeft,
+                DragKind.ResizeBottomRight => HitRegion.CornerBottomRight,
+                _ => HitRegion.None,
+            };
+        }
 
-                if (GetPointHandleRect(b).Contains(mouse))
-                {
-                    return HitRegion.PointB;
-                }
-            }
+        private static HandleGeometry BuildHandleGeometry(Rectangle screenBounds, bool inflateEdges)
+        {
+            // --- Corner squares on outer pixel corners; edge strips between them; optional Capture-style inflate.
 
-            // Corner handles.
-            Rectangle topLeft = new(screenBounds.Left - CornerHandleSizePx / 2, screenBounds.Top - CornerHandleSizePx / 2, CornerHandleSizePx, CornerHandleSizePx);
-            Rectangle topRight = new(screenBounds.Right - CornerHandleSizePx / 2, screenBounds.Top - CornerHandleSizePx / 2, CornerHandleSizePx, CornerHandleSizePx);
-            Rectangle bottomLeft = new(screenBounds.Left - CornerHandleSizePx / 2, screenBounds.Bottom - CornerHandleSizePx / 2, CornerHandleSizePx, CornerHandleSizePx);
-            Rectangle bottomRight = new(screenBounds.Right - CornerHandleSizePx / 2, screenBounds.Bottom - CornerHandleSizePx / 2, CornerHandleSizePx, CornerHandleSizePx);
-
-            if (topLeft.Contains(mouse)) return HitRegion.CornerTopLeft;
-            if (topRight.Contains(mouse)) return HitRegion.CornerTopRight;
-            if (bottomLeft.Contains(mouse)) return HitRegion.CornerBottomLeft;
-            if (bottomRight.Contains(mouse)) return HitRegion.CornerBottomRight;
-
-            // Edge handles.
             Rectangle edgeTop = new(screenBounds.Left + CornerHandleSizePx, screenBounds.Top - HandleThicknessPx / 2, Math.Max(0, screenBounds.Width - 2 * CornerHandleSizePx), HandleThicknessPx);
             Rectangle edgeBottom = new(screenBounds.Left + CornerHandleSizePx, screenBounds.Bottom - HandleThicknessPx / 2, Math.Max(0, screenBounds.Width - 2 * CornerHandleSizePx), HandleThicknessPx);
             Rectangle edgeLeft = new(screenBounds.Left - HandleThicknessPx / 2, screenBounds.Top + CornerHandleSizePx, HandleThicknessPx, Math.Max(0, screenBounds.Height - 2 * CornerHandleSizePx));
             Rectangle edgeRight = new(screenBounds.Right - HandleThicknessPx / 2, screenBounds.Top + CornerHandleSizePx, HandleThicknessPx, Math.Max(0, screenBounds.Height - 2 * CornerHandleSizePx));
 
-            if (edgeLeft.Contains(mouse)) return HitRegion.EdgeLeft;
-            if (edgeRight.Contains(mouse)) return HitRegion.EdgeRight;
-            if (edgeTop.Contains(mouse)) return HitRegion.EdgeTop;
-            if (edgeBottom.Contains(mouse)) return HitRegion.EdgeBottom;
+            if (inflateEdges)
+            {
+                edgeTop.Inflate(EdgeHitInflatePx, EdgeHitInflatePx);
+                edgeBottom.Inflate(EdgeHitInflatePx, EdgeHitInflatePx);
+                edgeLeft.Inflate(EdgeHitInflatePx, EdgeHitInflatePx);
+                edgeRight.Inflate(EdgeHitInflatePx, EdgeHitInflatePx);
+            }
 
-            // Inside: move.
             Rectangle inside = screenBounds;
             inside.Inflate(-HandleThicknessPx, -HandleThicknessPx);
-            if (inside.Contains(mouse))
+
+            return new HandleGeometry(
+                new(screenBounds.Left - CornerHandleSizePx / 2, screenBounds.Top - CornerHandleSizePx / 2, CornerHandleSizePx, CornerHandleSizePx),
+                new(screenBounds.Right - CornerHandleSizePx / 2, screenBounds.Top - CornerHandleSizePx / 2, CornerHandleSizePx, CornerHandleSizePx),
+                new(screenBounds.Left - CornerHandleSizePx / 2, screenBounds.Bottom - CornerHandleSizePx / 2, CornerHandleSizePx, CornerHandleSizePx),
+                new(screenBounds.Right - CornerHandleSizePx / 2, screenBounds.Bottom - CornerHandleSizePx / 2, CornerHandleSizePx, CornerHandleSizePx),
+                edgeTop,
+                edgeBottom,
+                edgeLeft,
+                edgeRight,
+                inside);
+        }
+
+        private static HitRegion HitTest(Player player, Rectangle screenBounds, Point mouse)
+        {
+            // --- Corners are the pin grips. A corner that holds point A or B drags that point.
+
+            HandleGeometry geometry = BuildHandleGeometry(screenBounds, inflateEdges: true);
+            Selection selection = SelectionSystem.GetSelection();
+            HitRegion cornerA = HitRegion.None;
+            HitRegion cornerB = HitRegion.None;
+            if (selection is { IsDefined: true } && SelectionSystem.TryGetPoints(player, out Point a, out Point b))
             {
-                return HitRegion.Inside;
+                cornerA = CornerForPoint(selection.Area, a);
+                cornerB = CornerForPoint(selection.Area, b);
             }
+
+            HitRegion corner = HitRegion.None;
+            if (geometry.CornerTopLeft.Contains(mouse)) corner = HitRegion.CornerTopLeft;
+            else if (geometry.CornerTopRight.Contains(mouse)) corner = HitRegion.CornerTopRight;
+            else if (geometry.CornerBottomLeft.Contains(mouse)) corner = HitRegion.CornerBottomLeft;
+            else if (geometry.CornerBottomRight.Contains(mouse)) corner = HitRegion.CornerBottomRight;
+
+            if (corner != HitRegion.None)
+            {
+                if (corner == cornerA)
+                    return HitRegion.PointA;
+                if (corner == cornerB)
+                    return HitRegion.PointB;
+                return corner;
+            }
+
+            if (geometry.EdgeLeft.Contains(mouse)) return HitRegion.EdgeLeft;
+            if (geometry.EdgeRight.Contains(mouse)) return HitRegion.EdgeRight;
+            if (geometry.EdgeTop.Contains(mouse)) return HitRegion.EdgeTop;
+            if (geometry.EdgeBottom.Contains(mouse)) return HitRegion.EdgeBottom;
+
+            if (geometry.Inside.Contains(mouse))
+                return HitRegion.Inside;
 
             return HitRegion.None;
         }
 
-        private static Rectangle GetPointHandleRect(Point tile) =>
-            OverlaySystem.GetPointHandleRect(tile, PointHandleSizePx);
+        /// <summary>True when Architect Mode or the held wand/stencil is armed on SET.</summary>
+        private static bool IsSetArmed()
+        {
+            // --- Session toolbar wins over a held item; otherwise read the wand or stencil wheel.
+
+            ArchitectSystem architect = ModContent.GetInstance<ArchitectSystem>();
+            if (architect.Active)
+                return architect.SelectedAction == ToolAction.SET;
+
+            Item held = Main.LocalPlayer.HeldItem;
+            return held.ModItem switch
+            {
+                SelectionWand wand => wand.Mode == ToolAction.SET,
+                ArchitectsStencil stencil => stencil.Mode == ToolAction.SET,
+                _ => false,
+            };
+        }
+
+        /// <summary>Maps a pin tile onto the selection corner it occupies.</summary>
+        private static HitRegion CornerForPoint(Rectangle area, Point tile)
+        {
+            // --- Inclusive bounds: left/top are the min edges, right/bottom are the last tile.
+
+            bool left = tile.X <= area.Left;
+            bool right = tile.X >= area.Right - 1;
+            bool top = tile.Y <= area.Top;
+            bool bottom = tile.Y >= area.Bottom - 1;
+            if (left && top)
+                return HitRegion.CornerTopLeft;
+            if (right && top)
+                return HitRegion.CornerTopRight;
+            if (left && bottom)
+                return HitRegion.CornerBottomLeft;
+            if (right && bottom)
+                return HitRegion.CornerBottomRight;
+            return HitRegion.None;
+        }
 
         private static Rectangle ResizeFromCursor(Rectangle start, DragKind kind, Point cursorTile)
         {
@@ -372,6 +563,116 @@ namespace TheArchitectsBlueprintMod.Core
             }
 
             return new Rectangle(left, top, right - left + 1, bottom - top + 1);
+        }
+
+        private static void DrawOutsideFrame(Texture2D pixel, Rectangle pixelSource, Rectangle screenBounds, Color color, int thickness)
+        {
+            // --- Stroke just outside the tile rectangle, matching CaptureInterface.DrawMarkedArea.
+
+            int t = Math.Max(1, thickness);
+            DrawEdge(pixel, pixelSource, screenBounds, HitRegion.EdgeTop, t, color);
+            DrawEdge(pixel, pixelSource, screenBounds, HitRegion.EdgeBottom, t, color);
+            DrawEdge(pixel, pixelSource, screenBounds, HitRegion.EdgeLeft, t, color);
+            DrawEdge(pixel, pixelSource, screenBounds, HitRegion.EdgeRight, t, color);
+        }
+
+        private static void DrawHighlightedEdges(
+            Texture2D pixel,
+            Rectangle pixelSource,
+            Rectangle screenBounds,
+            HitRegion highlight,
+            HitRegion cornerA,
+            HitRegion cornerB)
+        {
+            // --- A corner lights only its two neighbor edges. An edge lights itself. White only.
+
+            int t = FrameActiveThicknessPx;
+            Color accent = Palette.CaptureFrameHover;
+            HitRegion corner = highlight switch
+            {
+                HitRegion.PointA => cornerA,
+                HitRegion.PointB => cornerB,
+                _ => highlight,
+            };
+            switch (corner)
+            {
+                case HitRegion.CornerTopLeft:
+                    DrawEdge(pixel, pixelSource, screenBounds, HitRegion.EdgeTop, t, accent);
+                    DrawEdge(pixel, pixelSource, screenBounds, HitRegion.EdgeLeft, t, accent);
+                    return;
+                case HitRegion.CornerTopRight:
+                    DrawEdge(pixel, pixelSource, screenBounds, HitRegion.EdgeTop, t, accent);
+                    DrawEdge(pixel, pixelSource, screenBounds, HitRegion.EdgeRight, t, accent);
+                    return;
+                case HitRegion.CornerBottomLeft:
+                    DrawEdge(pixel, pixelSource, screenBounds, HitRegion.EdgeBottom, t, accent);
+                    DrawEdge(pixel, pixelSource, screenBounds, HitRegion.EdgeLeft, t, accent);
+                    return;
+                case HitRegion.CornerBottomRight:
+                    DrawEdge(pixel, pixelSource, screenBounds, HitRegion.EdgeBottom, t, accent);
+                    DrawEdge(pixel, pixelSource, screenBounds, HitRegion.EdgeRight, t, accent);
+                    return;
+            }
+
+            DrawEdge(pixel, pixelSource, screenBounds, highlight, t, accent);
+        }
+
+        private static void DrawEdge(Texture2D pixel, Rectangle pixelSource, Rectangle screenBounds, HitRegion edge, int t, Color accent)
+        {
+            // --- One outside stroke for a single edge.
+
+            Rectangle rect = edge switch
+            {
+                HitRegion.EdgeTop => new Rectangle(screenBounds.Left - t, screenBounds.Top - t, screenBounds.Width + 2 * t, t),
+                HitRegion.EdgeBottom => new Rectangle(screenBounds.Left - t, screenBounds.Bottom, screenBounds.Width + 2 * t, t),
+                HitRegion.EdgeLeft => new Rectangle(screenBounds.Left - t, screenBounds.Top, t, screenBounds.Height),
+                HitRegion.EdgeRight => new Rectangle(screenBounds.Right, screenBounds.Top, t, screenBounds.Height),
+                _ => Rectangle.Empty,
+            };
+            if (rect.IsEmpty)
+                return;
+
+            Main.spriteBatch.Draw(pixel, rect, pixelSource, accent);
+        }
+
+        private static void DrawCornerGrip(
+            Texture2D pixel,
+            Rectangle pixelSource,
+            Rectangle rect,
+            HitRegion corner,
+            HitRegion cornerA,
+            HitRegion cornerB,
+            HitRegion highlight)
+        {
+            // --- White for pin A, blue for pin B, silver otherwise. SET hover grows the square.
+
+            bool popped = highlight == corner
+                || (highlight == HitRegion.PointA && corner == cornerA)
+                || (highlight == HitRegion.PointB && corner == cornerB);
+            if (popped)
+            {
+                int size = CornerHandlePopPx;
+                rect = new Rectangle(rect.Center.X - size / 2, rect.Center.Y - size / 2, size, size);
+            }
+
+            Color fill = corner == cornerB
+                ? Palette.PinBColor
+                : corner == cornerA
+                    ? Palette.PinAColor
+                    : Palette.CaptureFrameIdle;
+            Main.spriteBatch.Draw(pixel, rect, pixelSource, fill);
+            DrawRectOutline(pixel, pixelSource, rect, Palette.HandleOutlineColor, 1);
+        }
+
+        private static void DrawRectOutline(Texture2D pixel, Rectangle pixelSource, Rectangle rect, Color color, int thickness)
+        {
+            // --- One-pixel ring around a grip so it reads on bright tiles.
+
+            int t = Math.Max(1, thickness);
+            Main.spriteBatch.Draw(pixel, new Rectangle(rect.Left, rect.Top, rect.Width, t), pixelSource, color);
+            Main.spriteBatch.Draw(pixel, new Rectangle(rect.Left, rect.Bottom - t, rect.Width, t), pixelSource, color);
+            Main.spriteBatch.Draw(pixel, new Rectangle(rect.Left, rect.Top, t, rect.Height), pixelSource, color);
+            Main.spriteBatch.Draw(pixel, new Rectangle(rect.Right - t, rect.Top, t, rect.Height), pixelSource, color);
         }
 
         private GestureState GetState(Player player)

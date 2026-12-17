@@ -214,8 +214,8 @@ namespace TheArchitectsBlueprintMod.Core
                         OverlaySystem.RegMapPayloadPreview($"{k}:mapPixels", proj, family);
                     }
 
-                    // CUT vs COPY: border color. Locked: outline only (transparent interior); unlocked: border + tinted fill.
-                    Color c = proj.CutSource ? Palette.ProjectionCutColor : Palette.ProjectionCopyColor;
+                    // Target stays the copy color. CUT only tints the source area so the two regions stay distinct.
+                    Color c = Palette.ProjectionCopyColor;
                     if (proj.IsLocked)
                         OverlaySystem.RegTileBorder($"{k}:b", proj.Area, c, 2, family);
                     else

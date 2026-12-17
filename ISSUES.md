@@ -49,6 +49,13 @@ Architect Mode is first. Feature work is in [TODO.md](TODO.md). Planned work sta
     - Dedicated server, host-and-play, and a remote client are not signed off.
     - Topologies A, B, and C are in `docs/TESTING.md`.
 
+## Browser
+
+- [ ] Payload browser selected-vs-applied UX needs an overhaul.
+    - Clicking an entry already highlights it and live-previews onto the projection; Revert restores the snapshot.
+    - Apply commits the preview and clears the grid glow, so “selected” and “on the projection” diverge.
+    - Later: make selected, previewed, and applied states distinct in the UI. Do not redesign now.
+
 ## Tests
 
 - [ ] Payload browser cases are dormant.

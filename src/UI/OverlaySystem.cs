@@ -41,6 +41,12 @@ namespace TheArchitectsBlueprintMod.UI
                 if (_kind == OverlayDrawableKind.Screen)
                     return;
 
+                if (_kind == OverlayDrawableKind.WorldMap)
+                {
+                    ((Action)_data)();
+                    return;
+                }
+
                 if (_kind == OverlayDrawableKind.MapPayloadPreview)
                 {
                     OverlaySystem.DrawMapPayloadPreview((Projection)_data);
@@ -72,6 +78,7 @@ namespace TheArchitectsBlueprintMod.UI
                     OverlaySystem.DrawTileFill((Point[])_data, _color);
                     break;
                 case OverlayDrawableKind.Screen:
+                case OverlayDrawableKind.WorldMap:
                     ((Action)_data)();
                     break;
             }
@@ -86,6 +93,8 @@ namespace TheArchitectsBlueprintMod.UI
         TileBounds,
         TileBorder,
         Screen,
+        /// <summary>Screen-space draw that also runs during fullscreen-map overlay passes.</summary>
+        WorldMap,
         MapPayloadPreview,
         GuardedTileMask,
     }
@@ -214,8 +223,10 @@ namespace TheArchitectsBlueprintMod.UI
     public sealed class OverlaySystem
     {
         private const int TilePixelSize = 16;
-        private const int PointHandleSizePx = 12;
-        private const int PointHandleHoverSizePx = 16;
+        /// <summary>Idle pin handle size in screen pixels.</summary>
+        public const int PointHandleSizePx = 16;
+        /// <summary>Hovered pin handle size in screen pixels.</summary>
+        public const int PointHandleHoverSizePx = 20;
         private static readonly Rectangle PixelSource = new(0, 0, 1, 1);
 
         private readonly OverlayCatalog _catalog = new();
@@ -354,6 +365,14 @@ namespace TheArchitectsBlueprintMod.UI
             Instance._catalog.Register(family, id, new OverlayDrawable(OverlayDrawableKind.Screen, draw, default, 0), ttlMs);
         }
 
+        /// <summary>Registers a screen-space draw that also runs on the fullscreen map (unlike <see cref="RegScreen"/>).</summary>
+        /// <inheritdoc cref="RegPoints"/>
+        public static void RegWorldMap(string id, Action draw, string? family = null, int? ttlMs = null)
+        {
+            ValidateRegistration(id, draw);
+            Instance._catalog.Register(family, id, new OverlayDrawable(OverlayDrawableKind.WorldMap, draw, default, 0), ttlMs);
+        }
+
         /// <summary>Registers a projection map-color preview drawn only on the fullscreen map.</summary>
         /// <inheritdoc cref="RegPoints"/>
         public static void RegMapPayloadPreview(string id, Projection projection, string? family = null, int? ttlMs = null)
@@ -380,9 +399,9 @@ namespace TheArchitectsBlueprintMod.UI
         }
 
         /// <summary>
-        /// Size in pixels used for point handle hit-testing (hover detection).
+        /// Size in pixels used for point handle hit-testing; matches the hover draw size so grown pins stay clickable.
         /// </summary>
-        public const int PointHandleHitTestSizePx = PointHandleSizePx;
+        public const int PointHandleHitTestSizePx = PointHandleHoverSizePx;
 
         /// <summary>Draws non-late-fill overlays in the early interface layer.</summary>
         internal static void DrawOverlayEarly()
@@ -485,17 +504,19 @@ namespace TheArchitectsBlueprintMod.UI
             // --- Screen-pixel handles, so they sit in the same space as the fullscreen map.
 
             var pixel = ModUtils.DummyTexture;
-            float pxPerTile = ArchitectMapTransform.PixelsPerTile;
             Point mouse = new(Main.mouseX, Main.mouseY);
 
             for (int i = 0; i < points.Length; i++)
             {
                 Point tile = points[i];
-                bool hovered = GetPointHandleRect(tile, PointHandleSizePx).Contains(mouse);
+                bool hovered = GetPointHandleRect(tile, PointHandleHitTestSizePx).Contains(mouse);
                 int size = hovered ? PointHandleHoverSizePx : PointHandleSizePx;
-                Vector2 center = ArchitectMapTransform.TileToScreen(tile) + new Vector2(pxPerTile / 2f, pxPerTile / 2f);
-                var rect = new Rectangle((int)center.X - size / 2, (int)center.Y - size / 2, size, size);
-                Main.spriteBatch.Draw(pixel, rect, PixelSource, color * 0.9f);
+                Rectangle rect = GetPointHandleRect(tile, size);
+                Main.spriteBatch.Draw(pixel, rect, PixelSource, color);
+                Main.spriteBatch.Draw(pixel, new Rectangle(rect.Left, rect.Top, rect.Width, 1), PixelSource, Color.Black * 0.6f);
+                Main.spriteBatch.Draw(pixel, new Rectangle(rect.Left, rect.Bottom - 1, rect.Width, 1), PixelSource, Color.Black * 0.6f);
+                Main.spriteBatch.Draw(pixel, new Rectangle(rect.Left, rect.Top, 1, rect.Height), PixelSource, Color.Black * 0.6f);
+                Main.spriteBatch.Draw(pixel, new Rectangle(rect.Right - 1, rect.Top, 1, rect.Height), PixelSource, Color.Black * 0.6f);
             }
         }
 
@@ -617,12 +638,15 @@ namespace TheArchitectsBlueprintMod.UI
             {
                 Point tile = points[i];
                 Point mouse = new(Main.mouseX, Main.mouseY);
-                bool hovered = GetPointHandleRect(tile, PointHandleSizePx).Contains(mouse);
+                bool hovered = GetPointHandleRect(tile, PointHandleHitTestSizePx).Contains(mouse);
                 int sizePx = hovered ? PointHandleHoverSizePx : PointHandleSizePx;
-                int centerX = tile.X * TilePixelSize + TilePixelSize / 2 - (int)Main.screenPosition.X;
-                int centerY = tile.Y * TilePixelSize + TilePixelSize / 2 - (int)Main.screenPosition.Y;
-                var r = new Rectangle(centerX - sizePx / 2, centerY - sizePx / 2, sizePx, sizePx);
-                Main.spriteBatch.Draw(pixel, r, PixelSource, color * 0.9f);
+                Rectangle r = GetPointHandleRect(tile, sizePx);
+                Main.spriteBatch.Draw(pixel, r, PixelSource, color);
+                // Dark outline so idle pins stay visible on bright tiles.
+                Main.spriteBatch.Draw(pixel, new Rectangle(r.Left, r.Top, r.Width, 1), PixelSource, Color.Black * 0.6f);
+                Main.spriteBatch.Draw(pixel, new Rectangle(r.Left, r.Bottom - 1, r.Width, 1), PixelSource, Color.Black * 0.6f);
+                Main.spriteBatch.Draw(pixel, new Rectangle(r.Left, r.Top, 1, r.Height), PixelSource, Color.Black * 0.6f);
+                Main.spriteBatch.Draw(pixel, new Rectangle(r.Right - 1, r.Top, 1, r.Height), PixelSource, Color.Black * 0.6f);
             }
         }
 

@@ -5,23 +5,20 @@ namespace TheArchitectsBlueprintMod.UI.Style
     /// <summary>
     /// Single source of truth for overlay colors across all Architect's Blueprint systems.
     /// Colors map to the gem/material theme (PIN=diamond, SET=sapphire,
-    /// CPY=amethyst, INC=topaz, EXC=amber, CUT=ruby, PST=emerald, RST=obsidian).
+    /// CPY=aquamarine, INC=topaz, EXC=amber, CUT=ruby, PST=emerald, RST=obsidian).
     /// </summary>
     public static class Palette
     {
-        /// <summary>Diamond white — selection bounds outline (PIN action).</summary>
-        public static readonly Color SelectionBoundsColor = new(240, 245, 255);
-
-        /// <summary>White — pin point A marker.</summary>
+        /// <summary>White — pin point A, drawn as that corner of the selection.</summary>
         public static readonly Color PinAColor = Color.White;
 
         /// <summary>Sapphire blue — pin point B marker (SET action).</summary>
         public static readonly Color PinBColor = new(15, 82, 186);
 
-        /// <summary>Amethyst purple — projection/copy target border (CPY action).</summary>
-        public static readonly Color ProjectionCopyColor = new(153, 102, 204);
+        /// <summary>Aquamarine sky blue — projection/copy target border (CPY action).</summary>
+        public static readonly Color ProjectionCopyColor = new(64, 156, 255);
 
-        /// <summary>Ruby red — projection target border when cut-from-source is active (CUT action).</summary>
+        /// <summary>Ruby red — CUT toggle accent. The projection target keeps <see cref="ProjectionCopyColor"/>.</summary>
         public static readonly Color ProjectionCutColor = new(200, 20, 60);
 
         /// <summary>Red — source area border when cut-from-source is active.</summary>
@@ -50,5 +47,14 @@ namespace TheArchitectsBlueprintMod.UI.Style
 
         /// <summary>Bright cyan — projection targeted by payload import/export UI.</summary>
         public static readonly Color PayloadIoHighlightColor = new(0, 220, 255);
+
+        /// <summary>Capture-style idle selection frame (Camera Mode silver).</summary>
+        public static readonly Color CaptureFrameIdle = Color.Silver;
+
+        /// <summary>Capture-style hovered selection edge. SET only.</summary>
+        public static readonly Color CaptureFrameHover = Color.White;
+
+        /// <summary>Dark outline for corner grips.</summary>
+        public static readonly Color HandleOutlineColor = new(0, 0, 0, 160);
     }
 }

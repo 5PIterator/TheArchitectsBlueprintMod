@@ -8,15 +8,6 @@ Open defects, in priority order: [ISSUES.md](ISSUES.md).
 
 ### Architect Mode
 
-- [ ] PIN/SET handles are easy to miss.
-    - Handles are 12px, 16px on hover (`OverlaySystem.PointHandleSizePx`).
-    - Strengthen the idle and hover states.
-- [ ] Projection chrome and action accents need a redesign.
-    - Handles and gestures should read more like Capture Mode.
-    - COPY should not be purple; prefer blue or green.
-    - Review the gem assignment for every affordance (`docs/PLAN.md`, `Palette.cs`).
-- [ ] The browser does not show which payload is selected.
-    - Mark the payload that is current in the open browser.
 - [ ] Dedicated Architect paste-preferences window is only a sketch.
     - Architect Mode Settings already opens `ClientPasteConfig`.
     - A later window could surface retry, clear style, and arrow speeds without the full config UI.
@@ -28,6 +19,8 @@ Open defects, in priority order: [ISSUES.md](ISSUES.md).
 
 ## Done (archive)
 
+- PIN/SET Capture-parity chrome — outside silver/white/gold frame, visible corner grips, outlined pins 16/20px with matching hit size; COPY projection border sky blue (`Palette.ProjectionCopyColor`)
+- Payload browser selection highlight — previewed entry glows in the grid; world projection gets the cyan IO border. Selected-vs-applied overhaul deferred ([ISSUES.md](ISSUES.md)).
 - CUT toggle — toolbox-only (`BlueprintCommands.ToggleCut`); Debug Stick CUT removed; chat warns on no projection / no payload
 - Architect Mode session tests — open/close, toolbar hotkeys, map PIN/cursor (`architect_P11`–`architect_O22`); inventory give preflight + restore; compact layer-sample for `paste_P04`
 - Fullscreen map controls — Camera Mode's map button, drag gate, map-frame cursor, and session-only map overlays.

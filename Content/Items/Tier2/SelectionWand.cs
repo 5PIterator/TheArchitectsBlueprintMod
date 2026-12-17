@@ -20,6 +20,9 @@ namespace TheArchitectsBlueprintMod.Content.Items
 		private ToolAction _mode = ToolAction.PIN;
 		private bool _leftDragSeenDown;
 
+		/// <summary>Wheel mode currently armed on this wand.</summary>
+		public ToolAction Mode => _mode;
+
 		public override void SetDefaults()
 		{
 			Item.width = 30;

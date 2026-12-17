@@ -19,6 +19,9 @@ namespace TheArchitectsBlueprintMod.Content.Items
 	public class ArchitectsStencil : ModItem
 	{
 		private ToolAction _mode = ToolAction.PIN;
+
+		/// <summary>Wheel mode currently armed on this stencil.</summary>
+		public ToolAction Mode => _mode;
 		/// <summary>True after left has been seen down this drag; cleared on one-shot <see cref="ToolActionKey.LeftRelease"/>.</summary>
 		private bool _leftDragSeenDown;
 

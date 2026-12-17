@@ -3,7 +3,6 @@ using System.Linq;
 using TheArchitectsBlueprintMod.Core.Architect;
 using TheArchitectsBlueprintMod.Debug;
 using TheArchitectsBlueprintMod.UI;
-using TheArchitectsBlueprintMod.UI.Style;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
@@ -116,20 +115,20 @@ namespace TheArchitectsBlueprintMod.Core
                 return;
             }
 
-            // Draw the bounds of the selection
-            OverlaySystem.RegTileBounds("bounds", selection.Area, Palette.SelectionBoundsColor, 2, family);
+            // Capture-parity frame, corner grips, and outlined pins (world + fullscreen map).
+            OverlaySystem.Unregister("bounds", family);
+            OverlaySystem.Unregister("a", family);
+            OverlaySystem.Unregister("b", family);
+            OverlaySystem.RegWorldMap(
+                "chrome",
+                static () => ModContent.GetInstance<SelectionControl>().DrawChrome(),
+                family);
             // Clear previous exclusion fill: RegTileFill does not run when the mask is all included, and the
             // catalog would otherwise keep the last non-empty "excluded" registration.
             OverlaySystem.Unregister("excluded", family);
             Rectangle[] excluded = selection.BuildExcludedTileRects();
             if (excluded.Length > 0)
                 OverlaySystem.RegTileRectFill("excluded", excluded, Color.Black * 0.35f, family);
-            // Draw the pin points of the selection
-            if (TryGetPoints(player, out var a, out var b))
-            {
-                OverlaySystem.RegPoints("a", [a], Palette.PinAColor, family);
-                OverlaySystem.RegPoints("b", [b], Palette.PinBColor, family);
-            }
 
             BlueprintGuard.RegisterGuardMask(player, selection, "guarded", family);
 
