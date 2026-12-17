@@ -268,7 +268,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             ITestCaseReporter? reporter = null,
             string? caseTag = null)
         {
-            // --- Preflight slot need, then ManifestBuilder demand → GiveItem for each missing line.
+            // --- Preflight slot need, then ManifestBuilder demand → GiveItem. A second pass catches leftover MissingCount.
 
             ArgumentNullException.ThrowIfNull(player);
             ArgumentNullException.ThrowIfNull(projection);
@@ -301,6 +301,47 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             }
 
             int linesGiven = 0;
+            if (!TryGiveManifestMissing(player, manifest, preferHotbarTools: true, out int firstPass, out string? giveError))
+            {
+                reporter?.Fail(caseTag ?? "inventory", giveError ?? "Could not give required materials.");
+                return false;
+            }
+
+            linesGiven += firstPass;
+
+            // Rebuild and top up anything place would still treat as missing (paint/wire/liquid tools especially).
+            Manifest after = ManifestBuilder.Build(projection);
+            if (!TryGiveManifestMissing(player, after, preferHotbarTools: true, out int secondPass, out giveError))
+            {
+                reporter?.Fail(caseTag ?? "inventory", giveError ?? "Could not top up required materials.");
+                return false;
+            }
+
+            linesGiven += secondPass;
+
+            Manifest satisfied = ManifestBuilder.Build(projection);
+            if (!TryDescribeUnsatisfied(satisfied, out string? unsatisfied))
+            {
+                reporter?.Fail(
+                    caseTag ?? "inventory",
+                    unsatisfied ?? "Manifest still reports missing materials after give.");
+                return false;
+            }
+
+            reporter?.Info($"{caseTag ?? "inventory"}: gave required materials for {linesGiven} manifest line(s).");
+            return true;
+        }
+
+        /// <summary>Gives MissingCount / ToolMissingCount lines from a manifest. Tools prefer hotbar slots.</summary>
+        private static bool TryGiveManifestMissing(
+            Player player,
+            Manifest manifest,
+            bool preferHotbarTools,
+            out int linesGiven,
+            out string? error)
+        {
+            linesGiven = 0;
+            error = null;
             IReadOnlyList<ManifestEntry> entries = manifest.Entries;
             for (int i = 0; i < entries.Count; i++)
             {
@@ -311,9 +352,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                     int given = GiveItem(player, entry.ConsumableItemId, consumableNeed);
                     if (given < consumableNeed)
                     {
-                        reporter?.Fail(
-                            caseTag ?? "inventory",
-                            $"Could not give {consumableNeed} of item {entry.ConsumableItemId} (gave {given}; inventory full?).");
+                        error =
+                            $"Could not give {consumableNeed} of item {entry.ConsumableItemId} (gave {given}; inventory full?).";
                         return false;
                     }
 
@@ -322,12 +362,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
                 if (entry.HasDistinctTool && entry.ToolMissingCount > 0 && entry.ToolItemId > 0)
                 {
-                    int givenTool = GiveItem(player, entry.ToolItemId, entry.ToolMissingCount);
+                    int givenTool = preferHotbarTools
+                        ? GiveItemPreferHotbar(player, entry.ToolItemId, entry.ToolMissingCount)
+                        : GiveItem(player, entry.ToolItemId, entry.ToolMissingCount);
                     if (givenTool < entry.ToolMissingCount)
                     {
-                        reporter?.Fail(
-                            caseTag ?? "inventory",
-                            $"Could not give tool item {entry.ToolItemId} (gave {givenTool}).");
+                        error = $"Could not give tool item {entry.ToolItemId} (gave {givenTool}).";
                         return false;
                     }
 
@@ -335,8 +375,77 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 }
             }
 
-            reporter?.Info($"{caseTag ?? "inventory"}: gave required materials for {linesGiven} manifest line(s).");
             return true;
+        }
+
+        /// <summary>True when every manifest line has zero MissingCount and ToolMissingCount.</summary>
+        private static bool TryDescribeUnsatisfied(Manifest manifest, out string? error)
+        {
+            error = null;
+            IReadOnlyList<ManifestEntry> entries = manifest.Entries;
+            var missing = new List<string>();
+            for (int i = 0; i < entries.Count; i++)
+            {
+                ManifestEntry entry = entries[i];
+                if (entry.MissingCount > 0)
+                    missing.Add($"item {entry.ConsumableItemId} x{entry.MissingCount}");
+                if (entry.HasDistinctTool && entry.ToolMissingCount > 0)
+                    missing.Add($"tool {entry.ToolItemId} x{entry.ToolMissingCount}");
+            }
+
+            if (missing.Count == 0)
+                return true;
+
+            error = "Manifest still missing after give: " + string.Join(", ", missing);
+            return false;
+        }
+
+        /// <summary>Gives items preferring hotbar slots 0–9, then the rest of the main inventory.</summary>
+        private static int GiveItemPreferHotbar(Player player, int itemType, int count)
+        {
+            // --- Paint/wire/liquid place looks up tools in inventory; hotbar first matches player habits.
+
+            ArgumentNullException.ThrowIfNull(player);
+            if (itemType <= 0 || count <= 0)
+                return 0;
+
+            Item probe = new();
+            probe.SetDefaults(itemType);
+            int maxStack = Math.Max(1, probe.maxStack);
+            int given = 0;
+            int slotCount = MainSlotCount(player);
+            int hotbar = Math.Min(10, slotCount);
+
+            void FillRange(int start, int end)
+            {
+                for (int i = start; i < end && given < count; i++)
+                {
+                    Item slot = player.inventory[i];
+                    if (slot is null || slot.IsAir || slot.type != itemType || slot.stack >= maxStack)
+                        continue;
+
+                    int add = Math.Min(maxStack - slot.stack, count - given);
+                    slot.stack += add;
+                    given += add;
+                }
+
+                for (int i = start; i < end && given < count; i++)
+                {
+                    Item slot = player.inventory[i];
+                    if (slot is not null && !slot.IsAir)
+                        continue;
+
+                    player.inventory[i] ??= new Item();
+                    player.inventory[i].SetDefaults(itemType);
+                    int add = Math.Min(maxStack, count - given);
+                    player.inventory[i].stack = add;
+                    given += add;
+                }
+            }
+
+            FillRange(0, hotbar);
+            FillRange(hotbar, slotCount);
+            return given;
         }
 
         /// <summary>

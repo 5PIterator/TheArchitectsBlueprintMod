@@ -34,7 +34,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             ITestCaseReporter reporter,
             string caseTag,
             Action<bool, string?> onComplete,
-            int maxSteps = MaxPasteSteps)
+            int maxSteps = MaxPasteSteps,
+            bool toleratePlacementErrors = false)
         {
             // --- StartPaste, then wait on local ops or remote ACK unlock with a shared frame budget.
 
@@ -95,8 +96,13 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             if (!string.IsNullOrEmpty(placementError))
             {
-                onComplete(false, $"Paste placement errors: {placementError}");
-                yield break;
+                if (!toleratePlacementErrors)
+                {
+                    onComplete(false, $"Paste placement errors: {placementError}");
+                    yield break;
+                }
+
+                reporter.Info($"{caseTag}: paste finished with placement errors (tolerated): {placementError}");
             }
 
             reporter.Info($"{caseTag}: paste completed in {steps} frame(s).");

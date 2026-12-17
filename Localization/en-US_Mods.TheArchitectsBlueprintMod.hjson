@@ -43,10 +43,9 @@ UI: {
 			Set: Edit selection (PIN/SET)
 			Include: Include tiles (INC/EXC)
 			Exclude: Exclude tiles (INC/EXC)
-			Copy: Copy projection (CPY/CUT)
+			Copy: Copy projection (CPY)
 			Paste: Paste projection (PST)
 			Reset: Reset selection (RST)
-			Cut: Toggle cut from source (CPY/CUT)
 			Settings: Client paste settings
 			Exit: Exit Architect Mode
 		}
@@ -216,7 +215,7 @@ Items: {
 		Tooltip:
 			'''
 			Debug and step-through helpers.
-			Right: action wheel — CUT, STP, CHM
+			Right: action wheel — STP, CHM
 			Left: apply selected mode, or advance a step session
 			CHM: set the universal test chamber origin at the cursor
 			Right-click cancels an active step session.

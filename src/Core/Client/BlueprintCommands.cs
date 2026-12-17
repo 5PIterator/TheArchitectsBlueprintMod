@@ -94,10 +94,25 @@ namespace TheArchitectsBlueprintMod.Core
             // --- Resolve a projection, then flip CutSource when the payload allows it.
 
             if (!TryEnsureProjection(out Projection? projection) || projection is null)
+            {
+                // A selection that failed to copy already reported its own block reason.
+                if (ModContent.GetInstance<BlueprintSystem>().GetTopmostDefinedSelectionOrProjection() is not Selection)
+                {
+                    Main.NewText(
+                        Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.NoProjectionSelected"),
+                        Color.Orange);
+                }
+
                 return;
+            }
 
             if (!projection.ToggleCut())
+            {
+                Main.NewText(
+                    Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Manifest.NoPayload"),
+                    Color.Orange);
                 return;
+            }
 
             SoundEngine.PlaySound(SoundID.MenuTick);
         }

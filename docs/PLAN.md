@@ -117,7 +117,7 @@ Source of truth: `src/UI/Style/Palette.cs`.
 
 ### DEBUG STICK — debug helpers (not a player progression tool)
 
-- Right click: Action wheel — CUT (toggle `CutSource` on the projection under the cursor), STP (stepped paste). Debug builds also get TST (Test Cases).
+- Right click: Action wheel — STP (stepped paste), CHM (test chamber origin). Debug builds also get TST (Test Cases).
 
 ### ARCHITECT'S HAND / ARCHITECT'S BLUEPRINT
 
@@ -138,7 +138,7 @@ Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Archite
 
 ## Temporary implementation (current build)
 
-- **CUT** player toggle is the world toolbox (`BlueprintCommands`) and Debug Stick (plus `EnableCutPasteProcess` as a paste-policy debug override).
+- **CUT** player toggle is the world toolbox (`BlueprintCommands`). `EnableCutPasteProcess` remains a host paste-policy debug override.
 - **Panic button:** client config `Architect Mode` → *Clear permanent Architect Mode unlock* (one-shot; save while in a world) clears accidental permanent unlocks from the Blueprint item.
 
 ## Notes / future optimizations

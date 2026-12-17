@@ -20,17 +20,15 @@ namespace TheArchitectsBlueprintMod.Content.Items
 	/// </summary>
 	public class DebugStick : ModItem
 	{
-		private static ProjectionSystem ProjectionSystem => ModContent.GetInstance<ProjectionSystem>();
 		private static BlueprintSystem BlueprintSystem => ModContent.GetInstance<BlueprintSystem>();
 		private enum DebugStickAction
 		{
-			ToggleProjectionCutSource = 0,
 			StepPaste = 1,
 			RunBlueprintTests = 2,
 			SetTestChamberOrigin = 3,
 		}
 
-		private DebugStickAction _mode = DebugStickAction.ToggleProjectionCutSource;
+		private DebugStickAction _mode = DebugStickAction.StepPaste;
 
 		public override void SetDefaults()
 		{
@@ -58,7 +56,10 @@ namespace TheArchitectsBlueprintMod.Content.Items
 			if (!tag.ContainsKey("debugMode"))
 				return;
 			int raw = tag.GetInt("debugMode");
-			if (Enum.IsDefined(typeof(DebugStickAction), raw))
+			// Legacy 0 was ToggleProjectionCutSource; map it to StepPaste.
+			if (raw == 0 || !Enum.IsDefined(typeof(DebugStickAction), raw))
+				_mode = DebugStickAction.StepPaste;
+			else
 				_mode = (DebugStickAction)raw;
 		}
 
@@ -103,11 +104,6 @@ namespace TheArchitectsBlueprintMod.Content.Items
 			return
 			[
 				new ActionWheelEntry(
-					"toggle_projection_cut",
-					"CUT",
-					onSelect: () => _mode = DebugStickAction.ToggleProjectionCutSource,
-					isSelected: () => _mode == DebugStickAction.ToggleProjectionCutSource),
-				new ActionWheelEntry(
 					"step_paste",
 					"STP",
 					onSelect: () => _mode = DebugStickAction.StepPaste,
@@ -144,10 +140,6 @@ namespace TheArchitectsBlueprintMod.Content.Items
 		{
 			switch (_mode)
 			{
-				case DebugStickAction.ToggleProjectionCutSource:
-
-					ProjectionSystem.ToggleCutSource(cursorTile);
-					return;
 				case DebugStickAction.StepPaste:
 					BeginPasteStepSession(player, cursorTile);
 					return;

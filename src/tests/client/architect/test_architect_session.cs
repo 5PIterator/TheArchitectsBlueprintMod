@@ -367,6 +367,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             Point inside = new(margin + 1, margin + 1);
             Point outside = new(margin - 1, margin - 1);
             Main.mapFullscreenPos = new Vector2(inside.X, inside.Y);
+            if (Main.mapFullscreenScale <= 0f)
+                Main.mapFullscreenScale = 1f;
+            ArchitectSessionFixture.PumpUpdateUi();
 
             ArchitectSessionFixture.AimMapMouseAtTile(outside);
             if (architect.TryGetCursorTile(player, out _))

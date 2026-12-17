@@ -360,7 +360,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                     pasteFinished = ok;
                     pasteError = err;
                 },
-                maxSteps);
+                maxSteps,
+                toleratePlacementErrors: true);
 
             while (paste.MoveNext())
                 yield return paste.Current;

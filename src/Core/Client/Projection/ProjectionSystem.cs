@@ -151,18 +151,6 @@ namespace TheArchitectsBlueprintMod.Core
         }
 
         /// <summary>
-        /// Toggles the cut source for the projection at the cursor tile. Returns true if the cut source was toggled, false otherwise.
-        /// </summary>
-        public bool ToggleCutSource(Point cursorTile)
-        {
-            if (!BlueprintSystem.GetTopmostProjectionAt(cursorTile, out Projection projection))
-            {
-                return false;
-            }
-            return projection.ToggleCut();
-        }
-
-        /// <summary>
         /// Draws outlines for each rectangle in <see cref="Projection.Inventories"/>.
         /// </summary>
         private void UpdateInventoryOverlay(Player player)

@@ -343,10 +343,16 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                 {
                     Main.blockMouse = true;
 
-                    if (JustActivated && Main.mouseLeftRelease && !Main.mouseLeft)
-                        JustActivated = false;
-
-                    UpdateSession(uiClicked);
+                    // Suppress the first click after open (Camera Mode). Do not clear while the mouse is merely idle.
+                    if (JustActivated)
+                    {
+                        if (uiClicked)
+                            JustActivated = false;
+                    }
+                    else
+                    {
+                        UpdateSession(uiClicked);
+                    }
                 }
             }
 
@@ -552,12 +558,18 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             Toolbox.OnWorldUnload();
         }
 
+        /// <summary>Clears remembered PIN/SET and INCLUDE/EXCLUDE toolbar pair sides.</summary>
+        internal void ResetToolbarPairMemory()
+        {
+            // --- Session open and tests start from the primary side of each pair.
+
+            _pinSetIsSet = false;
+            _inclusionIsExclude = false;
+        }
+
         private void UpdateSession(bool uiClicked)
         {
-            // --- Skip the opening click, then prefer toolbar hits over world/map gestures.
-
-            if (JustActivated)
-                return;
+            // --- Prefer toolbar hits over world/map gestures. JustActivated is cleared in UpdateUI before this runs.
 
             // Toolbar hit-tests stay in UI zoom (set at the start of UpdateUI).
             if (UpdateToolbar(uiClicked))

@@ -7,6 +7,9 @@ Architect Mode is first. Feature work is in [TODO.md](TODO.md). Planned work sta
 - [ ] The Architect Mode page icon does not look right.
     - The slot and the click work.
     - The icon sits poorly next to the vanilla page icons.
+- [ ] The world toolbox is fixed to the projection's top-left corner.
+    - On a large structure the controls sit far from the player, often high in the air with no footing.
+    - Reaching them means traveling to that corner instead of using the toolbox near the player.
 - [x] Loading a payload into a projection flashes the whole screen black.
 
 ## Paste

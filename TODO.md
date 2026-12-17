@@ -8,11 +8,6 @@ Open defects, in priority order: [ISSUES.md](ISSUES.md).
 
 ### Architect Mode
 
-- [ ] CUT toggle is silent when it cannot run.
-    - The world toolbox (`BlueprintCommands.ToggleCut`) and Debug Stick call cut toggle.
-    - It returns false when the projection has no payload.
-    - Nothing is said in chat.
-    - Tell the player why the toggle did nothing.
 - [ ] PIN/SET handles are easy to miss.
     - Handles are 12px, 16px on hover (`OverlaySystem.PointHandleSizePx`).
     - Strengthen the idle and hover states.
@@ -33,6 +28,7 @@ Open defects, in priority order: [ISSUES.md](ISSUES.md).
 
 ## Done (archive)
 
+- CUT toggle — toolbox-only (`BlueprintCommands.ToggleCut`); Debug Stick CUT removed; chat warns on no projection / no payload
 - Architect Mode session tests — open/close, toolbar hotkeys, map PIN/cursor (`architect_P11`–`architect_O22`); inventory give preflight + restore; compact layer-sample for `paste_P04`
 - Fullscreen map controls — Camera Mode's map button, drag gate, map-frame cursor, and session-only map overlays.
 - Hand of Creation effects — the Hand grants them while equipped; the Blueprint makes them permanent. Reach and item pickup have inventory toggles. Auto-paint uses the vanilla paint button.

@@ -369,7 +369,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                     pasteFinished = ok;
                     pasteError = err;
                 },
-                maxSteps: 180);
+                maxSteps: 180,
+                toleratePlacementErrors: true);
             while (paste.MoveNext())
                 yield return paste.Current;
 

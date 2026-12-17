@@ -84,16 +84,25 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             ModContent.GetInstance<ArchitectSystem>().UpdateUI(new GameTime());
         }
 
-        /// <summary>Clears JustActivated with the mouse up, then syncs edge-detect state.</summary>
+        /// <summary>Clears JustActivated by consuming the suppressed first click, then settles mouse-up.</summary>
         public static void ClearJustActivated()
         {
-            // --- Mouse up clears the flag; a second idle frame settles PrevLeftDown for world gestures.
+            // --- Product clears on the first left-click edge, not while the mouse is idle.
+
+            Main.mouseRight = false;
+            Main.mouseRightRelease = true;
+
+            // Sync _uiPrevLeftDown to up so the next down is a real edge.
+            Main.mouseLeft = false;
+            Main.mouseLeftRelease = true;
+            PumpUpdateUi();
+
+            Main.mouseLeft = true;
+            Main.mouseLeftRelease = false;
+            PumpUpdateUi();
 
             Main.mouseLeft = false;
             Main.mouseLeftRelease = true;
-            Main.mouseRight = false;
-            Main.mouseRightRelease = true;
-            PumpUpdateUi();
             PumpUpdateUi();
         }
 
@@ -154,6 +163,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             CaptureManager.Instance.Active = false;
             mode.ResetEffects();
+            architect.ResetToolbarPairMemory();
             architect.SelectedAction = ToolActionManager.ToolAction.PIN;
 
             if (openMode == OpenMode.Denied)
