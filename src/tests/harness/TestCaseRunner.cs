@@ -23,7 +23,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         public static void HandleCommand(CommandCaller caller, Player player, string[] args)
         {
             // --- Parse the first token, then list or start an auto stepper session.
-            var reporter = new CommandTestCaseReporter(caller);
+            var reporter = new ChatTestCaseReporter((message, color) => caller.Reply(message, color));
             if (args.Length < 1)
             {
                 caller.Reply(Usage, Color.Orange);
@@ -71,7 +71,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             var dump = new FileDumpTestCaseReporter(reporter, "all");
             var tally = new TallyingTestCaseReporter(dump);
             var session = new SessionReport(tally);
-            dump.Info($"Running {suite.Length} Test Case(s)...");
+            session.Info($"Running {suite.Length} Test Case(s)...");
             StartCaseSession(dump, player, suite, session, tally);
         }
 
@@ -94,7 +94,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             var dump = new FileDumpTestCaseReporter(reporter, testCase.Id);
             var tally = new TallyingTestCaseReporter(dump);
             var session = new SessionReport(tally);
-            dump.Info($"Running {testCase.Id}...");
+            session.Info($"Running {testCase.Id}...");
             StartCaseSession(dump, player, [testCase], session, tally);
         }
 
@@ -111,11 +111,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         {
             // --- Discovery uses 500 steps/frame; Cases must not — paste ticks + INFO logging would freeze the client.
             DebugStepper.StartAutoSession(
-                EnumerateCases(cases, player, session),
+                EnumerateCases(cases, player, session, tally),
                 onComplete: () =>
                 {
                     _activeCaseId = null;
-                    PrintSummary(tally);
+                    PrintSummary(session, tally);
                     session.Dispose();
                     dump.Dispose();
                 },
@@ -129,7 +129,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                     if (!string.IsNullOrEmpty(interruptedId))
                         session.Fail(interruptedId, PasteHelpers.InterruptedMessage);
 
-                    dump.Info("Test Case run cancelled.");
+                    session.Info("Test Case run cancelled.");
                     _activeCaseId = null;
                 },
                 stepsPerFrame: 1);
@@ -139,7 +139,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         private static IEnumerator EnumerateCases(
             IReadOnlyList<ITestCase> cases,
             Player player,
-            SessionReport reporter)
+            SessionReport reporter,
+            TallyingTestCaseReporter tally)
         {
             // --- Guard once for the whole batch, then run each Case to completion.
 
@@ -155,6 +156,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 ITestCase testCase = cases[i];
                 _activeCaseId = testCase.Id;
                 reporter.BeginCase(testCase);
+                tally.BeginCase();
                 IEnumerator steps;
                 try
                 {
@@ -222,51 +224,55 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return sb.ToString().TrimEnd();
         }
 
-        private static void PrintSummary(TallyingTestCaseReporter tally)
+        private static void PrintSummary(SessionReport session, TallyingTestCaseReporter tally)
         {
-            tally.Inner.Info(
+            session.Info(
                 $"Summary: {tally.PassCount} passed, {tally.FailCount} failed, {tally.AbandonCount} abandoned, {tally.ErrorCount} errors.");
         }
     }
 
-    /// <summary>Forwards reports to a command caller with colored chat lines.</summary>
-    internal sealed class CommandTestCaseReporter(CommandCaller caller) : ITestCaseReporter
-    {
-        public void Info(string message) => caller.Reply(message, Color.LightGray);
-        public void Pass(string caseTag, string message) => caller.Reply($"[PASS] {caseTag} | {message}", Color.LightGreen);
-        public void Fail(string caseTag, string message) => Fail(caseTag, message, TestPhase.Call);
-        public void Fail(string caseTag, string message, TestPhase phase) => caller.Reply($"[FAIL] {caseTag} | {message}", Color.OrangeRed);
-        public void Abandon(string caseTag, string message) => caller.Reply($"[ABANDON] {caseTag} | {message}", Color.Yellow);
-        public void Error(string caseTag, string message) => Error(caseTag, message, TestPhase.Call);
-        public void Error(string caseTag, string message, TestPhase phase) => caller.Reply($"[ERROR] {caseTag} | {message}", Color.Red);
-    }
-
-    /// <summary>Forwards reports to an arbitrary colored text sink.</summary>
-    internal sealed class DelegateTestCaseReporter(Action<string, Color> output) : ITestCaseReporter
+    /// <summary>Forwards reports to a colored text sink (chat command or Main.NewText).</summary>
+    internal sealed class ChatTestCaseReporter(Action<string, Color> output) : ITestCaseReporter
     {
         public void Info(string message) => output(message, Color.LightGray);
         public void Pass(string caseTag, string message) => output($"[PASS] {caseTag} | {message}", Color.LightGreen);
         public void Fail(string caseTag, string message) => Fail(caseTag, message, TestPhase.Call);
-        public void Fail(string caseTag, string message, TestPhase phase) => output($"[FAIL] {caseTag} | {message}", Color.OrangeRed);
+        public void Fail(string caseTag, string message, TestPhase phase) =>
+            output($"[FAIL] {caseTag} [{phase}] | {message}", Color.OrangeRed);
         public void Abandon(string caseTag, string message) => output($"[ABANDON] {caseTag} | {message}", Color.Yellow);
         public void Error(string caseTag, string message) => Error(caseTag, message, TestPhase.Call);
-        public void Error(string caseTag, string message, TestPhase phase) => output($"[ERROR] {caseTag} | {message}", Color.Red);
+        public void Error(string caseTag, string message, TestPhase phase) =>
+            output($"[ERROR] {caseTag} [{phase}] | {message}", Color.Red);
     }
 
-    /// <summary>Counts pass / fail / abandon / error while forwarding to an inner reporter.</summary>
+    /// <summary>Counts each outcome once while forwarding to an inner reporter.</summary>
     internal sealed class TallyingTestCaseReporter(ITestCaseReporter inner) : ITestCaseReporter
     {
+        private enum OutcomeStatus
+        {
+            None,
+            Pass,
+            Fail,
+            Abandon,
+            Error,
+        }
+
+        private OutcomeStatus _status;
+
         public ITestCaseReporter Inner => inner;
         public int PassCount { get; private set; }
         public int FailCount { get; private set; }
         public int AbandonCount { get; private set; }
         public int ErrorCount { get; private set; }
 
+        /// <summary>Resets the per-outcome status before a new case begins.</summary>
+        public void BeginCase() => _status = OutcomeStatus.None;
+
         public void Info(string message) => inner.Info(message);
 
         public void Pass(string caseTag, string message)
         {
-            PassCount++;
+            CountOnce(OutcomeStatus.Pass);
             inner.Pass(caseTag, message);
         }
 
@@ -274,13 +280,13 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
         public void Fail(string caseTag, string message, TestPhase phase)
         {
-            FailCount++;
+            CountOnce(OutcomeStatus.Fail);
             inner.Fail(caseTag, message, phase);
         }
 
         public void Abandon(string caseTag, string message)
         {
-            AbandonCount++;
+            CountOnce(OutcomeStatus.Abandon);
             inner.Abandon(caseTag, message);
         }
 
@@ -288,8 +294,33 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
         public void Error(string caseTag, string message, TestPhase phase)
         {
-            ErrorCount++;
+            CountOnce(OutcomeStatus.Error);
             inner.Error(caseTag, message, phase);
+        }
+
+        private void CountOnce(OutcomeStatus status)
+        {
+            // --- First terminal status wins. Later Pass/Fail/Abandon/Error still forward.
+
+            if (_status != OutcomeStatus.None)
+                return;
+
+            _status = status;
+            switch (status)
+            {
+                case OutcomeStatus.Pass:
+                    PassCount++;
+                    break;
+                case OutcomeStatus.Fail:
+                    FailCount++;
+                    break;
+                case OutcomeStatus.Abandon:
+                    AbandonCount++;
+                    break;
+                case OutcomeStatus.Error:
+                    ErrorCount++;
+                    break;
+            }
         }
     }
 }

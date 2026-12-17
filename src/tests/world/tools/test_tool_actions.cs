@@ -13,7 +13,7 @@ using TheArchitectsBlueprintMod.Debug;
 namespace TheArchitectsBlueprintMod.Core.TestCases.ToolTests
 {
     /// <summary>PIN gestures through <see cref="ToolActionManager"/>.</summary>
-    [TestSubject("src/tests/world/tools/test_tool_actions.cs")]
+    [TestSubject]
     internal sealed class TestPinGesture
     {
         /// <summary>A press, drag, and release defines the dragged rectangle.</summary>
@@ -168,7 +168,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ToolTests
     }
 
     /// <summary>INCLUDE and EXCLUDE gestures.</summary>
-    [TestSubject("src/tests/world/tools/test_tool_actions.cs")]
+    [TestSubject]
     internal sealed class TestIncludeExcludeGesture
     {
         /// <summary>An exclude drag over the center cell clears that cell.</summary>
@@ -265,7 +265,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ToolTests
     }
 
     /// <summary>COPY and PASTE gestures that must not start a second projection or a paste with nothing under the cursor.</summary>
-    [TestSubject("src/tests/world/tools/test_tool_actions.cs")]
+    [TestSubject]
     internal sealed class TestCopyAndPasteGesture
     {
         /// <summary>COPY on a 1×1 selection creates one projection.</summary>

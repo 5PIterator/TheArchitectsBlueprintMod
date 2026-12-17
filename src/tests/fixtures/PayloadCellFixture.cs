@@ -37,6 +37,51 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return true;
         }
 
+        /// <summary>
+        /// Builds a compact layer-sample payload: block, wall, paint, wire, and one liquid cell.
+        /// Sized so player inventory can stock the paste without flooding.
+        /// </summary>
+        public static bool TryCreateLayerSamplePayload(out Payload payload, out string? error)
+        {
+            // --- One cell per family: stone, wall-only, painted stone, wired stone, one water cell.
+            payload = Payload.Empty;
+            error = null;
+
+            if (!TryCell(new TagCompound { ["tile"] = "Tile_1", ["style"] = 0 }, out PayloadCell block, out error)
+                || !TryCell(new TagCompound { ["wall"] = "Wall_1" }, out PayloadCell wall, out error)
+                || !TryCell(new TagCompound { ["tile"] = "Tile_1", ["style"] = 0, ["paintT"] = (byte)1 }, out PayloadCell paint, out error)
+                || !TryCell(new TagCompound { ["tile"] = "Tile_1", ["style"] = 0, ["flags"] = 1 << 10 }, out PayloadCell wire, out error)
+                || !TryCell(new TagCompound { ["liquid"] = "Water", ["lAmt"] = (byte)255 }, out PayloadCell liquid, out error))
+            {
+                return false;
+            }
+
+            payload = Payload.FromSparse(
+                [
+                    new Payload.Entry(new Point(0, 0), block),
+                    new Payload.Entry(new Point(1, 0), wall),
+                    new Payload.Entry(new Point(2, 0), paint),
+                    new Payload.Entry(new Point(3, 0), wire),
+                    new Payload.Entry(new Point(4, 0), liquid),
+                ],
+                width: 5,
+                height: 1);
+            return true;
+        }
+
+        /// <summary>Parses one TagCompound cell body or returns a build error.</summary>
+        private static bool TryCell(TagCompound tag, out PayloadCell cell, out string? error)
+        {
+            // --- Delegate to TagIO; surface a stable message when the tag is rejected.
+            cell = default;
+            error = null;
+            if (PayloadTagIO.TryCellFromTag(tag, out cell))
+                return true;
+
+            error = "Failed to build a layer-sample cell.";
+            return false;
+        }
+
         /// <summary>Builds a cell whose tile type is outside TileLoader.TileCount (unresolvable).</summary>
         public static PayloadCell CreateUnresolvableTileCell()
         {

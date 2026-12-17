@@ -12,7 +12,7 @@ using TheArchitectsBlueprintMod.Core;
 namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
 {
     /// <summary>Imports mirror and legacy JSON payloads and diffs the resulting cells.</summary>
-    [TestSubject("src/tests/core/payload/test_json_import.cs")]
+    [TestSubject]
     internal sealed class TestMirrorAndLegacyImport
     {
         private const string CaseId = "payload_P03";
@@ -131,14 +131,14 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
     }
 
     /// <summary>Reads mirror list metadata, including a thumbnail, without the payload cells.</summary>
-    [TestSubject("src/tests/core/payload/test_json_import.cs")]
+    [TestSubject]
     internal sealed class TestJsonHeaderThumbnail
     {
-        private const string CaseId = "payload_P17";
+        private const string CaseId = "payload_O20";
 
         /// <summary>Peek returns dimensions and thumbnail bytes while import still matches the cell.</summary>
         [Other]
-        [CaseTag("payload_P17")]
+        [CaseTag("payload_O20")]
         [Scenario("Mirror JSON peek reads the metadata thumbnail without the payload cells")]
         public IEnumerator test_header_thumbnail_round_trip(Player player, ITestCaseReporter reporter)
         {

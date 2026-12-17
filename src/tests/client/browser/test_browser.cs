@@ -13,7 +13,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.BrowserTests
 {
 #if false
     /// <summary>Payload browser list, filter, select, and close.</summary>
-    [TestSubject("src/tests/client/browser/test_browser.cs")]
+    [TestSubject]
     internal sealed class TestPayloadBrowser
     {
         private const string CopiedName = "tab-suite-browser.tab";

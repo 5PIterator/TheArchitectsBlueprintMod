@@ -12,7 +12,7 @@ using TheArchitectsBlueprintMod.Core;
 namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
 {
     /// <summary>Places one stone, stocks required items from the manifest, pastes, and diffs.</summary>
-    [TestSubject("src/tests/world/paste/test_stone_paste.cs")]
+    [TestSubject]
     internal sealed class TestCopyOntoAir
     {
         private const string CaseId = "paste_P01";
@@ -58,6 +58,23 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
             if (!joined || projection is null)
                 yield break;
 
+            IEnumerator materials = InventoryHelpers.RunWithInventoryRestore(
+                player,
+                PasteWithMaterials(player, projection, expected, source, target, reporter));
+            while (materials.MoveNext())
+                yield return materials.Current;
+        }
+
+        private IEnumerator PasteWithMaterials(
+            Player player,
+            Core.Projection projection,
+            Payload expected,
+            Point source,
+            Point target,
+            ITestCaseReporter reporter)
+        {
+            // --- Give, paste/diff, clear chamber cells; inventory restore wraps the caller.
+
             if (!InventoryHelpers.GiveRequiredItems(player, projection, reporter, CaseId))
             {
                 StonePasteFixture.Cleanup(player, projection);
@@ -84,7 +101,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
     }
 
     /// <summary>Paste with cut enabled: stocks materials, fills target, clears source.</summary>
-    [TestSubject("src/tests/world/paste/test_stone_paste.cs")]
+    [TestSubject]
     internal sealed class TestCutClearsSource
     {
         private const string CaseId = "paste_P02";
@@ -141,6 +158,23 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                 yield break;
             }
 
+            IEnumerator materials = InventoryHelpers.RunWithInventoryRestore(
+                player,
+                CutPasteWithMaterials(player, projection, expected, source, target, reporter));
+            while (materials.MoveNext())
+                yield return materials.Current;
+        }
+
+        private IEnumerator CutPasteWithMaterials(
+            Player player,
+            Core.Projection projection,
+            Payload expected,
+            Point source,
+            Point target,
+            ITestCaseReporter reporter)
+        {
+            // --- Give, cut-paste/diff, clear chamber cells; inventory restore wraps the caller.
+
             if (!InventoryHelpers.GiveRequiredItems(player, projection, reporter, CaseId))
             {
                 StonePasteFixture.Cleanup(player, projection);
@@ -169,7 +203,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
     }
 
     /// <summary>Strips required paste materials and asserts place does not write tiles.</summary>
-    [TestSubject("src/tests/world/paste/test_stone_paste.cs")]
+    [TestSubject]
     internal sealed class TestRejectsWithoutMaterials
     {
         private const string CaseId = "paste_N03";
@@ -213,7 +247,22 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
             if (!joined || projection is null)
                 yield break;
 
-            // Ensure something is present to strip, then remove required lines.
+            IEnumerator materials = InventoryHelpers.RunWithInventoryRestore(
+                player,
+                StripAndPaste(player, projection, source, target, reporter));
+            while (materials.MoveNext())
+                yield return materials.Current;
+        }
+
+        private IEnumerator StripAndPaste(
+            Player player,
+            Core.Projection projection,
+            Point source,
+            Point target,
+            ITestCaseReporter reporter)
+        {
+            // --- Give then strip so place has nothing; restore puts pre-existing stacks back.
+
             InventoryHelpers.GiveRequiredItems(player, projection, reporter: null, caseTag: CaseId);
             if (!InventoryHelpers.RemoveRequiredItems(player, projection, reporter, CaseId))
             {
@@ -238,7 +287,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
     }
 
     /// <summary>Gives materials but stands out of inventory reach so place does not consume or write.</summary>
-    [TestSubject("src/tests/world/paste/test_stone_paste.cs")]
+    [TestSubject]
     internal sealed class TestRejectsOutOfReach
     {
         private const string CaseId = "paste_N04";
@@ -281,6 +330,22 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
 
             if (!joined || projection is null)
                 yield break;
+
+            IEnumerator materials = InventoryHelpers.RunWithInventoryRestore(
+                player,
+                OutOfReachPaste(player, projection, source, target, reporter));
+            while (materials.MoveNext())
+                yield return materials.Current;
+        }
+
+        private IEnumerator OutOfReachPaste(
+            Player player,
+            Core.Projection projection,
+            Point source,
+            Point target,
+            ITestCaseReporter reporter)
+        {
+            // --- Give while seated past reach; stacks must stay put during the paste.
 
             if (!InventoryHelpers.GiveRequiredItems(player, projection, reporter, CaseId))
             {
@@ -357,7 +422,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
     }
 
     /// <summary>A 1×1 paste at the exact reach distance of its policy is allowed.</summary>
-    [TestSubject("src/tests/world/paste/test_stone_paste.cs")]
+    [TestSubject]
     internal sealed class TestExactReachAllowsPlace
     {
         private const string CaseId = "paste_B06";
@@ -426,6 +491,21 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                 yield break;
             }
 
+            IEnumerator materials = InventoryHelpers.RunWithInventoryRestore(
+                player,
+                ExactReachPaste(player, projection, expected, reporter));
+            while (materials.MoveNext())
+                yield return materials.Current;
+        }
+
+        private IEnumerator ExactReachPaste(
+            Player player,
+            Core.Projection projection,
+            Payload expected,
+            ITestCaseReporter reporter)
+        {
+            // --- Give and paste at the exact reach edge; inventory restore wraps the caller.
+
             if (!InventoryHelpers.GiveRequiredItems(player, projection, reporter, CaseId))
             {
                 StonePasteFixture.Cleanup(player, projection);
@@ -440,7 +520,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
     }
 
     /// <summary>A paste one tile beyond the reach clamp does not start.</summary>
-    [TestSubject("src/tests/world/paste/test_stone_paste.cs")]
+    [TestSubject]
     internal sealed class TestBeyondReachRefuses
     {
         private const string CaseId = "paste_N07";
@@ -567,7 +647,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
     }
 
     /// <summary>Pasting the same stone twice leaves a single matching cell.</summary>
-    [TestSubject("src/tests/world/paste/test_stone_paste.cs")]
+    [TestSubject]
     internal sealed class TestSecondPasteKeepsCell
     {
         private const string CaseId = "paste_O08";
@@ -614,48 +694,132 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
             if (!joined || projection is null)
                 yield break;
 
+            IEnumerator materials = InventoryHelpers.RunWithInventoryRestore(
+                player,
+                DoublePaste(player, projection, expected, source, target, reporter));
+            while (materials.MoveNext())
+                yield return materials.Current;
+        }
+
+        private IEnumerator DoublePaste(
+            Player player,
+            Core.Projection projection,
+            Payload expected,
+            Point source,
+            Point target,
+            ITestCaseReporter reporter)
+        {
+            // --- Give once, paste twice, tear down; inventory restore wraps the caller.
+
             if (!InventoryHelpers.GiveRequiredItems(player, projection, reporter, CaseId))
             {
                 StonePasteFixture.Cleanup(player, projection);
                 yield break;
             }
 
-            for (int pass = 0; pass < 2; pass++)
-            {
-                bool ok = false;
-                string? error = null;
-                IEnumerator paste = PasteHelpers.RunPasteAndAwait(projection, reporter, CaseId, (success, err) =>
+            bool matched = false;
+            string? matchError = null;
+            IEnumerator passes = PasteHelpers.RunPasteMatchPassesThenTeardown(
+                projection,
+                expected,
+                reporter,
+                CaseId,
+                passes: 2,
+                (ok, err) =>
                 {
-                    ok = success;
-                    error = err;
+                    matched = ok;
+                    matchError = err;
                 });
-                while (paste.MoveNext())
-                    yield return paste.Current;
+            while (passes.MoveNext())
+                yield return passes.Current;
 
-                if (!ok)
-                {
-                    reporter.Fail(CaseId, error ?? $"Paste pass {pass + 1} failed.");
-                    StonePasteFixture.Cleanup(player, projection);
-                    yield break;
-                }
-
-                Payload actual = Payload.FromWorld(projection.TargetArea);
-                if (!PayloadAssert.TryMatch(CaseId, reporter, expected, actual, projection.TargetArea))
-                {
-                    StonePasteFixture.Cleanup(player, projection);
-                    yield break;
-                }
+            if (!matched)
+            {
+                if (matchError is not null)
+                    reporter.Fail(CaseId, matchError);
+                StonePasteFixture.Cleanup(player, projection);
+                yield break;
             }
 
-            IEnumerator teardown = PasteHelpers.TeardownPasteArea(
-                projection, expected.Width, expected.Height, reporter, CaseId);
-            while (teardown.MoveNext())
-                yield return teardown.Current;
             StonePasteFixture.Cleanup(player, projection);
             IEnumerator clear = StonePasteFixture.ClearWorldCells(player, source, target, reporter, CaseId);
             while (clear.MoveNext())
                 yield return clear.Current;
             reporter.Pass(CaseId, "Second paste left a single matching cell.");
+        }
+    }
+
+    /// <summary>A full main inventory refuses GiveRequiredItems without mutating slots.</summary>
+    [TestSubject]
+    internal sealed class TestGiveRequiredItemsFailsWhenFull
+    {
+        private const string CaseId = "paste_N09";
+
+        [Negative]
+        [CaseTag("paste_N09")]
+        [Scenario("GiveRequiredItems fails when the main inventory has no free space")]
+        public IEnumerator test_give_fails_when_inventory_full(Player player, ITestCaseReporter reporter)
+        {
+            // --- DefaultPaste → in-range chamber → fill inventory → give must fail unchanged.
+
+            return FixtureEnumerators.Pump(
+                PasteConfigFixture.RunWith(
+                    PasteConfigProfile.DefaultPaste,
+                    StonePasteFixture.RunChamber(player, RunBody(player, reporter), reporter, CaseId, inRange: true),
+                    reporter,
+                    CaseId));
+        }
+
+        private IEnumerator RunBody(Player player, ITestCaseReporter reporter)
+        {
+            Core.Projection? projection = null;
+            Point source = default;
+            Point target = default;
+            bool joined = false;
+
+            IEnumerator join = StonePasteFixture.JoinProjectionMoved(
+                player,
+                reporter,
+                CaseId,
+                (ok, proj, _, src, tgt, _) =>
+                {
+                    joined = ok;
+                    projection = proj;
+                    source = src;
+                    target = tgt;
+                });
+            while (join.MoveNext())
+                yield return join.Current;
+
+            if (!joined || projection is null)
+                yield break;
+
+            InventoryHelpers.InventorySnapshot before = InventoryHelpers.SnapshotInventory(player);
+            InventoryHelpers.FillMainInventory(player, ItemID.DirtBlock);
+            InventoryHelpers.InventorySnapshot full = InventoryHelpers.SnapshotInventory(player);
+
+            bool given = InventoryHelpers.GiveRequiredItems(player, projection, reporter: null, caseTag: CaseId);
+            bool unchanged = InventoryHelpers.InventoryEquals(player, full);
+
+            InventoryHelpers.RestoreInventory(player, before);
+            StonePasteFixture.Cleanup(player, projection);
+            IEnumerator clear = StonePasteFixture.ClearWorldCells(player, source, target, reporter, CaseId);
+            while (clear.MoveNext())
+                yield return clear.Current;
+
+            if (given)
+            {
+                reporter.Fail(CaseId, "GiveRequiredItems succeeded with a full main inventory.");
+                yield break;
+            }
+
+            if (!unchanged)
+            {
+                reporter.Fail(CaseId, "GiveRequiredItems mutated the inventory after a space failure.");
+                yield break;
+            }
+
+            reporter.Pass(CaseId, "GiveRequiredItems failed without mutating a full inventory.");
         }
     }
 }

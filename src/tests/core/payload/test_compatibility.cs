@@ -11,7 +11,7 @@ using TheArchitectsBlueprintMod.Core;
 namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
 {
     /// <summary>Validate-only prepare keeps a stone payload and reports unresolvable tiles as incompatible.</summary>
-    [TestSubject("src/tests/core/payload/test_compatibility.cs")]
+    [TestSubject]
     internal sealed class TestValidateOnly
     {
         private const string CaseId = "payload_P05";
@@ -71,7 +71,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
     }
 
     /// <summary>SkipIncompatible remaps an unresolvable tile and keeps the stone cell.</summary>
-    [TestSubject("src/tests/core/payload/test_compatibility.cs")]
+    [TestSubject]
     internal sealed class TestSkipIncompatible
     {
         private const string CaseId = "payload_P06";
@@ -136,7 +136,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
     }
 
     /// <summary>ComputeMissingMods and ValidateOnly report missing-mod metadata correctly.</summary>
-    [TestSubject("src/tests/core/payload/test_compatibility.cs")]
+    [TestSubject]
     internal sealed class TestMissingMods
     {
         private const string CaseId = "payload_N08";

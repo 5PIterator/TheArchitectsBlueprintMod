@@ -20,9 +20,9 @@
 ## Fixture network
 
 ```text
-PayloadCellStone ─────────────────────────┬→ payload_P01 / P02 / R09 / N08
+PayloadCellStone ─────────────────────────┬→ payload_O18 / O19 / R09 / N08
                                           ├→ payload_P05 / P06 (+ UnresolvableCell)
-PayloadJsonEmbedded ──────────────────────┴→ payload_P03
+PayloadJsonEmbedded ──────────────────────┴→ payload_P03 / O20
 PayloadFixturePaths(.tab) ─────────→ payload_O07
 ```
 
@@ -35,18 +35,18 @@ PayloadFixturePaths(.tab) ─────────→ payload_O07
 
 ## Test Cases
 
-### payload_P01 — TagIO BuildDocument / TryReadDocument roundtrip of a stone cell
+### payload_O18 — TagIO BuildDocument / TryReadDocument roundtrip of a stone cell
 
-- **Type:** Positive
-- **Trigger:** `/tab.test run payload_P01`
+- **Type:** Other
+- **Trigger:** `/tab.test run payload_O18`
 - **Fixture join:** `PayloadCellStone`
 - **Steps:** Build stone payload → BuildDocument → TryReadDocument → compare cells.
 - **Expected Report:** Pass when roundtrip cells match.
 
-### payload_P02 — WriteDocument / TryReadDocument memory-stream roundtrip
+### payload_O19 — WriteDocument / TryReadDocument memory-stream roundtrip
 
-- **Type:** Positive
-- **Trigger:** `/tab.test run payload_P02`
+- **Type:** Other
+- **Trigger:** `/tab.test run payload_O19`
 - **Fixture join:** `PayloadCellStone`
 - **Steps:** Write compressed stream → read back → compare.
 - **Expected Report:** Pass when stream roundtrip matches.
@@ -133,12 +133,17 @@ PayloadFixturePaths(.tab) ─────────→ payload_O07
 - **Category:** negative
 - **Trigger:** `/tab.test run payload_N14`
 
+### payload_O20 — Mirror JSON peek reads the metadata thumbnail without the payload cells
+
+- **Category:** other
+- **Trigger:** `/tab.test run payload_O20`
+
 ## Coverage matrix
 
 | Behavior | Positive | Boundary | Negative | Other |
 |----------|----------|----------|----------|-------|
-| Tag/stream roundtrip | — | — | payload_N10, payload_N11 | payload_P01, payload_P02 |
-| JSON import | payload_P03 | — | payload_N12 | — |
+| Tag/stream roundtrip | — | — | payload_N10, payload_N11 | payload_O18, payload_O19 |
+| JSON import | payload_P03 | — | payload_N12 | payload_O20 |
 | Sparse bounds | payload_P13 | payload_B04 | payload_N14 | — |
 | Compat / skip | payload_P05, payload_P06 | — | — | — |
 | Missing mods | — | — | payload_N08 | — |

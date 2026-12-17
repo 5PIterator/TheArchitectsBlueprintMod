@@ -1,10 +1,12 @@
-# TAB Modular Layer Fixture
+# Payload fixtures
 
-Canonical paste fixture for layer coverage: [`TABModularTest.tab`](TABModularTest.tab).
+## TAB Modular Layer Fixture
 
-Driven by Case `paste_P04` (`/tab.test all` or `/tab.test run paste_P04`).
+Canonical **timing** fixture for layer coverage: [`TABModularTest.tab`](TABModularTest.tab).
 
-## Layout
+Driven by Case `paste_F05` (`/tab.test run paste_F05`). That Case loads the payload for Build/Identify timing and does **not** stock player inventory.
+
+### Layout
 
 3×4 grid of **7×7** modules (21×28 tiles total). Coordinates are **column,row from the bottom-left** of the payload.
 
@@ -32,4 +34,6 @@ Driven by Case `paste_P04` (`/tab.test all` or `/tab.test run paste_P04`).
 - `2,1` Modded/Unloaded — non-functional placeholder
 - `3,1` Empty — intentionally bare
 
-Journey mode (or a full material loadout) is required for a clean world diff after paste.
+## Layer sample (paste inventory)
+
+`paste_P04` builds a compact in-memory layer sample via `PayloadCellFixture.TryCreateLayerSamplePayload` (5×1: block, wall, paint, wire, one liquid cell). Materials fit in a few main inventory slots. Inventory give/restore lives in `InventoryHelpers`.

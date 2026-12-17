@@ -8,23 +8,23 @@ Open defects, in priority order: [ISSUES.md](ISSUES.md).
 
 ### Architect Mode
 
-- [ ] Architect Mode and Map mode have no session tests.
-    - `architect_P01` through `architect_O05` cover access and the map cursor while the mode is off.
-    - There is no case for an open session, the toolbar, or editing on the map.
-    - Devise that arrangement. Plan: `docs/test-plans/architect.md`.
 - [ ] CUT toggle is silent when it cannot run.
-    - The toolbar, world toolbox, and Debug Stick call `ToggleCut`.
+    - The world toolbox (`BlueprintCommands.ToggleCut`) and Debug Stick call cut toggle.
     - It returns false when the projection has no payload.
     - Nothing is said in chat.
     - Tell the player why the toggle did nothing.
 - [ ] PIN/SET handles are easy to miss.
     - Handles are 12px, 16px on hover (`OverlaySystem.PointHandleSizePx`).
     - Strengthen the idle and hover states.
+- [ ] Projection chrome and action accents need a redesign.
+    - Handles and gestures should read more like Capture Mode.
+    - COPY should not be purple; prefer blue or green.
+    - Review the gem assignment for every affordance (`docs/PLAN.md`, `Palette.cs`).
 - [ ] The browser does not show which payload is selected.
     - Mark the payload that is current in the open browser.
-- [ ] Payload-toolbar preferences are only a sketch.
-    - The toolbar is search, manifest, PIN, SET, include, copy, paste, cut, and exit.
-    - A later window would list client paste preferences: retry, clear style, and arrow speeds (`ClientPasteConfig`).
+- [ ] Dedicated Architect paste-preferences window is only a sketch.
+    - Architect Mode Settings already opens `ClientPasteConfig`.
+    - A later window could surface retry, clear style, and arrow speeds without the full config UI.
     - Plan only. Do not build the window yet.
 - [ ] The step stool has no inventory toggle.
     - While the Hand is equipped or the Blueprint has been used, hold Up to grow one tile higher.
@@ -33,6 +33,7 @@ Open defects, in priority order: [ISSUES.md](ISSUES.md).
 
 ## Done (archive)
 
+- Architect Mode session tests — open/close, toolbar hotkeys, map PIN/cursor (`architect_P11`–`architect_O22`); inventory give preflight + restore; compact layer-sample for `paste_P04`
 - Fullscreen map controls — Camera Mode's map button, drag gate, map-frame cursor, and session-only map overlays.
 - Hand of Creation effects — the Hand grants them while equipped; the Blueprint makes them permanent. Reach and item pickup have inventory toggles. Auto-paint uses the vanilla paint button.
 - Architect Mode entry tab — fourth inventory page slot, one stride left of Capture (`ArchitectModeHud.GetEntryTabRect`). Overlay-minimap shift, short-screen accessory squeeze, and the 0.9 draw scale. A held item does not hover or open the tab.

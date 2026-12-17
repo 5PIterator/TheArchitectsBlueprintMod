@@ -159,6 +159,7 @@ src/
     Selection.cs
     SelectionControl.cs
     SelectionSystem.cs
+   BlueprintCommands.cs
    PasteOverlayMonitor.cs
    ToolActionManager.cs
   Layers/
@@ -278,6 +279,7 @@ src/
   client/
    architect/
     test_architect_access.cs
+    test_architect_session.cs
     test_hand_of_creation.cs
    browser/
     bench_browser.cs
@@ -303,6 +305,7 @@ src/
    Mp/
     MpCoordinator.cs
     MpNetworking.cs
+   ArchitectSessionFixture.cs
    FixtureEnumerators.cs
    InteractionMapPathFixture.cs
    InventoryHelpers.cs
@@ -328,6 +331,7 @@ src/
    TestCaseRunner.cs
    TestCaseType.cs
    TestPhase.cs
+   TestSourcePaths.cs
    Workflow.cs
   multiplayer/paste/test_stone_paste.cs
   support/CaseCatalogue.cs
@@ -343,6 +347,7 @@ src/
   Preview/PreviewTileDraw.cs
   Style/
    ActionWheelStyle.cs
+   BlueprintButtonChrome.cs
    Palette.cs
    Theme.cs
   TmodGUI/
@@ -401,7 +406,7 @@ Microsoft.NETCore.App.Ref/System.Text.RegularExpressions.Generator.dll
 
 [metadataReferences]
 <NUGET>/newtonsoft.json/13.0.3/lib/net6.0/Newtonsoft.Json.dll
-G:/SteamLibrary/steamapps/common/tModLoader/
+G:/Steam/steamapps/common/tModLoader/
  Libraries/
   basic.reference.assemblies.net80/1.5.0/lib/netstandard2.0/Basic.Reference.Assemblies.Net80.dll
   CsvHelper/2.0.0.0/CsvHelper.dll
@@ -480,7 +485,7 @@ G:/SteamLibrary/steamapps/common/tModLoader/
 <NETSDK>/Sdks/Microsoft.NET.Sdk/analyzers/
  Microsoft.CodeAnalysis.CSharp.NetAnalyzers.dll
  Microsoft.CodeAnalysis.NetAnalyzers.dll
-G:/SteamLibrary/steamapps/common/tModLoader/Libraries/tModCodeAssist/1.0.0/
+G:/Steam/steamapps/common/tModLoader/Libraries/tModCodeAssist/1.0.0/
  tModCodeAssist.CodeFixes.dll
  tModCodeAssist.dll
 

@@ -14,7 +14,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.Mapping
     /// <summary>
     /// Pins VanillaMap.itr and asserts Plants style-8 zero-count visual plus SmallPiles Echo decode.
     /// </summary>
-    [TestSubject("src/tests/core/mapping/test_vanilla_map.cs")]
+    [TestSubject]
     internal sealed class TestVanillaPlantAndEchoRows
     {
         private const string MapFileName = "VanillaMap.itr";

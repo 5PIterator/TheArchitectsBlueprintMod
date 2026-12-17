@@ -12,13 +12,13 @@ using TheArchitectsBlueprintMod.Core;
 namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
 {
     /// <summary>Writes and reads a one-cell TagIO payload document.</summary>
-    [TestSubject("src/tests/core/payload/test_document.cs")]
+    [TestSubject]
     internal sealed class TestTagRoundTrip
     {
-        private const string CaseId = "payload_P01";
+        private const string CaseId = "payload_O18";
 
         [Other]
-        [CaseTag("payload_P01")]
+        [CaseTag("payload_O18")]
         [Scenario("TagIO BuildDocument / TryReadDocument roundtrip of a stone cell")]
         public IEnumerator test_tag_round_trip(Player player, ITestCaseReporter reporter)
         {
@@ -74,13 +74,13 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
     }
 
     /// <summary>Writes and reads a compressed TagIO stream including metadata and the cell.</summary>
-    [TestSubject("src/tests/core/payload/test_document.cs")]
+    [TestSubject]
     internal sealed class TestStreamRoundTrip
     {
-        private const string CaseId = "payload_P02";
+        private const string CaseId = "payload_O19";
 
         [Other]
-        [CaseTag("payload_P02")]
+        [CaseTag("payload_O19")]
         [Scenario("WriteDocument / TryReadDocument memory-stream roundtrip")]
         public IEnumerator test_stream_round_trip(Player player, ITestCaseReporter reporter)
         {
@@ -140,7 +140,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
     }
 
     /// <summary>Rejects tile cells that were saved without a place-style key.</summary>
-    [TestSubject("src/tests/core/payload/test_document.cs")]
+    [TestSubject]
     internal sealed class TestMissingTileStyle
     {
         /// <summary>Names the cell, tile, and outdated-export cause when style is omitted.</summary>

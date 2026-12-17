@@ -34,13 +34,6 @@ namespace TheArchitectsBlueprintMod.Debug
         private int _originX;
         private int _originY;
 
-        private bool _sessionActive;
-        private int _dirtyMinX;
-        private int _dirtyMinY;
-        private int _dirtyMaxX;
-        private int _dirtyMaxY;
-        private List<(int X, int Y, CellSnapshot Snapshot)>? _sessionSnapshots;
-
 #if DEBUG
         private ChamberStack? _activeStack;
 #endif
@@ -266,13 +259,10 @@ namespace TheArchitectsBlueprintMod.Debug
             _originY = tag.ContainsKey("chamberOriginY") ? tag.GetInt("chamberOriginY") : 0;
         }
 
-        /// <summary>Clears chamber origin and any open mutation session when leaving the world.</summary>
+        /// <summary>Clears chamber origin when leaving the world.</summary>
         public override void ClearWorld()
         {
-            // --- Drop in-memory origin/session so the next world starts unset.
-
-            if (_sessionActive)
-                EndSession(restore: false);
+            // --- Drop in-memory origin so the next world starts unset.
 
             ClearOrigin();
         }
@@ -348,13 +338,6 @@ namespace TheArchitectsBlueprintMod.Debug
             return false;
         }
 
-        /// <summary>Returns a tile coordinate at the given offset from the chamber origin.</summary>
-        public Point Cell(int dx, int dy)
-        {
-            // --- Offset from Origin; callers must RequireConfigured / HasOrigin first for scenarios.
-            return new Point(_originX + dx, _originY + dy);
-        }
-
 #if DEBUG
         /// <summary>Opens the one stack tests pack chambers into.</summary>
         internal ChamberStack BeginStack()
@@ -405,113 +388,6 @@ namespace TheArchitectsBlueprintMod.Debug
             tile.TileFrameY = frameY;
         }
 #endif
-
-        /// <summary>Starts a mutation session that snapshots touched cells and tracks a dirty AABB.</summary>
-        public void BeginSession()
-        {
-            // --- Reset dirty bounds and allocate a fresh snapshot list.
-
-            if (_sessionActive)
-                EndSession(restore: false);
-
-            _sessionActive = true;
-            _sessionSnapshots = [];
-            _dirtyMinX = int.MaxValue;
-            _dirtyMinY = int.MaxValue;
-            _dirtyMaxX = int.MinValue;
-            _dirtyMaxY = int.MinValue;
-        }
-
-        /// <summary>Ends the mutation session, optionally restoring snapshotted cells.</summary>
-        public void EndSession(bool restore = true)
-        {
-            // --- Restore last-touched first when requested, then drop session state.
-
-            if (!_sessionActive)
-                return;
-
-            if (restore && _sessionSnapshots is not null)
-            {
-                SuppressTileSound.Run(() =>
-                {
-                    for (int i = _sessionSnapshots.Count - 1; i >= 0; i--)
-                    {
-                        (int x, int y, CellSnapshot snapshot) = _sessionSnapshots[i];
-                        RestoreCell(x, y, snapshot);
-                    }
-                });
-            }
-
-            _sessionActive = false;
-            _sessionSnapshots = null;
-            _dirtyMinX = 0;
-            _dirtyMinY = 0;
-            _dirtyMaxX = 0;
-            _dirtyMaxY = 0;
-        }
-
-        /// <summary>Dirty AABB of cells touched since <see cref="BeginSession"/>, or empty when inactive.</summary>
-        public Rectangle SessionDirtyBounds
-        {
-            get
-            {
-                if (!_sessionActive || _dirtyMaxX < _dirtyMinX)
-                    return Rectangle.Empty;
-
-                return new Rectangle(
-                    _dirtyMinX,
-                    _dirtyMinY,
-                    _dirtyMaxX - _dirtyMinX + 1,
-                    _dirtyMaxY - _dirtyMinY + 1);
-            }
-        }
-
-        /// <summary>Clears tile and wall at a cell, snapshotting into the active session when present.</summary>
-        public void ClearCell(int x, int y)
-        {
-            // --- Snapshot once, then kill tile and wall without drops.
-
-            if (!WorldGen.InWorld(x, y))
-                return;
-
-            NoteSessionTouch(x, y);
-            SuppressTileSound.Run(() =>
-            {
-                SuppressTileDrop.KillTile(x, y);
-                SuppressTileDrop.KillWall(x, y);
-            });
-        }
-
-        /// <summary>Clears a cell then places <paramref name="tileType"/> with the given style.</summary>
-        public void PlaceTile(int x, int y, int tileType, int style = 0)
-        {
-            // --- Session-aware clear + forced mute PlaceTile.
-
-            if (!WorldGen.InWorld(x, y))
-                return;
-
-            NoteSessionTouch(x, y);
-            ClearAndSetTile(x, y, tileType, style);
-        }
-
-        /// <summary>Places a stone tile at the given coordinate.</summary>
-        public void PlaceStone(Point tile)
-        {
-            // --- Delegate to PlaceTile with TileID.Stone.
-            PlaceTile(tile.X, tile.Y, TileID.Stone);
-        }
-
-        /// <summary>Ensures a cell has no tile (air), snapshotting into the session when active.</summary>
-        public void EnsureAir(Point tile)
-        {
-            // --- Clear only the tile; leave walls alone for air assertions.
-
-            if (!WorldGen.InWorld(tile.X, tile.Y))
-                return;
-
-            NoteSessionTouch(tile.X, tile.Y);
-            SuppressTileSound.Run(() => SuppressTileDrop.KillTile(tile.X, tile.Y));
-        }
 
         /// <summary>True when a chest footprint sits in the paste inventory reach ring around the target.</summary>
         public bool ValidateReachRingChest(Point chestOrigin, Rectangle targetArea)
@@ -581,37 +457,6 @@ namespace TheArchitectsBlueprintMod.Debug
             packet.Write(originX);
             packet.Write(originY);
             packet.Send(toClient: -1, ignoreClient: whoAmI);
-        }
-
-        /// <summary>Records a session snapshot and expands the dirty AABB for one cell.</summary>
-        private void NoteSessionTouch(int x, int y)
-        {
-            // --- First write wins for restore; always expand dirty bounds while a session is open.
-
-            if (!_sessionActive || _sessionSnapshots is null)
-                return;
-
-            bool already = false;
-            for (int i = 0; i < _sessionSnapshots.Count; i++)
-            {
-                if (_sessionSnapshots[i].X == x && _sessionSnapshots[i].Y == y)
-                {
-                    already = true;
-                    break;
-                }
-            }
-
-            if (!already)
-                _sessionSnapshots.Add((x, y, SaveCell(x, y)));
-
-            if (x < _dirtyMinX)
-                _dirtyMinX = x;
-            if (y < _dirtyMinY)
-                _dirtyMinY = y;
-            if (x > _dirtyMaxX)
-                _dirtyMaxX = x;
-            if (y > _dirtyMaxY)
-                _dirtyMaxY = y;
         }
 
         /// <summary>Snapshot one cell (tile presence, types, wall).</summary>

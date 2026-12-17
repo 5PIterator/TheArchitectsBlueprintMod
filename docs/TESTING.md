@@ -51,32 +51,13 @@ src/tests/
 
 The node id is `src/tests/<layer>/<group>/test_<subject>.cs::Test<Behavior>::test_<outcome>`. A partition appends `[id]` on the trigger and on the run id. The catalogue key drops that suffix.
 
-Case Tags stay `{feature}_{T}{nn}` (stable ids), including older `F` and `R` letters. The category attribute is the contract: `[Positive]`, `[Boundary]`, `[Negative]`, or `[Other]`. New tags use only `P`, `N`, `B`, and `O`. `TestCaseRegistry` discovers the methods and throws in a DEBUG build when the tree is invalid.
-
-Failure reports land in `{SavePath}/TheArchitectsBlueprintMod/tests/`:
-
-- `testResult.log` — file, behavior, outcome
-- `testResult.bugs/<stem>.json` and `.txt` — one report per distinct failure; later matches append `also_failed`
+Case Tags stay `{feature}_{T}{nn}` (stable ids), including older `F` and `R` letters. The category attribute is the contract: `[Positive]`, `[Boundary]`, `[Negative]`, or `[Other]`. New tags use only `P`, `N`, `B`, and `O`. When a tag letter is `P`/`N`/`B`/`O`, it must match that attribute. `TestCaseRegistry` discovers the methods and throws in a DEBUG build when the tree is invalid.
 
 Authored title, steps, and expected text come from `src/tests/support/case_catalogue.json`. A missing entry leaves those fields empty.
 
 ## Test Plans
 
-| Feature slug | Plan | Cases folder |
-|--------------|------|--------------|
-| `payload` | [test-plans/payload.md](test-plans/payload.md) | `src/tests/core/payload/` |
-| `selection` | [test-plans/selection.md](test-plans/selection.md) | `src/tests/world/selection/` |
-| `projection` | [test-plans/projection.md](test-plans/projection.md) | `src/tests/world/projection/` |
-| `paste` | [test-plans/paste.md](test-plans/paste.md) | `src/tests/world/paste/` |
-| `paste-mp` | [test-plans/paste-mp.md](test-plans/paste-mp.md) | `src/tests/multiplayer/paste/` |
-| `layer` | [test-plans/layer.md](test-plans/layer.md) | `src/tests/core/layers/`, `src/tests/core/mapping/` |
-| `blueprint` | [test-plans/blueprint.md](test-plans/blueprint.md) | `src/tests/core/blueprint/` |
-| `manifest` | [test-plans/manifest.md](test-plans/manifest.md) | `src/tests/core/manifest/` |
-| `tool` | [test-plans/tools.md](test-plans/tools.md) | `src/tests/world/tools/` |
-| `architect` | [test-plans/architect.md](test-plans/architect.md) | `src/tests/client/architect/` |
-| `browser` | [test-plans/browser.md](test-plans/browser.md) | `src/tests/client/browser/` |
-
-Index: [test-plans/README.md](test-plans/README.md).
+Index: [test-plans/README.md](test-plans/README.md). Browser cases are dormant (`#if false`) until `PayloadBrowser.Open` is bounded.
 
 ## Test chamber layout
 
@@ -109,6 +90,7 @@ For each topology A/B/C, run:
 /tab.test run paste-mp_P02
 /tab.test run paste-mp_N03
 /tab.test run paste-mp_B04
+/tab.test run paste-mp_O05
 ```
 
 | Topology | Client under test |
@@ -122,7 +104,7 @@ For each topology A/B/C, run:
 1. [ ] Overlay / Dig FX visible to peers where applicable
 2. [ ] `[PasteNet]` log route matches the table above
 
-**Pass:** all four `paste-mp_*` Cases green on A, B, and C.
+**Pass:** all five `paste-mp_*` Cases green on A, B, and C.
 
 ## Naming conventions
 

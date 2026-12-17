@@ -1,5 +1,7 @@
 # Test Plan: Payload browser
 
+**Dormant.** Cases live behind `#if false` in `src/tests/client/browser/test_browser.cs`. `PayloadBrowser.Open` scans the whole payload directory and stalls `/tab.test`. Keep the table below for revival; re-enable when that scan is bounded. Discovery does not register these tags while dormant.
+
 ## Scope
 
 - **Feature slug:** `browser` (Cases: `src/tests/client/browser/`)

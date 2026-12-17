@@ -79,13 +79,23 @@ ChamberOrigin → SelectionOriginReady → (bounds | mask | move)
 - **Category:** other
 - **Trigger:** `/tab.test run selection_O08`
 
+### selection_B09 — TranslateSelection by (0,0) keeps origin and size
+
+- **Category:** boundary
+- **Trigger:** `/tab.test run selection_B09`
+
+### selection_N10 — TranslateSelection while undefined refuses
+
+- **Category:** negative
+- **Trigger:** `/tab.test run selection_N10`
+
 ## Coverage matrix
 
 | Behavior | Positive | Boundary | Negative | Other |
 |----------|----------|----------|----------|-------|
 | Bounds define/clear | selection_P01 | selection_B04 | selection_N06 | selection_O08 |
 | Mask include/exclude | selection_P02 | selection_B05 | — | selection_O07 |
-| Translate | selection_P03 | — | — | — |
+| Translate | selection_P03 | selection_B09 | selection_N10 | — |
 
 ## Runbook
 

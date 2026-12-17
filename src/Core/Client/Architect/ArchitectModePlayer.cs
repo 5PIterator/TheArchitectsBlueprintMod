@@ -29,6 +29,18 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         /// <summary>Called from Architect's Hand while the accessory is equipped.</summary>
         internal void NotifyHandEquipped() => HandEquipped = true;
 
+        /// <summary>Previous frame's camera key, so a press can close this session before Camera Mode's own edge runs.</summary>
+        private bool _cameraKeyWasDown;
+
+        /// <summary>Previous frame's hotbar keys, so each press activates one Architect toolbar slot.</summary>
+        private readonly bool[] _hotbarWasDown = new bool[10];
+
+        /// <summary>Hotbar index frozen while Architect Mode owns the number keys.</summary>
+        private int _frozenSelectedItem;
+
+        /// <summary>Previous frame's Architect session ownership, used to pin the hotbar when the session opens.</summary>
+        private bool _wasSessionOwningHotbar;
+
         /// <summary>Reapplies the Hand of Creation effects while the Hand is worn or the Blueprint has been used.</summary>
         public override void UpdateEquips()
         {
@@ -54,8 +66,26 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
         public override void ResetEffects() => HandEquipped = false;
 
-        /// <summary>Previous frame's camera key, so a press can close this session before Camera Mode's own edge runs.</summary>
-        private bool _cameraKeyWasDown;
+        public override void PreUpdate() => HoldSelectedItem();
+
+        public override void PostUpdate() => HoldSelectedItem();
+
+        /// <summary>Freezes and restores the hotbar index while Architect Mode owns the number keys.</summary>
+        private void HoldSelectedItem()
+        {
+            // --- Capture on the first owning frame, then keep writing that slot back after vanilla input.
+
+            if (Player.whoAmI != Main.myPlayer)
+                return;
+
+            bool ownsHotbar = ModContent.GetInstance<ArchitectSystem>().Active && !Main.inFancyUI;
+            if (ownsHotbar && !_wasSessionOwningHotbar)
+                _frozenSelectedItem = Player.selectedItem;
+
+            _wasSessionOwningHotbar = ownsHotbar;
+            if (ownsHotbar)
+                Player.selectedItem = _frozenSelectedItem;
+        }
 
         public override void ProcessTriggers(TriggersSet triggersSet)
         {
@@ -81,13 +111,48 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
             // The config screen needs Esc and the hotbar. Leave those triggers alone while it is open.
             if (!architect.Active || Main.inFancyUI)
+            {
+                ClearHotbarEdgeState();
                 return;
+            }
 
             // Esc / inventory key leaves the session. Player.ToggleInv then sees the trigger already cleared.
             if (triggersSet.Inventory)
                 architect.Toggle(false);
 
             triggersSet.Inventory = false;
+
+            // Number keys select Architect toolbar slots instead of the inventory hotbar.
+            RouteHotbarToToolbar(architect, triggersSet);
+        }
+
+        /// <summary>Maps rising hotbar presses to toolbar slots, then clears the hotbar triggers.</summary>
+        private void RouteHotbarToToolbar(ArchitectSystem architect, TriggersSet triggersSet)
+        {
+            // --- Edge-detect each hotbar key, activate the matching toolbar slot, then eat every hotbar trigger.
+
+            bool[] down =
+            [
+                triggersSet.Hotbar1,
+                triggersSet.Hotbar2,
+                triggersSet.Hotbar3,
+                triggersSet.Hotbar4,
+                triggersSet.Hotbar5,
+                triggersSet.Hotbar6,
+                triggersSet.Hotbar7,
+                triggersSet.Hotbar8,
+                triggersSet.Hotbar9,
+                triggersSet.Hotbar10,
+            ];
+
+            for (int i = 0; i < down.Length; i++)
+            {
+                if (down[i] && !_hotbarWasDown[i])
+                    architect.TryActivateToolbarHotkey(i);
+
+                _hotbarWasDown[i] = down[i];
+            }
+
             triggersSet.Hotbar1 = false;
             triggersSet.Hotbar2 = false;
             triggersSet.Hotbar3 = false;
@@ -98,6 +163,15 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             triggersSet.Hotbar8 = false;
             triggersSet.Hotbar9 = false;
             triggersSet.Hotbar10 = false;
+        }
+
+        /// <summary>Clears hotbar edge memory so a held key does not fire when Architect Mode reopens.</summary>
+        private void ClearHotbarEdgeState()
+        {
+            // --- Mark every hotbar slot as not held for the next rising-edge check.
+
+            for (int i = 0; i < _hotbarWasDown.Length; i++)
+                _hotbarWasDown[i] = false;
         }
 
         public override void SaveData(TagCompound tag) => tag["architectGuiUnlocked"] = ArchitectGuiUnlocked;

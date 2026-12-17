@@ -18,6 +18,13 @@ namespace TheArchitectsBlueprintMod.Core.Preview
         private const int MaxBakesPerFrame = 4;
         private const int TilePixelSize = 16;
 
+        private readonly struct PendingBake(Projection projection, int chunkX, int chunkY)
+        {
+            public Projection Projection { get; } = projection;
+            public int ChunkX { get; } = chunkX;
+            public int ChunkY { get; } = chunkY;
+        }
+
         private sealed class ChunkTarget
         {
             public RenderTarget2D Target = null!;
@@ -37,6 +44,8 @@ namespace TheArchitectsBlueprintMod.Core.Preview
         }
 
         private static readonly Dictionary<int, ProjectionCache> Caches = new();
+        private static readonly Queue<PendingBake> Pending = new();
+        private static readonly HashSet<(int OverlayKey, long ChunkKey)> PendingSet = new();
         private static int _bakesThisFrame;
         private static uint _bakeFrame;
 
@@ -48,13 +57,17 @@ namespace TheArchitectsBlueprintMod.Core.Preview
             foreach (ProjectionCache cache in Caches.Values)
                 DisposeChunks(cache);
             Caches.Clear();
+            Pending.Clear();
+            PendingSet.Clear();
             _bakesThisFrame = 0;
         }
 
         /// <summary>Removes one projection's chunk cache when that ghost is discarded.</summary>
         public static void Invalidate(int overlayInstanceKey)
         {
-            // --- Dispose all chunks for a single overlay instance key.
+            // --- Dispose that projection's chunks and drop any bakes still waiting for it.
+
+            DropPending(overlayInstanceKey);
 
             if (!Caches.Remove(overlayInstanceKey, out ProjectionCache? cache))
                 return;
@@ -62,8 +75,96 @@ namespace TheArchitectsBlueprintMod.Core.Preview
             DisposeChunks(cache);
         }
 
+        /// <summary>Queues visible chunks that are not baked yet so the next update can bake them.</summary>
+        public static void RequestVisibleBakes(Projection proj, int minX, int maxX, int minY, int maxY)
+        {
+            // --- Ignore an empty window, then queue each visible chunk the cache does not already hold.
+
+            if (minX >= maxX || minY >= maxY || !proj.HasPayload)
+                return;
+
+            EnqueueMissingChunks(proj, proj.Payload, minX, maxX, minY, maxY);
+        }
+
+        /// <summary>Draws into a render target during update, then restores the previous device state.</summary>
+        internal static void DrawInto(RenderTarget2D target, Action draw)
+        {
+            // --- Bind the target, draw, then put the backbuffer and viewport back.
+
+            GraphicsDevice device = target.GraphicsDevice;
+            RenderTargetBinding[] previousTargets = device.GetRenderTargets();
+            Viewport previousViewport = device.Viewport;
+            bool began = false;
+            try
+            {
+                device.SetRenderTarget(target);
+                device.Clear(Color.Transparent);
+                Main.spriteBatch.Begin(
+                    SpriteSortMode.Deferred,
+                    BlendState.AlphaBlend,
+                    SamplerState.PointClamp,
+                    DepthStencilState.None,
+                    RasterizerState.CullNone);
+                began = true;
+                draw();
+            }
+            finally
+            {
+                // Close only the batch this draw opened.
+                if (began)
+                    Main.spriteBatch.End();
+
+                if (previousTargets.Length > 0 && previousTargets[0].RenderTarget is not null)
+                    device.SetRenderTargets(previousTargets);
+                else
+                    device.SetRenderTarget(null);
+
+                device.Viewport = previousViewport;
+            }
+        }
+
+        /// <summary>Bakes queued chunks up to the per-frame cap. Call from update, before the world is drawn.</summary>
+        public static void ProcessPendingBakes()
+        {
+            // --- Resolve each queued chunk against the live projection and bake it off the backbuffer.
+
+            if (Main.dedServ || Pending.Count == 0)
+                return;
+
+            MainThreadGpuDispose.Flush();
+            ResetBakeBudgetIfNewFrame();
+
+            while (_bakesThisFrame < MaxBakesPerFrame && Pending.Count > 0)
+            {
+                PendingBake job = Pending.Dequeue();
+                Projection proj = job.Projection;
+                long chunkKey = PackChunkKey(job.ChunkX, job.ChunkY);
+                PendingSet.Remove((proj.OverlayInstanceKey, chunkKey));
+
+                if (proj.IsLocked || !proj.HasPayload || !proj.IsDefined)
+                    continue;
+
+                Payload payload = proj.Payload;
+                ProjectionCache cache = GetOrCreateCache(proj, payload);
+                if (TryGetReadyChunk(cache, chunkKey, out _))
+                    continue;
+
+                if (!TryBakeChunk(
+                    proj,
+                    payload,
+                    job.ChunkX,
+                    job.ChunkY,
+                    relative => PayloadPreview.TryGetIncludedCell(proj, payload, relative, out _),
+                    out ChunkTarget chunk))
+                    continue;
+
+                cache.Chunks[chunkKey] = chunk;
+                _bakesThisFrame++;
+            }
+        }
+
         /// <summary>
-        /// Blits cached chunks for the visible relative window, baking missing chunks up to a per-frame cap.
+        /// Blits cached chunks for the visible relative window. Missing chunks are queued, not baked.
         /// </summary>
         public static void DrawCached(
             SpriteBatch sb,
@@ -73,15 +174,12 @@ namespace TheArchitectsBlueprintMod.Core.Preview
             int maxX,
             int minY,
             int maxY,
-            Color tint,
-            Func<Point, bool> includeCell)
+            Color tint)
         {
-            // --- Ensure cache identity, bake a few missing chunks, then blit each visible chunk once.
+            // --- Queue misses for the next update, then blit each chunk that is already ready.
 
             MainThreadGpuDispose.Flush();
-            ResetBakeBudgetIfNewFrame();
-
-            ProjectionCache cache = GetOrCreateCache(proj, payload);
+            ProjectionCache cache = EnqueueMissingChunks(proj, payload, minX, maxX, minY, maxY);
             int chunkMinX = minX / ChunkTiles;
             int chunkMaxX = (maxX - 1) / ChunkTiles;
             int chunkMinY = minY / ChunkTiles;
@@ -91,20 +189,8 @@ namespace TheArchitectsBlueprintMod.Core.Preview
             {
                 for (int cx = chunkMinX; cx <= chunkMaxX; cx++)
                 {
-                    long key = PackChunkKey(cx, cy);
-                    if (!cache.Chunks.TryGetValue(key, out ChunkTarget? chunk)
-                        || chunk.Target is null
-                        || chunk.Target.IsDisposed)
-                    {
-                        if (_bakesThisFrame >= MaxBakesPerFrame)
-                            continue;
-
-                        if (!TryBakeChunk(proj, payload, cx, cy, includeCell, out chunk))
-                            continue;
-
-                        cache.Chunks[key] = chunk;
-                        _bakesThisFrame++;
-                    }
+                    if (!TryGetReadyChunk(cache, PackChunkKey(cx, cy), out ChunkTarget chunk))
+                        continue;
 
                     BlitChunk(sb, proj, chunk, minX, maxX, minY, maxY, tint);
                 }
@@ -117,6 +203,42 @@ namespace TheArchitectsBlueprintMod.Core.Preview
             // --- Read ClientPasteConfig.Preview without allocating.
 
             return ModContent.GetInstance<ClientPasteConfig>().Preview.UseCachedBlit;
+        }
+
+        /// <summary>Queues every visible chunk that is missing or disposed and returns that projection's cache.</summary>
+        private static ProjectionCache EnqueueMissingChunks(
+            Projection proj,
+            Payload payload,
+            int minX,
+            int maxX,
+            int minY,
+            int maxY)
+        {
+            // --- Refresh cache identity, then record each missing chunk once.
+
+            ProjectionCache cache = GetOrCreateCache(proj, payload);
+            int overlayKey = proj.OverlayInstanceKey;
+            int chunkMinX = minX / ChunkTiles;
+            int chunkMaxX = (maxX - 1) / ChunkTiles;
+            int chunkMinY = minY / ChunkTiles;
+            int chunkMaxY = (maxY - 1) / ChunkTiles;
+
+            for (int cy = chunkMinY; cy <= chunkMaxY; cy++)
+            {
+                for (int cx = chunkMinX; cx <= chunkMaxX; cx++)
+                {
+                    long chunkKey = PackChunkKey(cx, cy);
+                    if (TryGetReadyChunk(cache, chunkKey, out _))
+                        continue;
+
+                    if (!PendingSet.Add((overlayKey, chunkKey)))
+                        continue;
+
+                    Pending.Enqueue(new PendingBake(proj, cx, cy));
+                }
+            }
+
+            return cache;
         }
 
         /// <summary>Ensures the projection cache matches payload size and inclusion version.</summary>
@@ -157,7 +279,7 @@ namespace TheArchitectsBlueprintMod.Core.Preview
             Func<Point, bool> includeCell,
             out ChunkTarget chunk)
         {
-            // --- Pause the world sprite batch, draw into an RT without world origin, then restore.
+            // --- Draw into a chunk target during update, when no sprite batch is open, then restore the device.
 
             chunk = null!;
             int originX = chunkX * ChunkTiles;
@@ -176,57 +298,35 @@ namespace TheArchitectsBlueprintMod.Core.Preview
                 SurfaceFormat.Color,
                 DepthFormat.None);
 
-            RenderTargetBinding[] previousTargets = device.GetRenderTargets();
-            bool batchWasBegun = true;
+            bool drew = false;
             try
             {
-                Main.spriteBatch.End();
+                DrawInto(target, () =>
+                {
+                    // Translation-invariant bake: local origin at (0,0), no live world-host markers.
+                    Vector2 localOrigin = new(-originX * TilePixelSize, -originY * TilePixelSize);
+                    LayerSystem.DrawRegion(
+                        Main.spriteBatch,
+                        payload.Entries,
+                        originX,
+                        originX + tileW,
+                        originY,
+                        originY + tileH,
+                        localOrigin,
+                        1f,
+                        Color.White,
+                        includeCell,
+                        worldOriginX: null,
+                        worldOriginY: null,
+                        entities: payload.Entities,
+                        cellLookup: payload.CellIndex);
+                    drew = true;
+                });
             }
-            catch
+            finally
             {
-                batchWasBegun = false;
-            }
-
-            device.SetRenderTarget(target);
-            device.Clear(Color.Transparent);
-            Main.spriteBatch.Begin(
-                SpriteSortMode.Deferred,
-                BlendState.AlphaBlend,
-                SamplerState.PointClamp,
-                DepthStencilState.None,
-                RasterizerState.CullNone);
-
-            // Translation-invariant bake: local origin at (0,0), no live world-host markers.
-            Vector2 localOrigin = new(-originX * TilePixelSize, -originY * TilePixelSize);
-            LayerSystem.DrawRegion(
-                Main.spriteBatch,
-                payload.Entries,
-                originX,
-                originX + tileW,
-                originY,
-                originY + tileH,
-                localOrigin,
-                1f,
-                Color.White,
-                includeCell,
-                worldOriginX: null,
-                worldOriginY: null,
-                entities: payload.Entities,
-                cellLookup: payload.CellIndex);
-
-            Main.spriteBatch.End();
-            device.SetRenderTargets(previousTargets);
-
-            if (batchWasBegun)
-            {
-                Main.spriteBatch.Begin(
-                    SpriteSortMode.Deferred,
-                    BlendState.AlphaBlend,
-                    Main.DefaultSamplerState,
-                    DepthStencilState.None,
-                    Main.Rasterizer,
-                    null,
-                    Main.GameViewMatrix.TransformationMatrix);
+                if (!drew)
+                    target.Dispose();
             }
 
             chunk = new ChunkTarget
@@ -278,6 +378,28 @@ namespace TheArchitectsBlueprintMod.Core.Preview
             sb.Draw(chunk.Target, screenPos, source, tint);
         }
 
+        /// <summary>Removes queued bakes for one projection.</summary>
+        private static void DropPending(int overlayInstanceKey)
+        {
+            // --- Keep every other projection's queue order.
+
+            if (Pending.Count == 0)
+                return;
+
+            int count = Pending.Count;
+            for (int i = 0; i < count; i++)
+            {
+                PendingBake job = Pending.Dequeue();
+                if (job.Projection.OverlayInstanceKey == overlayInstanceKey)
+                {
+                    PendingSet.Remove((overlayInstanceKey, PackChunkKey(job.ChunkX, job.ChunkY)));
+                    continue;
+                }
+
+                Pending.Enqueue(job);
+            }
+        }
+
         private static void ResetBakeBudgetIfNewFrame()
         {
             if (_bakeFrame == Main.GameUpdateCount)
@@ -285,6 +407,19 @@ namespace TheArchitectsBlueprintMod.Core.Preview
 
             _bakeFrame = Main.GameUpdateCount;
             _bakesThisFrame = 0;
+        }
+
+        /// <summary>Returns a baked chunk that still has a live render target.</summary>
+        private static bool TryGetReadyChunk(ProjectionCache cache, long key, out ChunkTarget chunk)
+        {
+            // --- Treat a missing or disposed target as not ready.
+
+            if (cache.Chunks.TryGetValue(key, out chunk!)
+                && chunk.Target is { IsDisposed: false })
+                return true;
+
+            chunk = null!;
+            return false;
         }
 
         private static long PackChunkKey(int chunkX, int chunkY) =>

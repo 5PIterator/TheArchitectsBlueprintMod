@@ -75,11 +75,19 @@ ChamberOrigin → RequireMultiplayerClient
 - **Expected Report:** Pass when limit/cancel/unlock path holds.
 - **Notes:** This Case asserts cancel on purpose; other Cases treat interrupt/cancel as failure.
 
+### paste-mp_O05 — Multiplayer: a second paste of the same cell does not duplicate it
+
+- **Type:** Other
+- **Trigger:** `/tab.test run paste-mp_O05`
+- **Fixture join:** `DefaultPaste` → `InRange` → `AuthorityWorldPrepared` → `ProjectionMoved` → `ChestStocked`
+- **Steps:** Stock chest → paste → match → paste again → match → cleanup.
+- **Expected Report:** Pass when the second paste leaves a single matching cell.
+
 ## Coverage matrix
 
 | Behavior | Positive | Boundary | Negative | Other |
 |----------|----------|----------|----------|-------|
-| MP paste + chest | paste-mp_P01, paste-mp_P02 | — | — | — |
+| MP paste + chest | paste-mp_P01, paste-mp_P02 | — | — | paste-mp_O05 |
 | MP no materials | — | — | paste-mp_N03 | — |
 | Op limit / cancel | — | paste-mp_B04 | — | — |
 

@@ -63,7 +63,14 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             FlushTree();
         }
 
-        public void Info(string message) => _inner.Info(message);
+        public void Info(string message)
+        {
+            // --- Session chatter also lands in the tree so cancel/summary survive without the case dump.
+
+            _tree.AppendLine($"# {message}");
+            FlushTree();
+            _inner.Info(message);
+        }
 
         public void Pass(string caseTag, string message)
         {
@@ -126,11 +133,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         /// <summary>Writes a new bug report or appends this node to the owner of the same fingerprint.</summary>
         private void WriteFailure(string caseTag, string message, TestPhase phase, string? trace)
         {
-            // --- Fingerprint is phase plus the failure text. The first owner keeps the files.
+            // --- Fingerprint is phase, first project frame, and message. The first owner keeps the files.
 
             ITestCase? current = _current;
             string nodeId = current?.NodeId ?? caseTag;
-            string fingerprint = phase + "|" + message;
+            string fingerprint = phase + "|" + FirstProjectFrame(trace ?? message) + "|" + message;
             NoteOutcome(trace is null ? "FAIL" : "ERROR", caseTag, message);
 
             if (_owners.TryGetValue(fingerprint, out BugOwner? owner))
@@ -195,7 +202,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         }
 
         /// <summary>Looks up authored text without taking down the run when the catalogue cannot be read.</summary>
-        private static CaseCatalogueEntry? SafeLookup(string nodeId)
+        private CaseCatalogueEntry? SafeLookup(string nodeId)
         {
             // --- A missing or broken catalogue leaves authored fields empty.
 
@@ -205,8 +212,25 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             }
             catch (Exception ex)
             {
-                return new CaseCatalogueEntry { Summary = "Catalogue lookup failed: " + ex.Message };
+                Info("Catalogue lookup failed: " + ex.Message);
+                return null;
             }
+        }
+
+        /// <summary>Returns the first stack frame that names this mod, or empty when none.</summary>
+        private static string FirstProjectFrame(string text)
+        {
+            // --- Prefer a project path/line so coordinate-only messages do not split the same failure.
+
+            string[] lines = text.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].TrimEnd('\r').Trim();
+                if (line.Contains("TheArchitectsBlueprintMod", StringComparison.Ordinal))
+                    return line;
+            }
+
+            return string.Empty;
         }
 
         /// <summary>Builds the engineer-facing report body.</summary>

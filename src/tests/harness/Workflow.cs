@@ -33,7 +33,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             IEnumerator? body,
             Func<string?>? precondition = null,
             Action? forward = null,
-            IEnumerator? forwardSteps = null,
             Func<string?>? setupPostcondition = null,
             Action? teardown = null,
             Func<string?>? restorationPostcondition = null)
@@ -55,7 +54,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 finally
                 {
                     (body as IDisposable)?.Dispose();
-                    (forwardSteps as IDisposable)?.Dispose();
                 }
 
                 if (!forwarded)
@@ -72,12 +70,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                     yield break;
 
                 forward?.Invoke();
-                if (forwardSteps is not null)
-                {
-                    while (forwardSteps.MoveNext())
-                        yield return forwardSteps.Current;
-                }
-
                 forwarded = true;
 
                 if (FailIf(reporter, caseTag, TestPhase.Setup, setupPostcondition?.Invoke()))

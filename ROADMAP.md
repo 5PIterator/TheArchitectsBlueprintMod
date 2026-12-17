@@ -20,6 +20,8 @@ Pre-release until 1.0. This page is the feature summary for players and contribu
 
 Architect's Hand, Architect's Blueprint, and Architect Mode are in the build. The Hand crafts at a Hellforge and shimmers into the Blueprint.
 
+- Architect Mode / Map mode session tests (`architect_P11`–`architect_O22`); paste inventory give preflight + restore
+
 ### 0.2.1 — Overlay
 
 - Removed the on-screen cursor tile-coordinate overlay
@@ -30,7 +32,6 @@ Architect's Hand, Architect's Blueprint, and Architect Mode are in the build. Th
 
 - Architect's Hand, while equipped, and Architect's Blueprint, permanently, grant the Hand of Creation effects. Reach and item pickup have inventory toggles.
 - Map controls in Architect Mode: cursor, pan, and tool use on the fullscreen map
-- A test arrangement for Architect Mode and Map mode
 - CUT toggle tells the player when the projection has no payload
 - Clearer PIN/SET selection handles
 - Which payload is selected in the browser
@@ -42,6 +43,7 @@ Architect's Hand, Architect's Blueprint, and Architect Mode are in the build. Th
 ## Later
 
 - **Projection** — rotate and mirror
+- **Paint mode** — paint on top of a projection
 - **Payloads** — remote or shared import; browser filters for session, local, and remote; denser tile encoding
 - **Paste quality** — entity item arrows for chests and signs; an empty payload clears the target; skip a stuck clear and say so in chat; inventory removed mid-paste
 - **UX** — an export target picker; export still always uses the topmost projection with a payload

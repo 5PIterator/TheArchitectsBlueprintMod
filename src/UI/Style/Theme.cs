@@ -106,6 +106,10 @@ namespace TheArchitectsBlueprintMod.UI.Style
         public static readonly Color PrimaryAccent = Palette.PayloadIoHighlightColor;
         public static readonly Color ButtonBackground = new(63, 82, 151, 255);
         public static readonly Color ButtonHover = new(90, 110, 190, 255);
+        public static readonly Color BlueprintFill = new(24, 64, 140, 230);
+        public static readonly Color BlueprintFillHover = new(42, 96, 186, 245);
+        public static readonly Color BlueprintFillSelected = new(56, 122, 214, 255);
+        public static readonly Color BlueprintHighlight = Color.White;
         public static readonly Color DisabledText = new(140, 140, 150, 255);
         public static readonly Color BestiarySlotOverlay = Color.White * 0.6f;
     }

@@ -2,14 +2,16 @@
 #nullable enable
 
 using System;
+using System.Runtime.CompilerServices;
 
 namespace TheArchitectsBlueprintMod.Core.TestCases
 {
-    /// <summary>Marks a behavior class and the subject file that owns it.</summary>
+    /// <summary>Marks a behavior class; the subject path comes from the declaring file.</summary>
     [AttributeUsage(AttributeTargets.Class, Inherited = false)]
     internal sealed class TestSubjectAttribute : Attribute
     {
-        public TestSubjectAttribute(string path) => Path = path;
+        public TestSubjectAttribute([CallerFilePath] string path = "")
+            => Path = TestSourcePaths.NormalizeSubjectPath(path);
 
         /// <summary>Repo-relative path, e.g. src/tests/world/paste/test_stone_paste.cs.</summary>
         public string Path { get; }

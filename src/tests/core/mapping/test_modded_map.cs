@@ -13,7 +13,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.Mapping
     /// Pins ModdedMap.itr and asserts Calamity AstralDirt zero-count plus AstralNormalSmallPiles Echo ammo.
     /// Abandons when CalamityMod is not loaded.
     /// </summary>
-    [TestSubject("src/tests/core/mapping/test_modded_map.cs")]
+    [TestSubject]
     internal sealed class TestCalamityAstralRows
     {
         private const string MapFileName = "ModdedMap.itr";

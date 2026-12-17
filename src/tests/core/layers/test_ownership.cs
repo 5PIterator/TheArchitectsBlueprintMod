@@ -12,7 +12,7 @@ using TheArchitectsBlueprintMod.Core.TileMapping;
 namespace TheArchitectsBlueprintMod.Core.TestCases.Layers
 {
     /// <summary>Anchored plant and frame ownership against stamped chamber columns.</summary>
-    [TestSubject("src/tests/core/layers/test_ownership.cs")]
+    [TestSubject]
     internal sealed class TestAnchoredOwnership
     {
         /// <summary>Stamps the four ownership columns and checks Plant, Frame, and Block routing.</summary>
@@ -41,6 +41,24 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.Layers
         [Scenario("A zero-count .itr channel still resolves the mushroom visual")]
         public IEnumerator test_zero_count_channel(Player player, ITestCaseReporter reporter)
         {
+            // --- Pin VanillaMap so this cannot drift from layer_R02.
+
+            return RunWithVanillaMap(reporter, "layer_B04", ZeroCountBody(reporter));
+        }
+
+        /// <summary>Rejects a tile that the pinned interaction map does not name.</summary>
+        [Negative]
+        [CaseTag("layer_N05")]
+        [Scenario("An unmapped tile fails interaction resolution")]
+        public IEnumerator test_unmapped_tile_fails(Player player, ITestCaseReporter reporter)
+        {
+            // --- Pin VanillaMap so the unmapped tile is judged against the same rows as layer_R02.
+
+            return RunWithVanillaMap(reporter, "layer_N05", UnmappedBody(reporter));
+        }
+
+        private static IEnumerator ZeroCountBody(ITestCaseReporter reporter)
+        {
             // --- The channel has no item counts. Style 8 is the mushroom edge of that table.
 
             if (!LayerIdentifyFixture.TryObserveZeroCountPlantChannel(
@@ -57,11 +75,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.Layers
             yield break;
         }
 
-        /// <summary>Rejects a tile that the pinned interaction map does not name.</summary>
-        [Negative]
-        [CaseTag("layer_N05")]
-        [Scenario("An unmapped tile fails interaction resolution")]
-        public IEnumerator test_unmapped_tile_fails(Player player, ITestCaseReporter reporter)
+        private static IEnumerator UnmappedBody(ITestCaseReporter reporter)
         {
             // --- The fixture picks a tile outside the compiled map.
 
@@ -73,6 +87,28 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.Layers
 
             reporter.Pass("layer_N05", "Unmapped tile stayed unresolved.");
             yield break;
+        }
+
+        /// <summary>Pins VanillaMap.itr for identify cases that must match layer_R02.</summary>
+        private static IEnumerator RunWithVanillaMap(
+            ITestCaseReporter reporter,
+            string caseTag,
+            IEnumerator body)
+        {
+            // --- Same loadability and path resolve as the mapping subject.
+
+            if (!TestCaseGuards.RequireInteractionMapLoadable(caseTag, reporter))
+                yield break;
+
+            if (!MapFixturePaths.TryResolve("VanillaMap.itr", out string mapPath, out string? pathError))
+            {
+                reporter.Fail(caseTag, pathError ?? "Missing map fixture VanillaMap.itr.");
+                yield break;
+            }
+
+            IEnumerator pinned = InteractionMapPathFixture.RunWith(mapPath, body);
+            while (pinned.MoveNext())
+                yield return pinned.Current;
         }
 
         /// <summary>Identifies the same mushroom column twice and requires the same ownership.</summary>

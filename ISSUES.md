@@ -7,7 +7,7 @@ Architect Mode is first. Feature work is in [TODO.md](TODO.md). Planned work sta
 - [ ] The Architect Mode page icon does not look right.
     - The slot and the click work.
     - The icon sits poorly next to the vanilla page icons.
-- [ ] Loading a payload into a projection flashes the whole screen black.
+- [x] Loading a payload into a projection flashes the whole screen black.
 
 ## Paste
 
@@ -42,17 +42,16 @@ Architect Mode is first. Feature work is in [TODO.md](TODO.md). Planned work sta
 ## Multiplayer
 
 - [ ] Paste playtest is not signed off.
-    - Cases `paste-mp_P01` through `paste-mp_B04` are written.
+    - Cases `paste-mp_P01` through `paste-mp_O05` are written.
     - Dedicated server, host-and-play, and a remote client are not signed off.
     - Topologies A, B, and C are in `docs/TESTING.md`.
 
 ## Tests
 
-- [ ] Payload browser cases are disabled.
-    - `browser_P01` through `browser_O04` are off.
+- [ ] Payload browser cases are dormant.
+    - `browser_P01` through `browser_O04` stay behind `#if false`.
     - `PayloadBrowser.Open` scans the whole payload directory and stalls `/tab.test`.
-    - Re-enable `src/tests/client/browser/test_browser.cs` when that scan is bounded.
+    - Plan: `docs/test-plans/browser.md`. Re-enable when that scan is bounded.
 - [ ] The pre-release suite is not the release gate yet.
     - `/tab.test all` has not been run as a release-adjacent check.
-    - `paste_P04` has not been smoke-checked with Journey materials.
     - Plans are in `docs/test-plans/`.

@@ -12,7 +12,7 @@ using TheArchitectsBlueprintMod.Debug;
 namespace TheArchitectsBlueprintMod.Core.TestCases.BlueprintTests
 {
     /// <summary>Reach and world-edge classification for included blueprint cells.</summary>
-    [TestSubject("src/tests/core/blueprint/test_guard.cs")]
+    [TestSubject]
     internal sealed class TestGuardReach
     {
         /// <summary>A tile under the player is not protected when reach is enabled.</summary>

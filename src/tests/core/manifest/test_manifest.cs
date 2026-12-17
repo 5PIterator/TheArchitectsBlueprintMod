@@ -12,7 +12,7 @@ using TheArchitectsBlueprintMod.Debug;
 namespace TheArchitectsBlueprintMod.Core.TestCases.ManifestTests
 {
     /// <summary>Material manifest built from a projection payload.</summary>
-    [TestSubject("src/tests/core/manifest/test_manifest.cs")]
+    [TestSubject]
     internal sealed class TestManifestBuild
     {
         /// <summary>A stone payload lists a stone demand.</summary>
@@ -89,10 +89,49 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ManifestTests
         {
             // --- The second build must not accumulate demand.
 
-            return RunWithStone(player, reporter, "manifest_O04", (first, fail) =>
+            if (!TryProjection(player, out Core.Projection? projection, out string? error) || projection is null)
             {
-                return fail;
-            }, "Manifest built twice.");
+                reporter.Fail("manifest_O04", error ?? "Projection setup failed.", TestPhase.Setup);
+                yield break;
+            }
+
+            if (!PayloadCellFixture.TryCreateStonePayload(out Payload stone, out _, out string? cellError))
+            {
+                reporter.Fail("manifest_O04", cellError ?? "Stone cell build failed.", TestPhase.Setup);
+                ModContent.GetInstance<ProjectionSystem>().RemoveProjection(projection);
+                ModContent.GetInstance<SelectionSystem>().ClearSelection(player);
+                yield break;
+            }
+
+            projection.SetPayload(stone);
+            Manifest first = ManifestBuilder.Build(projection);
+            Manifest second = ManifestBuilder.Build(projection);
+            string? problem = null;
+            if (first.Entries.Count != second.Entries.Count)
+                problem = "Second manifest changed the entry count.";
+            else
+            {
+                for (int i = 0; i < first.Entries.Count; i++)
+                {
+                    if (first.Entries[i].ItemId != second.Entries[i].ItemId
+                        || first.Entries[i].TotalCount != second.Entries[i].TotalCount)
+                    {
+                        problem = "Second manifest changed a demand line.";
+                        break;
+                    }
+                }
+            }
+
+            ModContent.GetInstance<ProjectionSystem>().RemoveProjection(projection);
+            ModContent.GetInstance<SelectionSystem>().ClearSelection(player);
+            if (problem is not null)
+            {
+                reporter.Fail("manifest_O04", problem);
+                yield break;
+            }
+
+            reporter.Pass("manifest_O04", "Manifest built twice.");
+            yield break;
         }
 
         /// <summary>Creates a stone projection, builds a manifest, and checks it.</summary>
@@ -122,24 +161,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ManifestTests
             projection.SetPayload(stone);
             Manifest first = ManifestBuilder.Build(projection);
             string? problem = check(first, null);
-            if (caseTag == "manifest_O04")
-            {
-                Manifest second = ManifestBuilder.Build(projection);
-                if (first.Entries.Count != second.Entries.Count)
-                    problem = "Second manifest changed the entry count.";
-                else
-                {
-                    for (int i = 0; i < first.Entries.Count; i++)
-                    {
-                        if (first.Entries[i].ItemId != second.Entries[i].ItemId
-                            || first.Entries[i].TotalCount != second.Entries[i].TotalCount)
-                        {
-                            problem = "Second manifest changed a demand line.";
-                            break;
-                        }
-                    }
-                }
-            }
 
             ModContent.GetInstance<ProjectionSystem>().RemoveProjection(projection);
             ModContent.GetInstance<SelectionSystem>().ClearSelection(player);

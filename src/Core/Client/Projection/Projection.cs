@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using TheArchitectsBlueprintMod.Core.Preview;
 using TheArchitectsBlueprintMod.Debug;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -469,6 +470,7 @@ namespace TheArchitectsBlueprintMod.Core
                 return;
 
             ModContent.GetInstance<ProjectionSystem>().UpdateProjectionOverlay(owner);
+            PayloadPreview.RequestVisiblePreviewBakes(this);
         }
     }
 }

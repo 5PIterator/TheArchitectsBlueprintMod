@@ -35,9 +35,9 @@ namespace TheArchitectsBlueprintMod.UI
 
             ArgumentNullException.ThrowIfNull(player);
 
+            // Screen overlays do not draw on the fullscreen map.
             string family = $"toolbox:{player.whoAmI}";
-            if (ModContent.GetInstance<ArchitectSystem>().Active
-                || ArchitectMapTransform.IsMapViewActive)
+            if (ArchitectMapTransform.IsMapViewActive)
             {
                 OverlaySystem.UnregisterFamily(family);
                 _target = null;
@@ -109,10 +109,7 @@ namespace TheArchitectsBlueprintMod.UI
             if (Main.dedServ || Main.gameMenu || _target is not { IsDefined: true })
                 return false;
 
-            if (ModContent.GetInstance<ArchitectSystem>().Active)
-                return false;
-
-            // Map view without Architect Mode is render-only; toolbox clicks must not drive tools.
+            // Fullscreen map hides the toolbox overlay; reject clicks there as well.
             if (ArchitectMapTransform.IsMapViewActive)
                 return false;
 
@@ -140,13 +137,13 @@ namespace TheArchitectsBlueprintMod.UI
             switch (buttonIndex)
             {
                 case 0:
-                    ArchitectSystem.OpenPayloadBrowser();
+                    BlueprintCommands.OpenPayloadBrowser();
                     break;
                 case 1:
-                    ArchitectSystem.PrintManifest();
+                    BlueprintCommands.PrintManifest();
                     break;
                 case 2:
-                    ArchitectSystem.ToggleCut();
+                    BlueprintCommands.ToggleCut();
                     break;
             }
         }
@@ -161,8 +158,8 @@ namespace TheArchitectsBlueprintMod.UI
 
             Rectangle toolboxRect = GetToolboxRect(_target.Area);
             Texture2D pixel = ModUtils.DummyTexture;
-            Main.spriteBatch.Draw(pixel, toolboxRect, new Color(35, 40, 83, 220));
-            DrawBorder(toolboxRect, new Color(89, 116, 213));
+            Main.spriteBatch.Draw(pixel, toolboxRect, Theme.WindowPanelBackground);
+            DrawBorder(toolboxRect, Theme.BlueprintHighlight * 0.7f);
 
             for (int i = 0; i < ToolboxButtonCount; i++)
                 DrawButton(i, GetButtonRect(_target.Area, i), i == _hoveredButtonIndex);
@@ -171,17 +168,10 @@ namespace TheArchitectsBlueprintMod.UI
         /// <summary>Draws one toolbox button from its stable row index.</summary>
         private static void DrawButton(int buttonIndex, Rectangle rect, bool hovered)
         {
-            // --- Resolve the indexed icon and add vanilla hover chrome around it.
+            // --- Draw the blueprint plate, then the icon. Cut keeps its ruby glyph.
 
-            bool cutSelected = buttonIndex == 2 && ArchitectSystem.IsFrontmostCutEnabled();
-            if (hovered || cutSelected)
-            {
-                Texture2D border = TmodUIAssets.RequestTexture(TmodUIAssets.Bestiary.ButtonBorderPath).Value;
-                Color borderTint = cutSelected && !hovered
-                    ? Palette.ProjectionCutColor
-                    : Color.White;
-                Main.spriteBatch.Draw(border, rect, borderTint);
-            }
+            bool cutSelected = buttonIndex == 2 && BlueprintCommands.IsFrontmostCutEnabled();
+            BlueprintButtonChrome.Draw(rect, hovered, cutSelected, enabled: true);
 
             const int iconInset = 4;
             Rectangle iconRect = new(

@@ -12,7 +12,7 @@ using TheArchitectsBlueprintMod.Debug;
 namespace TheArchitectsBlueprintMod.Core.TestCases.PasteMpTests
 {
     /// <summary>Topology-neutral MP 1x1 stone paste with chest consumption and world sync asserts.</summary>
-    [TestSubject("src/tests/multiplayer/paste/test_stone_paste.cs")]
+    [TestSubject]
     internal sealed class TestCopyOntoAir
     {
         private const string CaseId = "paste-mp_P01";
@@ -233,7 +233,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteMpTests
     }
 
     /// <summary>Topology-neutral MP cut paste: target matches and source clears using chest materials.</summary>
-    [TestSubject("src/tests/multiplayer/paste/test_stone_paste.cs")]
+    [TestSubject]
     internal sealed class TestCutClearsSource
     {
         private const string CaseId = "paste-mp_P02";
@@ -454,7 +454,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteMpTests
     }
 
     /// <summary>Topology-neutral MP paste with an empty material chest; target stays air and projection unlocks.</summary>
-    [TestSubject("src/tests/multiplayer/paste/test_stone_paste.cs")]
+    [TestSubject]
     internal sealed class TestRejectsEmptyChest
     {
         private const string CaseId = "paste-mp_N03";
@@ -635,7 +635,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteMpTests
     /// <summary>
     /// Topology-neutral MP lifecycle: second paste hits PlayerOperationLimit, first paste cancels, both unlock, no writes.
     /// </summary>
-    [TestSubject("src/tests/multiplayer/paste/test_stone_paste.cs")]
+    [TestSubject]
     internal sealed class TestOperationLimitRejects
     {
         private const string CaseId = "paste-mp_B04";
@@ -974,6 +974,198 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteMpTests
             }
 
             reporter.Pass(CaseId, "Multiplayer lifecycle rejected the second paste, cancelled the first, and left no writes.");
+        }
+    }
+
+    /// <summary>Pasting the same stone twice under MP leaves a single matching cell.</summary>
+    [TestSubject]
+    internal sealed class TestSecondPasteKeepsCell
+    {
+        private const string CaseId = "paste-mp_O05";
+
+        [Other]
+        [CaseTag("paste-mp_O05")]
+        [Scenario("Multiplayer: a second paste of the same cell does not duplicate it")]
+        public IEnumerator test_second_paste_keeps_cell(Player player, ITestCaseReporter reporter)
+        {
+            if (!TestCaseGuards.RequireMultiplayerClient(CaseId, reporter))
+                yield break;
+
+            IEnumerator chain = FixtureEnumerators.Pump(
+                PasteConfigFixture.RunWith(
+                    PasteConfigProfile.DefaultPaste,
+                    StonePasteFixture.RunChamber(player, RunBody(player, reporter), reporter, CaseId, inRange: true, chest: true),
+                    reporter,
+                    CaseId));
+            try
+            {
+                while (chain.MoveNext())
+                    yield return chain.Current;
+            }
+            finally
+            {
+                (chain as System.IDisposable)?.Dispose();
+            }
+        }
+
+        private IEnumerator RunBody(Player player, ITestCaseReporter reporter)
+        {
+            // --- Stock once, paste twice, wait for match each time, then authority cleanup.
+
+            MpCoordinator.GetStoneCells(out Point source, out Point target);
+            Point chestOrigin = MpCoordinator.GetMaterialChestOrigin();
+
+            bool setupOk = false;
+            string? setupError = null;
+            IEnumerator worldSetup = MpCoordinator.RequestWorldSetup(
+                player,
+                source,
+                target,
+                placeStoneAtSource: true,
+                reporter,
+                CaseId,
+                (ok, err) =>
+                {
+                    setupOk = ok;
+                    setupError = err;
+                });
+            while (worldSetup.MoveNext())
+                yield return worldSetup.Current;
+
+            if (!setupOk)
+            {
+                reporter.Fail(CaseId, setupError ?? "World setup failed.");
+                yield break;
+            }
+
+            if (!MpCoordinator.TryCreateMovedStoneProjection(
+                    player,
+                    source,
+                    target,
+                    out Core.Projection? projection,
+                    out Payload expected,
+                    out string? projectionError)
+                || projection is null)
+            {
+                reporter.Fail(CaseId, projectionError ?? "Projection setup failed.");
+                IEnumerator failCleanup = MpCoordinator.RequestCleanup(
+                    player, source, target, chestOrigin, reporter, CaseId, (_, _) => { });
+                while (failCleanup.MoveNext())
+                    yield return failCleanup.Current;
+                yield break;
+            }
+
+            bool chestOk = false;
+            string? chestError = null;
+            IEnumerator chestPrepare = MpCoordinator.RequestChestPrepare(
+                player,
+                chestOrigin,
+                projection,
+                MpChestMode.Stock,
+                reporter,
+                CaseId,
+                (ok, err) =>
+                {
+                    chestOk = ok;
+                    chestError = err;
+                });
+            while (chestPrepare.MoveNext())
+                yield return chestPrepare.Current;
+
+            if (!chestOk)
+            {
+                reporter.Fail(CaseId, chestError ?? "Chest prepare failed.");
+                StonePasteFixture.Cleanup(player, projection);
+                IEnumerator chestFailCleanup = MpCoordinator.RequestCleanup(
+                    player, source, target, chestOrigin, reporter, CaseId, (_, _) => { });
+                while (chestFailCleanup.MoveNext())
+                    yield return chestFailCleanup.Current;
+                yield break;
+            }
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                bool pasteOk = false;
+                string? pasteError = null;
+                IEnumerator paste = PasteHelpers.RunPasteAndAwait(
+                    projection,
+                    reporter,
+                    CaseId,
+                    (ok, err) =>
+                    {
+                        pasteOk = ok;
+                        pasteError = err;
+                    });
+                while (paste.MoveNext())
+                    yield return paste.Current;
+
+                if (!pasteOk)
+                {
+                    reporter.Fail(CaseId, pasteError ?? $"Paste pass {pass + 1} failed.");
+                    StonePasteFixture.Cleanup(player, projection);
+                    IEnumerator pasteFailCleanup = MpCoordinator.RequestCleanup(
+                        player, source, target, chestOrigin, reporter, CaseId, (_, _) => { });
+                    while (pasteFailCleanup.MoveNext())
+                        yield return pasteFailCleanup.Current;
+                    yield break;
+                }
+
+                bool matchOk = false;
+                string? matchError = null;
+                IEnumerator waitMatch = MpCoordinator.WaitForTargetMatch(
+                    projection.TargetArea,
+                    expected,
+                    reporter,
+                    CaseId,
+                    (ok, err) =>
+                    {
+                        matchOk = ok;
+                        matchError = err;
+                    });
+                while (waitMatch.MoveNext())
+                    yield return waitMatch.Current;
+
+                if (!matchOk)
+                {
+                    Payload actual = Payload.FromWorld(projection.TargetArea);
+                    PayloadAssert.TryMatch(CaseId, reporter, expected, actual, projection.TargetArea);
+                    if (matchError is not null)
+                        reporter.Fail(CaseId, matchError);
+                    StonePasteFixture.Cleanup(player, projection);
+                    IEnumerator matchFailCleanup = MpCoordinator.RequestCleanup(
+                        player, source, target, chestOrigin, reporter, CaseId, (_, _) => { });
+                    while (matchFailCleanup.MoveNext())
+                        yield return matchFailCleanup.Current;
+                    yield break;
+                }
+            }
+
+            StonePasteFixture.Cleanup(player, projection);
+
+            bool cleanupOk = false;
+            string? cleanupError = null;
+            IEnumerator cleanup = MpCoordinator.RequestCleanup(
+                player,
+                source,
+                target,
+                chestOrigin,
+                reporter,
+                CaseId,
+                (ok, err) =>
+                {
+                    cleanupOk = ok;
+                    cleanupError = err;
+                });
+            while (cleanup.MoveNext())
+                yield return cleanup.Current;
+
+            if (!cleanupOk)
+            {
+                reporter.Error(CaseId, cleanupError ?? "Cleanup failed.");
+                yield break;
+            }
+
+            reporter.Pass(CaseId, "Multiplayer second paste left a single matching cell.");
         }
     }
 }

@@ -9,7 +9,7 @@ using TheArchitectsBlueprintMod.Core.Architect;
 namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
 {
     /// <summary>Hand of Creation flags granted by Architect's Hand and Architect's Blueprint.</summary>
-    [TestSubject("src/tests/client/architect/test_hand_of_creation.cs")]
+    [TestSubject]
     internal sealed class TestHandOfCreation
     {
         /// <summary>Either source turns the Hand of Creation flags on without touching tile range.</summary>
@@ -293,6 +293,60 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
                 }
 
                 reporter.Pass($"architect_N10[{partitionId}]", "The off toggle skipped only its own bonus.");
+            }
+            finally
+            {
+                Restore(player, savedUnlock, savedReach, savedMagnet, savedRangeX, savedRangeY);
+            }
+
+            yield break;
+        }
+
+        /// <summary>A second UpdateEquips with permanent unlock leaves the flags unchanged.</summary>
+        [Other]
+        [CaseTag("architect_O23")]
+        [Scenario("Second UpdateEquips with permanent unlock keeps Hand of Creation flags")]
+        public IEnumerator test_update_equips_twice_keeps_flags(Player player, ITestCaseReporter reporter)
+        {
+            // --- Idempotent apply: the second call must not clear or double-change flags.
+
+            ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
+            bool savedUnlock = mode.ArchitectGuiUnlocked;
+            int savedReach = Toggle(player, reach: true);
+            int savedMagnet = Toggle(player, reach: false);
+            int savedRangeX = Player.tileRangeX;
+            int savedRangeY = Player.tileRangeY;
+            try
+            {
+                mode.ClearPermanentUnlock();
+                mode.ResetEffects();
+                ClearBenefits(player);
+                SetToggle(player, reach: true, state: 0);
+                SetToggle(player, reach: false, state: 0);
+                mode.UnlockArchitectGuiPermanently();
+                mode.UpdateEquips();
+                string? first = Mismatch(player, reach: true, magnet: true);
+                if (first is not null)
+                {
+                    reporter.Fail("architect_O23", first);
+                    yield break;
+                }
+
+                mode.UpdateEquips();
+                string? second = Mismatch(player, reach: true, magnet: true);
+                if (second is not null)
+                {
+                    reporter.Fail("architect_O23", second);
+                    yield break;
+                }
+
+                if (Player.tileRangeX != savedRangeX || Player.tileRangeY != savedRangeY)
+                {
+                    reporter.Fail("architect_O23", "Second UpdateEquips changed tile range.");
+                    yield break;
+                }
+
+                reporter.Pass("architect_O23", "Second UpdateEquips kept Hand of Creation flags.");
             }
             finally
             {

@@ -10,7 +10,7 @@ using TheArchitectsBlueprintMod.Core;
 namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
 {
     /// <summary>Opens the massive modded fixture and asserts document metadata (and cells when schema-valid).</summary>
-    [TestSubject("src/tests/core/payload/test_modded_document.cs")]
+    [TestSubject]
     internal sealed class TestMassiveModdedLoad
     {
         private const string FixtureFileName = "SS_MassiveModded.tab";

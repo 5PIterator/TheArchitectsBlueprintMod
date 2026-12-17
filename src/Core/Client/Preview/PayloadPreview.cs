@@ -40,20 +40,10 @@ namespace TheArchitectsBlueprintMod.Core.Preview
 
             MainThreadGpuDispose.Flush();
 
-            if (proj.IsLocked || !proj.HasPayload || !proj.IsDefined)
+            if (!TryGetWorldPreviewClip(proj, out int minX, out int maxX, out int minY, out int maxY))
                 return;
 
             Payload payload = proj.Payload;
-            int w = payload.Width;
-            int h = payload.Height;
-            if (w <= 0 || h <= 0)
-                return;
-
-            GetVisibleRelativeRange(proj.Area, w, h, out int minX, out int maxX, out int minY, out int maxY);
-            ApplyNearbyOnlyClip(proj.Area, w, h, ref minX, ref maxX, ref minY, ref maxY);
-            if (minX >= maxX || minY >= maxY)
-                return;
-
             bool IncludeCell(Point p) => TryGetIncludedCell(proj, payload, p, out _);
 
             if (ProjectionPreviewCache.IsCachedBlitEnabled())
@@ -66,8 +56,7 @@ namespace TheArchitectsBlueprintMod.Core.Preview
                     maxX,
                     minY,
                     maxY,
-                    PreviewTint,
-                    IncludeCell);
+                    PreviewTint);
                 EntityLayer.DrawLiveHostMarkers(
                     Main.spriteBatch,
                     proj.Area.X,
@@ -145,9 +134,25 @@ namespace TheArchitectsBlueprintMod.Core.Preview
             Main.spriteBatch.Draw(texture, dest, source, tint);
         }
 
+        /// <summary>Queues on-screen preview chunks so they bake before the next world draw.</summary>
+        public static void RequestVisiblePreviewBakes(Projection proj)
+        {
+            // --- Skip cached-blit off and empty windows, then hand the clip to the chunk queue.
+
+            if (!ProjectionPreviewCache.IsCachedBlitEnabled())
+                return;
+
+            if (!TryGetWorldPreviewClip(proj, out int minX, out int maxX, out int minY, out int maxY))
+                return;
+
+            ProjectionPreviewCache.RequestVisibleBakes(proj, minX, maxX, minY, maxY);
+        }
+
         /// <summary>Bakes a square preview texture for UI thumbnails. Caller must Dispose the result.</summary>
         public static Texture2D? MakeThumbnail(Payload payload, int size = 100)
         {
+            // --- Draw the payload into a square target, copy it out, then put the device back.
+
             if (!payload.IsDefined)
                 return null;
 
@@ -158,28 +163,35 @@ namespace TheArchitectsBlueprintMod.Core.Preview
 
             ComputeThumbnailFit(w * TilePixelSize, h * TilePixelSize, size, out float scale, out Vector2 offset);
 
-            var renderTarget = new RenderTarget2D(Main.graphics.GraphicsDevice, size, size);
-            Main.instance.GraphicsDevice.SetRenderTarget(renderTarget);
-            Main.instance.GraphicsDevice.Clear(Color.Transparent);
-            Main.spriteBatch.Begin();
+            GraphicsDevice device = Main.graphics.GraphicsDevice;
+            var renderTarget = new RenderTarget2D(device, size, size);
+            bool drew = false;
+            try
+            {
+                ProjectionPreviewCache.DrawInto(renderTarget, () =>
+                {
+                    LayerSystem.DrawRegion(
+                        Main.spriteBatch,
+                        payload.Entries,
+                        0,
+                        w,
+                        0,
+                        h,
+                        offset,
+                        scale,
+                        PreviewTint,
+                        entities: payload.Entities,
+                        cellLookup: payload.CellIndex);
+                    drew = true;
+                });
+            }
+            finally
+            {
+                if (!drew)
+                    renderTarget.Dispose();
+            }
 
-            LayerSystem.DrawRegion(
-                Main.spriteBatch,
-                payload.Entries,
-                0,
-                w,
-                0,
-                h,
-                offset,
-                scale,
-                PreviewTint,
-                entities: payload.Entities,
-                cellLookup: payload.CellIndex);
-
-            Main.spriteBatch.End();
-            Main.instance.GraphicsDevice.SetRenderTarget(null);
-
-            var mergedTexture = new Texture2D(Main.graphics.GraphicsDevice, size, size);
+            var mergedTexture = new Texture2D(device, size, size);
             var content = new Color[size * size];
             renderTarget.GetData(content);
             mergedTexture.SetData(content);
@@ -292,8 +304,33 @@ namespace TheArchitectsBlueprintMod.Core.Preview
             return true;
         }
 
+        /// <summary>Returns the on-screen relative window used by the world preview, or false when nothing is visible.</summary>
+        private static bool TryGetWorldPreviewClip(
+            Projection proj,
+            out int minX,
+            out int maxX,
+            out int minY,
+            out int maxY)
+        {
+            // --- Reject a locked or empty payload, then clip to the screen and the nearby radius.
+
+            minX = maxX = minY = maxY = 0;
+            if (proj.IsLocked || !proj.HasPayload || !proj.IsDefined)
+                return false;
+
+            Payload payload = proj.Payload;
+            int w = payload.Width;
+            int h = payload.Height;
+            if (w <= 0 || h <= 0)
+                return false;
+
+            GetVisibleRelativeRange(proj.Area, w, h, out minX, out maxX, out minY, out maxY);
+            ApplyNearbyOnlyClip(proj.Area, w, h, ref minX, ref maxX, ref minY, ref maxY);
+            return minX < maxX && minY < maxY;
+        }
+
         /// <summary>Returns the payload cell when the projection includes that relative coordinate.</summary>
-        private static bool TryGetIncludedCell(Projection proj, Payload payload, Point relative, out PayloadCell cell)
+        internal static bool TryGetIncludedCell(Projection proj, Payload payload, Point relative, out PayloadCell cell)
         {
             // --- Require an included blueprint cell and a non-empty payload cell at the same relative.
 

@@ -18,13 +18,14 @@ using Terraria.UI.Chat;
 using TheArchitectsBlueprintMod.Config;
 using TheArchitectsBlueprintMod.Content.Items;
 using TheArchitectsBlueprintMod.Core;
+using TheArchitectsBlueprintMod.Core.Preview;
 using TheArchitectsBlueprintMod.UI;
+using TheArchitectsBlueprintMod.UI.Style;
 using TheArchitectsBlueprintMod.UI.TmodGUI;
 using TheArchitectsBlueprintMod.UI.TmodGUI.Elements;
 using TheArchitectsBlueprintMod.UI.TmodGUI.Widgets;
 using TheArchitectsBlueprintMod.Utils;
 using static TheArchitectsBlueprintMod.Core.ToolActionManager;
-using TheArchitectsBlueprintMod.UI.Style;
 
 namespace TheArchitectsBlueprintMod.Core.Architect
 {
@@ -32,17 +33,15 @@ namespace TheArchitectsBlueprintMod.Core.Architect
     [Autoload(Side = ModSide.Client)]
     public sealed class ArchitectSystem : ModSystem
     {
-        private const int ToolbarButtonCount = 10;
-        private const int ToolbarPaste = 0;
-        private const int ToolbarReset = 1;
-        private const int ToolbarPinSet = 2;
-        private const int ToolbarIncludeExclude = 3;
-        private const int ToolbarCopyCut = 4;
-        private const int ToolbarManifest = 5;
-        private const int ToolbarPayload = 6;
-        private const int ToolbarMap = 7;
-        private const int ToolbarSettings = 8;
-        private const int ToolbarExit = 9;
+        private const int ToolbarButtonCount = 8;
+        private const int ToolbarCopy = 0;
+        private const int ToolbarPaste = 1;
+        private const int ToolbarReset = 2;
+        private const int ToolbarPinSet = 3;
+        private const int ToolbarIncludeExclude = 4;
+        private const int ToolbarMap = 5;
+        private const int ToolbarSettings = 6;
+        private const int ToolbarExit = 7;
         private const int ToolbarButtonSize = 42;
         private const int ToolbarButtonSpacing = 46;
         private const int ToolbarOriginX = 24;
@@ -55,13 +54,11 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
         private static readonly string[] ToolbarIconPaths =
         [
+            "Content/Icons/Copy",
             "Content/Icons/Paste",
             "Content/Icons/Reset",
             "Content/Icons/PIN",
             "Content/Icons/Include",
-            "Content/Icons/Copy",
-            ManifestIconPath,
-            SearchIconPath,
             "",
             "Content/Icons/settings",
             "Content/Icons/EXIT",
@@ -96,9 +93,6 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
         /// <summary>Remembered INC/EXC side. False is include.</summary>
         private bool _inclusionIsExclude;
-
-        /// <summary>Remembered CPY/CUT side. False is copy. Both sides select copy.</summary>
-        private bool _copyIsCut;
 
         private readonly Dictionary<string, Asset<Texture2D>> _iconAssets = new(StringComparer.OrdinalIgnoreCase);
 
@@ -363,6 +357,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
             UpdateMapDragCapture(Main.LocalPlayer);
             _uiPrevLeftDown = Main.mouseLeft;
+            ProjectionPreviewCache.ProcessPendingBakes();
         }
 
         /// <summary>Claims Camera Mode's fullscreen-map drag gate while a gesture or Architect control is under the cursor.</summary>
@@ -551,79 +546,10 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             SelectedAction = ToolAction.PIN;
             _pinSetIsSet = false;
             _inclusionIsExclude = false;
-            _copyIsCut = false;
             ResetSessionState();
             RequestCloseAllOnMainThread();
             OverlaySystem.ClearCatalog();
             Toolbox.OnWorldUnload();
-        }
-
-        /// <summary>Opens the payload browser for the frontmost blueprint, or closes it when that window is already open.</summary>
-        public static void OpenPayloadBrowser()
-        {
-            // --- An open window closes and stays closed. A missing projection warns instead of opening.
-
-            if (TmodGUI.GetActiveWidget() is TmodPayloadBrowserWidget)
-            {
-                TmodGUI.Close();
-                return;
-            }
-
-            Projection? projection = EnsureProjectionForToolbarAction();
-            if (projection is null)
-            {
-                // A selection that failed to copy already reported its own block reason.
-                if (ModContent.GetInstance<BlueprintSystem>().GetTopmostDefinedSelectionOrProjection() is not Selection)
-                {
-                    Main.NewText(
-                        Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.NoProjectionSelected"),
-                        Color.Orange);
-                }
-
-                return;
-            }
-
-            SoundEngine.PlaySound(SoundID.MenuTick);
-            TmodPayloadBrowserWidget.Open(projection);
-        }
-
-        /// <summary>Prints the paste manifest for the frontmost blueprint into chat.</summary>
-        public static void PrintManifest()
-        {
-            // --- Resolve a projection, then print its material demand list.
-
-            Projection? projection = EnsureProjectionForToolbarAction();
-            if (projection is null)
-                return;
-
-            SoundEngine.PlaySound(SoundID.MenuTick);
-            ManifestPrinter.Print(projection);
-        }
-
-        /// <summary>Toggles cut-from-source on the frontmost projection, capturing from a selection when needed.</summary>
-        public static void ToggleCut()
-        {
-            // --- Resolve a projection, then flip CutSource when the payload allows it.
-
-            // Copy a defined selection into a projection when the overlay is sitting on a selection.
-            Projection? projection = EnsureProjectionForToolbarAction();
-            if (projection is null)
-                return;
-
-            if (!projection.ToggleCut())
-                return;
-
-            SoundEngine.PlaySound(SoundID.MenuTick);
-        }
-
-        /// <summary>True when the copy toolbar slot is remembering the cut side.</summary>
-        internal bool ToolbarCopyCuts => _copyIsCut;
-
-        /// <summary>True when the frontmost defined projection currently clears its source on paste.</summary>
-        internal static bool IsFrontmostCutEnabled()
-        {
-            Blueprint? target = ModContent.GetInstance<BlueprintSystem>().GetTopmostDefinedSelectionOrProjection();
-            return target is Projection { IsDefined: true, CutSource: true };
         }
 
         private void UpdateSession(bool uiClicked)
@@ -747,7 +673,6 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             {
                 ToolbarPinSet when _pinSetIsSet => $"{IconsRoot}/SET",
                 ToolbarIncludeExclude when _inclusionIsExclude => $"{IconsRoot}/Exclude",
-                ToolbarCopyCut when _copyIsCut => CutIconPath,
                 _ => null
             };
             if (swapped is not null)
@@ -815,7 +740,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
         private void DrawToolbar()
         {
-            // --- Draw each toolbar slot with selection chrome and a disabled overlay when needed.
+            // --- Draw each slot as a blueprint plate, then the icon and a disabled mark.
 
             for (int i = 0; i < ToolbarButtonCount; i++)
             {
@@ -824,20 +749,26 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                 bool enabled = IsToolbarButtonEnabled(i);
                 bool selected = IsToolbarButtonSelected(i);
 
-                Texture2D back = selected
-                    ? TextureAssets.InventoryBack14.Value
-                    : TextureAssets.InventoryBack2.Value;
-
-                Color tint = enabled ? Color.White : Color.Gray;
-                if (!enabled)
-                    tint *= 0.55f;
-
-                Main.spriteBatch.Draw(back, rect, tint);
+                BlueprintButtonChrome.Draw(rect, hovered, selected, enabled);
                 DrawToolbarButtonIcon(i, rect, hovered && enabled);
 
                 if (!enabled)
                     Main.spriteBatch.Draw(TextureAssets.Cd.Value, rect, Color.White * 0.65f);
             }
+        }
+
+        /// <summary>Activates a toolbar slot from a hotbar key when the session owns input.</summary>
+        internal void TryActivateToolbarHotkey(int index)
+        {
+            // --- Ignore the opening frame, then run the same path a toolbar click uses.
+
+            if (!Active || JustActivated || Main.inFancyUI)
+                return;
+
+            if (index < 0 || index >= ToolbarButtonCount || !IsToolbarButtonEnabled(index))
+                return;
+
+            ActivateToolbarButton(index);
         }
 
         private void ActivateToolbarButton(int index)
@@ -848,6 +779,9 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
             switch (index)
             {
+                case ToolbarCopy:
+                    SelectedAction = ToolAction.COPY;
+                    break;
                 case ToolbarPaste:
                     SelectedAction = ToolAction.PASTE;
                     break;
@@ -859,15 +793,6 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                     break;
                 case ToolbarIncludeExclude:
                     SelectRememberedPair(ref _inclusionIsExclude, ToolAction.INCLUDE, ToolAction.EXCLUDE);
-                    break;
-                case ToolbarCopyCut:
-                    SelectCopyOrCut();
-                    break;
-                case ToolbarManifest:
-                    PrintManifest();
-                    break;
-                case ToolbarPayload:
-                    OpenPayloadBrowser();
                     break;
                 case ToolbarMap:
                     Main.mapFullscreen = !Main.mapFullscreen;
@@ -897,17 +822,6 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             SelectedAction = alternate ? secondary : primary;
         }
 
-        /// <summary>Selects copy, flipping the remembered cut side when copy is already the active tool.</summary>
-        private void SelectCopyOrCut()
-        {
-            // --- Copy stays the world tool. Cut is applied later, when a copy gesture grabs a blueprint.
-
-            if (SelectedAction == ToolAction.COPY)
-                _copyIsCut = !_copyIsCut;
-
-            SelectedAction = ToolAction.COPY;
-        }
-
         private bool IsToolbarButtonEnabled(int index)
         {
             // --- Camera Mode owns the screen. The map button also follows vanilla's map-disabled rule.
@@ -923,11 +837,11 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
         private bool IsToolbarButtonSelected(int index) => index switch
         {
+            ToolbarCopy => SelectedAction == ToolAction.COPY,
             ToolbarPaste => SelectedAction == ToolAction.PASTE,
             ToolbarReset => SelectedAction == ToolAction.RESET,
             ToolbarPinSet => SelectedAction is ToolAction.PIN or ToolAction.SET,
             ToolbarIncludeExclude => SelectedAction is ToolAction.INCLUDE or ToolAction.EXCLUDE,
-            ToolbarCopyCut => SelectedAction == ToolAction.COPY,
             _ => false
         };
 
@@ -946,6 +860,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
             return index switch
             {
+                ToolbarCopy => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Copy"),
                 ToolbarPaste => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Paste"),
                 ToolbarReset => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Reset"),
                 ToolbarPinSet => Language.GetTextValue(_pinSetIsSet
@@ -954,11 +869,6 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                 ToolbarIncludeExclude => Language.GetTextValue(_inclusionIsExclude
                     ? "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Exclude"
                     : "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Include"),
-                ToolbarCopyCut => Language.GetTextValue(_copyIsCut
-                    ? "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Cut"
-                    : "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Copy"),
-                ToolbarManifest => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.PrintManifest"),
-                ToolbarPayload => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.OpenPayloadBrowser"),
                 ToolbarSettings => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Settings"),
                 ToolbarExit => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Exit"),
                 _ => string.Empty
@@ -996,10 +906,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             if (icon is null)
                 return;
 
-            Color tint = index == ToolbarCopyCut && _copyIsCut
-                ? Palette.ProjectionCutColor
-                : Color.White;
-            Main.spriteBatch.Draw(icon, iconRect, tint * alpha);
+            Main.spriteBatch.Draw(icon, iconRect, Color.White * alpha);
         }
 
         private void UpdateWorldInput()
@@ -1112,32 +1019,6 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             ModContent.GetInstance<SelectionControl>().IsActivelyGesturing(player)
             || ModContent.GetInstance<InclusionControl>().IsActivelyGesturing(player)
             || ModContent.GetInstance<ProjectionControl>().IsActivelyDragging(player);
-
-        private static Projection? EnsureProjectionForToolbarAction()
-        {
-            // --- Reuse the frontmost projection, or copy a defined selection into a new one.
-
-            Blueprint? target = ModContent.GetInstance<BlueprintSystem>().GetTopmostDefinedSelectionOrProjection();
-            if (target is Projection projection && projection.IsDefined)
-                return projection;
-
-            if (target is not Selection selection || !selection.IsDefined)
-                return null;
-
-            Player player = Main.LocalPlayer;
-            if (player is not { active: true } || player.dead)
-                return null;
-
-            BlueprintGuard.RefreshClientGuardMasks(player, skipWhenPasteActive: false);
-
-            if (!BlueprintGuard.TryValidateIncludedTiles(player, selection, out var failure))
-            {
-                BlueprintGuard.NotifyCopyBlocked(failure);
-                return null;
-            }
-
-            return ModContent.GetInstance<ProjectionSystem>().NewProjection(player, selection);
-        }
 
         private static Rectangle GetToolbarButtonRect(int index) =>
             new(ToolbarOriginX + ToolbarButtonSpacing * index, ToolbarOriginY, ToolbarButtonSize, ToolbarButtonSize);

@@ -156,7 +156,7 @@ namespace TheArchitectsBlueprintMod.Content.Items
 					return;
 #if DEBUG
 				case DebugStickAction.RunBlueprintTests:
-					TestCaseRunner.RunAll(new DelegateTestCaseReporter((msg, color) => Main.NewText(msg, color)), player);
+					TestCaseRunner.RunAll(new ChatTestCaseReporter((msg, color) => Main.NewText(msg, color)), player);
 					return;
 #endif
 				default:

@@ -9,7 +9,7 @@ using TheArchitectsBlueprintMod.Core;
 namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
 {
     /// <summary>Validates FromSparse keeps in-bounds cells and drops out-of-bounds placements.</summary>
-    [TestSubject("src/tests/core/payload/test_sparse.cs")]
+    [TestSubject]
     internal sealed class TestFromSparseBounds
     {
         private const string CaseId = "payload_B04";

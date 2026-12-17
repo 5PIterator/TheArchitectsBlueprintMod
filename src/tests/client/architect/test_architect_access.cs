@@ -9,7 +9,7 @@ using TheArchitectsBlueprintMod.Core.Architect;
 namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
 {
     /// <summary>Who may open Architect Mode, and the map cursor while it is closed.</summary>
-    [TestSubject("src/tests/client/architect/test_architect_access.cs")]
+    [TestSubject]
     internal sealed class TestArchitectAccess
     {
         /// <summary>Hand or a permanent unlock allows the GUI.</summary>
@@ -119,22 +119,32 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             // --- UsingMap requires the session. A closed session cannot own the map cursor.
 
             ArchitectSystem architect = ModContent.GetInstance<ArchitectSystem>();
-            if (architect.Active)
+            bool wasActive = architect.Active;
+            if (wasActive)
                 architect.Toggle(on: false);
 
-            if (architect.UsingMap)
+            try
             {
-                reporter.Fail("architect_N04", "Map cursor stayed active while Architect Mode was off.");
-                yield break;
+                if (architect.UsingMap)
+                {
+                    reporter.Fail("architect_N04", "Map cursor stayed active while Architect Mode was off.");
+                    yield break;
+                }
+
+                if (Main.mapFullscreen && architect.TryGetCursorTile(player, out _))
+                {
+                    reporter.Fail("architect_N04", "Fullscreen map returned a cursor tile while Architect Mode was off.");
+                    yield break;
+                }
+
+                reporter.Pass("architect_N04", "Map cursor was unavailable while Architect Mode was off.");
+            }
+            finally
+            {
+                if (wasActive && !architect.Active)
+                    architect.Toggle(on: true);
             }
 
-            if (Main.mapFullscreen && architect.TryGetCursorTile(player, out _))
-            {
-                reporter.Fail("architect_N04", "Fullscreen map returned a cursor tile while Architect Mode was off.");
-                yield break;
-            }
-
-            reporter.Pass("architect_N04", "Map cursor was unavailable while Architect Mode was off.");
             yield break;
         }
 

@@ -60,19 +60,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return false;
         }
 
-        /// <summary>Abandons unless this client is the in-process Host &amp; Play listen host.</summary>
-        public static bool RequireLocalHostClient(string caseTag, ITestCaseReporter reporter)
-        {
-            // --- Listen-host paste uses local ExecutePaste; SP / remote / dedicated must not run this path.
-            if (TileMappingAuthority.IsLocalHostClient())
-                return true;
-
-            reporter.Abandon(
-                caseTag,
-                "Requires Host & Play listen host (not single-player, remote joiner, or dedicated server).");
-            return false;
-        }
-
         /// <summary>Abandons when this role cannot load CompiledMaps from disk for paste lookups.</summary>
         public static bool RequireInteractionMapLoadable(string caseTag, ITestCaseReporter reporter)
         {

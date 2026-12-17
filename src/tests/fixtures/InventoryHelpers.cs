@@ -2,6 +2,7 @@
 #nullable enable
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Terraria;
 using TheArchitectsBlueprintMod.Core;
@@ -11,10 +12,13 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
     /// <summary>Inventory give/remove helpers for paste Case material control.</summary>
     internal static class InventoryHelpers
     {
-        /// <summary>Gives the player stacks of an item type, filling existing stacks then empty slots.</summary>
+        /// <summary>Main inventory slot count (excludes coin and ammo slots).</summary>
+        public const int MainInventorySlotCount = 50;
+
+        /// <summary>Gives the player stacks of an item type in main inventory slots only.</summary>
         public static int GiveItem(Player player, int itemType, int count)
         {
-            // --- Top up matching stacks, then occupy empty slots up to maxStack.
+            // --- Top up matching stacks, then occupy empty main slots up to maxStack.
 
             ArgumentNullException.ThrowIfNull(player);
             if (itemType <= 0 || count <= 0)
@@ -24,8 +28,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             probe.SetDefaults(itemType);
             int maxStack = Math.Max(1, probe.maxStack);
             int given = 0;
+            int slotCount = MainSlotCount(player);
 
-            for (int i = 0; i < player.inventory.Length && given < count; i++)
+            for (int i = 0; i < slotCount && given < count; i++)
             {
                 Item slot = player.inventory[i];
                 if (slot is null || slot.IsAir || slot.type != itemType || slot.stack >= maxStack)
@@ -36,7 +41,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 given += add;
             }
 
-            for (int i = 0; i < player.inventory.Length && given < count; i++)
+            for (int i = 0; i < slotCount && given < count; i++)
             {
                 Item slot = player.inventory[i];
                 if (slot is not null && !slot.IsAir)
@@ -52,17 +57,18 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return given;
         }
 
-        /// <summary>Removes up to <paramref name="count"/> of an item type from the player's inventory.</summary>
+        /// <summary>Removes up to <paramref name="count"/> of an item type from the main inventory.</summary>
         public static int RemoveItem(Player player, int itemType, int count)
         {
-            // --- Walk inventory slots and shrink/clear stacks of the matching type.
+            // --- Walk main inventory slots and shrink/clear stacks of the matching type.
 
             ArgumentNullException.ThrowIfNull(player);
             if (itemType <= 0 || count <= 0)
                 return 0;
 
             int removed = 0;
-            for (int i = 0; i < player.inventory.Length && removed < count; i++)
+            int slotCount = MainSlotCount(player);
+            for (int i = 0; i < slotCount && removed < count; i++)
             {
                 Item slot = player.inventory[i];
                 if (slot is null || slot.IsAir || slot.type != itemType)
@@ -78,16 +84,17 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return removed;
         }
 
-        /// <summary>Counts how many of an item type the player currently holds.</summary>
+        /// <summary>Counts how many of an item type the player currently holds in the main inventory.</summary>
         public static int CountItem(Player player, int itemType)
         {
-            // --- Sum stacks of the matching type across the inventory.
+            // --- Sum stacks of the matching type across main inventory slots.
             ArgumentNullException.ThrowIfNull(player);
             if (itemType <= 0)
                 return 0;
 
             int total = 0;
-            for (int i = 0; i < player.inventory.Length; i++)
+            int slotCount = MainSlotCount(player);
+            for (int i = 0; i < slotCount; i++)
             {
                 Item slot = player.inventory[i];
                 if (slot is not null && !slot.IsAir && slot.type == itemType)
@@ -95,6 +102,113 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             }
 
             return total;
+        }
+
+        /// <summary>Clones type and stack for every main inventory slot.</summary>
+        public static InventorySnapshot SnapshotInventory(Player player)
+        {
+            // --- Capture main slots only; coin and ammo stay untouched by give/remove.
+            ArgumentNullException.ThrowIfNull(player);
+            int slotCount = MainSlotCount(player);
+            var slots = new InventorySlotSnapshot[slotCount];
+            for (int i = 0; i < slotCount; i++)
+            {
+                Item slot = player.inventory[i];
+                if (slot is null || slot.IsAir)
+                    slots[i] = InventorySlotSnapshot.Air;
+                else
+                    slots[i] = new InventorySlotSnapshot(slot.type, slot.stack);
+            }
+
+            return new InventorySnapshot(slots);
+        }
+
+        /// <summary>Writes a prior main-inventory snapshot back onto the player.</summary>
+        public static void RestoreInventory(Player player, InventorySnapshot snapshot)
+        {
+            // --- Replace each main slot with the saved type and stack.
+            ArgumentNullException.ThrowIfNull(player);
+            int slotCount = Math.Min(MainSlotCount(player), snapshot.Slots.Length);
+            for (int i = 0; i < slotCount; i++)
+            {
+                InventorySlotSnapshot saved = snapshot.Slots[i];
+                player.inventory[i] ??= new Item();
+                if (saved.IsAir)
+                {
+                    player.inventory[i].TurnToAir();
+                    continue;
+                }
+
+                player.inventory[i].SetDefaults(saved.Type);
+                player.inventory[i].stack = saved.Stack;
+            }
+        }
+
+        /// <summary>True when the main inventory matches the snapshot type and stack for every slot.</summary>
+        public static bool InventoryEquals(Player player, InventorySnapshot snapshot)
+        {
+            // --- Compare slot-by-slot; a mismatch means a give mutated the inventory.
+            ArgumentNullException.ThrowIfNull(player);
+            int slotCount = Math.Min(MainSlotCount(player), snapshot.Slots.Length);
+            if (slotCount != snapshot.Slots.Length || slotCount != MainSlotCount(player))
+                return false;
+
+            for (int i = 0; i < slotCount; i++)
+            {
+                Item slot = player.inventory[i];
+                InventorySlotSnapshot saved = snapshot.Slots[i];
+                bool air = slot is null || slot.IsAir;
+                if (saved.IsAir)
+                {
+                    if (!air)
+                        return false;
+                    continue;
+                }
+
+                if (air || slot!.type != saved.Type || slot.stack != saved.Stack)
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Overwrites every main inventory slot with a junk item stack.</summary>
+        public static void FillMainInventory(Player player, int itemType, int stackPerSlot = 1)
+        {
+            // --- Occupy every main slot so GiveRequiredItems has no free space or stack room.
+            ArgumentNullException.ThrowIfNull(player);
+            if (itemType <= 0)
+                return;
+
+            int slotCount = MainSlotCount(player);
+            for (int i = 0; i < slotCount; i++)
+            {
+                player.inventory[i] ??= new Item();
+                player.inventory[i].SetDefaults(itemType);
+                player.inventory[i].stack = Math.Max(1, stackPerSlot);
+            }
+        }
+
+        /// <summary>
+        /// Snapshots the inventory, runs <paramref name="body"/>, then restores even when the body fails or cancels.
+        /// </summary>
+        public static IEnumerator RunWithInventoryRestore(Player player, IEnumerator body)
+        {
+            // --- Capture first; restore in finally so cancel and Fail paths leave no leftover stacks.
+
+            ArgumentNullException.ThrowIfNull(player);
+            ArgumentNullException.ThrowIfNull(body);
+            InventorySnapshot snapshot = SnapshotInventory(player);
+            try
+            {
+                while (body.MoveNext())
+                    yield return body.Current;
+            }
+            finally
+            {
+                RestoreInventory(player, snapshot);
+                (body as IDisposable)?.Dispose();
+            }
         }
 
         /// <summary>
@@ -146,6 +260,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
         /// <summary>
         /// Builds the projection paste manifest and gives every missing consumable (and tool) so the paste can succeed.
+        /// Fails before mutating when the main inventory lacks space.
         /// </summary>
         public static bool GiveRequiredItems(
             Player player,
@@ -153,7 +268,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             ITestCaseReporter? reporter = null,
             string? caseTag = null)
         {
-            // --- ManifestBuilder demand → GiveItem for each missing consumable/tool line.
+            // --- Preflight slot need, then ManifestBuilder demand → GiveItem for each missing line.
 
             ArgumentNullException.ThrowIfNull(player);
             ArgumentNullException.ThrowIfNull(projection);
@@ -169,6 +284,20 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             {
                 reporter?.Info(
                     $"{caseTag ?? "inventory"}: manifest has {manifest.Unresolved.Count} unresolved demand line(s); giving resolved entries only.");
+            }
+
+            if (!TryEstimateMissingGiveNeed(player, manifest, out int slotsNeeded, out int freeSlots, out string? estimateError))
+            {
+                reporter?.Fail(caseTag ?? "inventory", estimateError ?? "Could not estimate inventory space.");
+                return false;
+            }
+
+            if (slotsNeeded > freeSlots)
+            {
+                reporter?.Fail(
+                    caseTag ?? "inventory",
+                    $"Player inventory lacks space for required materials (need {slotsNeeded} free slot(s), have {freeSlots}).");
+                return false;
             }
 
             int linesGiven = 0;
@@ -269,6 +398,110 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             reporter?.Info($"{caseTag ?? "inventory"}: stripped required materials from {linesCleared} inventory line(s).");
             return true;
+        }
+
+        /// <summary>Estimates how many new empty main slots a missing-item give needs.</summary>
+        public static bool TryEstimateMissingGiveNeed(
+            Player player,
+            Manifest manifest,
+            out int slotsNeeded,
+            out int freeSlots,
+            out string? error)
+        {
+            // --- Merge missing lines by item id, subtract existing stack room, then count empty slots.
+
+            slotsNeeded = 0;
+            freeSlots = 0;
+            error = null;
+            ArgumentNullException.ThrowIfNull(player);
+            ArgumentNullException.ThrowIfNull(manifest);
+
+            var missing = new Dictionary<int, int>();
+            IReadOnlyList<ManifestEntry> entries = manifest.Entries;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                ManifestEntry entry = entries[i];
+                int consumableNeed = Math.Max(entry.MissingCount, 0);
+                if (consumableNeed > 0 && entry.ConsumableItemId > 0)
+                {
+                    missing.TryGetValue(entry.ConsumableItemId, out int existing);
+                    missing[entry.ConsumableItemId] = existing + consumableNeed;
+                }
+
+                if (entry.HasDistinctTool && entry.ToolMissingCount > 0 && entry.ToolItemId > 0)
+                {
+                    missing.TryGetValue(entry.ToolItemId, out int existingTool);
+                    missing[entry.ToolItemId] = existingTool + entry.ToolMissingCount;
+                }
+            }
+
+            freeSlots = CountEmptyMainSlots(player);
+            foreach (KeyValuePair<int, int> pair in missing)
+            {
+                int itemType = pair.Key;
+                int need = pair.Value;
+                Item probe = new();
+                probe.SetDefaults(itemType);
+                int maxStack = Math.Max(1, probe.maxStack);
+                int stackRoom = CountStackRoom(player, itemType, maxStack);
+                int remaining = Math.Max(0, need - stackRoom);
+                if (remaining > 0)
+                {
+                    int slotsForItem = (remaining + maxStack - 1) / maxStack;
+                    slotsNeeded += slotsForItem;
+                }
+            }
+
+            return true;
+        }
+
+        private static int MainSlotCount(Player player) =>
+            Math.Min(MainInventorySlotCount, player.inventory.Length);
+
+        private static int CountEmptyMainSlots(Player player)
+        {
+            int empty = 0;
+            int slotCount = MainSlotCount(player);
+            for (int i = 0; i < slotCount; i++)
+            {
+                Item slot = player.inventory[i];
+                if (slot is null || slot.IsAir)
+                    empty++;
+            }
+
+            return empty;
+        }
+
+        private static int CountStackRoom(Player player, int itemType, int maxStack)
+        {
+            int room = 0;
+            int slotCount = MainSlotCount(player);
+            for (int i = 0; i < slotCount; i++)
+            {
+                Item slot = player.inventory[i];
+                if (slot is null || slot.IsAir || slot.type != itemType || slot.stack >= maxStack)
+                    continue;
+
+                room += maxStack - slot.stack;
+            }
+
+            return room;
+        }
+
+        /// <summary>Immutable main-inventory snapshot used by Case teardown.</summary>
+        internal readonly struct InventorySnapshot(InventorySlotSnapshot[] slots)
+        {
+            public InventorySlotSnapshot[] Slots { get; } = slots;
+        }
+
+        /// <summary>One main-inventory slot's type and stack.</summary>
+        internal readonly struct InventorySlotSnapshot(int type, int stack)
+        {
+            public static InventorySlotSnapshot Air { get; } = new(0, 0);
+
+            public int Type { get; } = type;
+            public int Stack { get; } = stack;
+            public bool IsAir => Type <= 0 || Stack <= 0;
         }
     }
 }

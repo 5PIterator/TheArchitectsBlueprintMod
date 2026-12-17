@@ -181,6 +181,58 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             onComplete(false, $"Timed out waiting for Rejected/{expectedReason} ACK.");
         }
 
+        /// <summary>
+        /// Pastes <paramref name="passes"/> times, diffs the target against <paramref name="expected"/> after each pass,
+        /// then clears the paste area. Caller still owns projection cleanup and world-cell restore.
+        /// </summary>
+        internal static IEnumerator RunPasteMatchPassesThenTeardown(
+            Core.Projection projection,
+            Payload expected,
+            ITestCaseReporter reporter,
+            string caseTag,
+            int passes,
+            Action<bool, string?> onComplete)
+        {
+            // --- Shared place → diff → teardown sequence for SP and MP second-paste cases.
+
+            if (passes < 1)
+                passes = 1;
+
+            for (int pass = 0; pass < passes; pass++)
+            {
+                bool ok = false;
+                string? error = null;
+                IEnumerator paste = RunPasteAndAwait(projection, reporter, caseTag, (success, err) =>
+                {
+                    ok = success;
+                    error = err;
+                });
+                while (paste.MoveNext())
+                    yield return paste.Current;
+
+                if (!ok)
+                {
+                    onComplete(false, error ?? $"Paste pass {pass + 1} failed.");
+                    yield break;
+                }
+
+                Payload actual = Payload.FromWorld(projection.TargetArea);
+                if (!PayloadAssert.TryMatch(caseTag, reporter, expected, actual, projection.TargetArea))
+                {
+                    // TryMatch already reported Fail.
+                    onComplete(false, null);
+                    yield break;
+                }
+            }
+
+            IEnumerator teardown = TeardownPasteArea(
+                projection, expected.Width, expected.Height, reporter, caseTag);
+            while (teardown.MoveNext())
+                yield return teardown.Current;
+
+            onComplete(true, null);
+        }
+
         /// <summary>Pastes an empty payload over the projection target to restore air after a Case.</summary>
         internal static IEnumerator TeardownPasteArea(
             Projection projection,

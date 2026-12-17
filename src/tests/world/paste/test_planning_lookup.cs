@@ -17,7 +17,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
     /// <summary>
     /// Times PastePlanningLookup.Build and a full Identify sweep on the modular layer fixture.
     /// </summary>
-    [TestSubject("src/tests/world/paste/test_planning_lookup.cs")]
+    [TestSubject]
     internal sealed class TestPlanningLookupBudget
     {
         private const string FixtureFileName = "TABModularTest.tab";

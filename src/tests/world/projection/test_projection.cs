@@ -2,6 +2,7 @@
 #nullable enable
 
 using System.Collections;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
@@ -11,7 +12,7 @@ using TheArchitectsBlueprintMod.Debug;
 namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
 {
     /// <summary>NewProjection from a selection produces a matching payload size.</summary>
-    [TestSubject("src/tests/world/projection/test_projection.cs")]
+    [TestSubject]
     internal sealed class TestCreateFromSelection
     {
         private const string CaseId = "projection_P01";
@@ -23,6 +24,22 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
         {
             // --- Build a 2x2 selection, NewProjection with copy, assert payload size, then remove.
 
+            return ProjectionCaseWorkflow.WithClearedState(player, reporter, CaseId, Body(player, reporter));
+        }
+
+        /// <summary>Copying a 1×1 selection is the smallest successful copy.</summary>
+        [Boundary]
+        [CaseTag("projection_B08")]
+        [Scenario("NewProjection copies a 1x1 selection")]
+        public IEnumerator test_one_by_one_copy(Player player, ITestCaseReporter reporter)
+        {
+            // --- One tile is the edge of a successful world copy.
+
+            return ProjectionCaseWorkflow.WithClearedState(player, reporter, "projection_B08", OneBody(player, reporter));
+        }
+
+        private static IEnumerator Body(Player player, ITestCaseReporter reporter)
+        {
             SelectionSystem selectionSystem = ModContent.GetInstance<SelectionSystem>();
             ProjectionSystem projectionSystem = ModContent.GetInstance<ProjectionSystem>();
             Point origin = TestChamberSystem.Instance.SubjectOrigin(2, 2);
@@ -40,7 +57,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
             if (projection is null || !projection.IsDefined)
             {
                 reporter.Fail(CaseId, "NewProjection failed.");
-                selectionSystem.ClearSelection(player);
                 yield break;
             }
 
@@ -49,20 +65,42 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
                 reporter.Fail(
                     CaseId,
                     $"Expected payload 2x2, got {(projection.HasPayload ? $"{projection.Payload.Width}x{projection.Payload.Height}" : "none")}.");
-                projectionSystem.RemoveProjection(projection);
-                selectionSystem.ClearSelection(player);
                 yield break;
             }
 
-            projectionSystem.RemoveProjection(projection);
-            selectionSystem.ClearSelection(player);
             reporter.Pass(CaseId, "NewProjection copied a 2x2 payload.");
+            yield break;
+        }
+
+        private static IEnumerator OneBody(Player player, ITestCaseReporter reporter)
+        {
+            SelectionSystem selectionSystem = ModContent.GetInstance<SelectionSystem>();
+            ProjectionSystem projectionSystem = ModContent.GetInstance<ProjectionSystem>();
+            Point origin = TestChamberSystem.Instance.SubjectOrigin(1, 1);
+            selectionSystem.NewSelection(player);
+            selectionSystem.SetPoints(player, origin, origin);
+            Core.Selection selection = selectionSystem.GetSelection();
+            if (selection is not { IsDefined: true })
+            {
+                reporter.Fail("projection_B08", "Selection was not defined.");
+                yield break;
+            }
+
+            Core.Projection? projection = projectionSystem.NewProjection(player, selection, copyWorldPayload: true);
+            if (projection is null || !projection.IsDefined || !projection.HasPayload
+                || projection.Payload.Width != 1 || projection.Payload.Height != 1)
+            {
+                reporter.Fail("projection_B08", "1x1 NewProjection did not produce a 1x1 payload.");
+                yield break;
+            }
+
+            reporter.Pass("projection_B08", "NewProjection copied a 1x1 payload.");
             yield break;
         }
     }
 
     /// <summary>SetCut toggles CutSource; clearing the payload forces it off.</summary>
-    [TestSubject("src/tests/world/projection/test_projection.cs")]
+    [TestSubject]
     internal sealed class TestCutSource
     {
         private const string CaseId = "projection_P02";
@@ -74,41 +112,32 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
         {
             // --- Create a projection with payload, toggle cut on/off, clear payload, assert cut off.
 
-            SelectionSystem selectionSystem = ModContent.GetInstance<SelectionSystem>();
-            ProjectionSystem projectionSystem = ModContent.GetInstance<ProjectionSystem>();
-            Point origin = TestChamberSystem.Instance.SubjectOrigin(1, 1);
+            return ProjectionCaseWorkflow.WithClearedState(player, reporter, CaseId, Body(player, reporter));
+        }
 
-            selectionSystem.NewSelection(player);
-            selectionSystem.SetPoints(player, origin, origin);
-            Core.Selection selection = selectionSystem.GetSelection();
-            if (selection is null || !selection.IsDefined)
+        /// <summary>ToggleCut with no projection does nothing.</summary>
+        [Negative]
+        [CaseTag("projection_N09")]
+        [Scenario("ToggleCut with no projection refuses")]
+        public IEnumerator test_cut_without_projection_refuses(Player player, ITestCaseReporter reporter)
+        {
+            // --- Clear first so TryEnsureProjection cannot find a frontmost projection.
+
+            return ProjectionCaseWorkflow.WithClearedState(player, reporter, "projection_N09", NoProjectionBody(player, reporter));
+        }
+
+        private static IEnumerator Body(Player player, ITestCaseReporter reporter)
+        {
+            if (!TestMoveToSameOrigin.TryStone(player, out Core.Projection? projection, out string? error) || projection is null)
             {
-                reporter.Fail(CaseId, "Selection was not defined.");
+                reporter.Fail(CaseId, error ?? "Projection setup failed.");
                 yield break;
             }
 
-            if (!PayloadCellFixture.TryCreateStonePayload(out Payload stone, out _, out string? cellError))
-            {
-                reporter.Fail(CaseId, cellError ?? "Stone cell build failed.");
-                selectionSystem.ClearSelection(player);
-                yield break;
-            }
-
-            Core.Projection? projection = projectionSystem.NewProjection(player, selection, copyWorldPayload: false);
-            if (projection is null)
-            {
-                reporter.Fail(CaseId, "NewProjection failed.");
-                selectionSystem.ClearSelection(player);
-                yield break;
-            }
-
-            projection.SetPayload(stone);
             projection.SetCut(true);
             if (!projection.CutSource)
             {
                 reporter.Fail(CaseId, "SetCut(true) did not enable CutSource.");
-                projectionSystem.RemoveProjection(projection);
-                selectionSystem.ClearSelection(player);
                 yield break;
             }
 
@@ -116,8 +145,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
             if (projection.CutSource)
             {
                 reporter.Fail(CaseId, "SetCut(false) did not disable CutSource.");
-                projectionSystem.RemoveProjection(projection);
-                selectionSystem.ClearSelection(player);
                 yield break;
             }
 
@@ -126,20 +153,39 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
             if (projection.CutSource)
             {
                 reporter.Fail(CaseId, "Empty payload left CutSource enabled.");
-                projectionSystem.RemoveProjection(projection);
-                selectionSystem.ClearSelection(player);
                 yield break;
             }
 
-            projectionSystem.RemoveProjection(projection);
-            selectionSystem.ClearSelection(player);
             reporter.Pass(CaseId, "SetCut toggled and empty payload forced CutSource off.");
+            yield break;
+        }
+
+        private static IEnumerator NoProjectionBody(Player player, ITestCaseReporter reporter)
+        {
+            ProjectionCaseWorkflow.Clear(player);
+            BlueprintCommands.ToggleCut();
+            if (BlueprintCommands.IsFrontmostCutEnabled())
+            {
+                reporter.Fail("projection_N09", "ToggleCut enabled cut with no projection.");
+                yield break;
+            }
+
+            foreach (Core.Projection existing in ModContent.GetInstance<BlueprintSystem>().GetProjections())
+            {
+                if (existing.IsDefined)
+                {
+                    reporter.Fail("projection_N09", "ToggleCut created a projection.");
+                    yield break;
+                }
+            }
+
+            reporter.Pass("projection_N09", "ToggleCut with no projection was refused.");
             yield break;
         }
     }
 
     /// <summary>MoveTo changes the target origin and leaves relative payload cells unchanged.</summary>
-    [TestSubject("src/tests/world/projection/test_projection.cs")]
+    [TestSubject]
     internal sealed class TestMoveOrigin
     {
         private const string CaseId = "projection_P03";
@@ -151,36 +197,30 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
         {
             // --- Set a stone payload, MoveTo a new origin, assert target moved and relative cell remains.
 
-            SelectionSystem selectionSystem = ModContent.GetInstance<SelectionSystem>();
-            ProjectionSystem projectionSystem = ModContent.GetInstance<ProjectionSystem>();
-            Point origin = TestChamberSystem.Instance.SubjectOrigin(1, 1);
+            return ProjectionCaseWorkflow.WithClearedState(player, reporter, CaseId, Body(player, reporter));
+        }
 
-            selectionSystem.NewSelection(player);
-            selectionSystem.SetPoints(player, origin, origin);
-            Core.Selection selection = selectionSystem.GetSelection();
-            if (selection is null || !selection.IsDefined)
+        /// <summary>MoveTo on a removed projection does not re-register it.</summary>
+        [Negative]
+        [CaseTag("projection_N10")]
+        [Scenario("MoveTo with no projection refuses")]
+        public IEnumerator test_move_without_projection_refuses(Player player, ITestCaseReporter reporter)
+        {
+            // --- Remove first so MoveTo sees !IsDefined and returns without re-adding.
+
+            return ProjectionCaseWorkflow.WithClearedState(player, reporter, "projection_N10", RemovedBody(player, reporter));
+        }
+
+        private static IEnumerator Body(Player player, ITestCaseReporter reporter)
+        {
+            if (!TestMoveToSameOrigin.TryStone(player, out Core.Projection? projection, out string? error) || projection is null)
             {
-                reporter.Fail(CaseId, "Selection was not defined.");
+                reporter.Fail(CaseId, error ?? "Projection setup failed.");
                 yield break;
             }
 
-            if (!PayloadCellFixture.TryCreateStonePayload(out Payload stone, out _, out string? cellError))
-            {
-                reporter.Fail(CaseId, cellError ?? "Stone cell build failed.");
-                selectionSystem.ClearSelection(player);
-                yield break;
-            }
-
-            Core.Projection? projection = projectionSystem.NewProjection(player, selection, copyWorldPayload: false);
-            if (projection is null)
-            {
-                reporter.Fail(CaseId, "NewProjection failed.");
-                selectionSystem.ClearSelection(player);
-                yield break;
-            }
-
-            projection.SetPayload(stone);
             Payload before = Payload.FromClone(projection.Payload);
+            Point origin = new(projection.TargetArea.X, projection.TargetArea.Y);
             Point newOrigin = new(origin.X + 5, origin.Y + 2);
             projection.MoveTo(newOrigin);
 
@@ -189,27 +229,44 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
                 reporter.Fail(
                     CaseId,
                     $"Expected target ({newOrigin.X},{newOrigin.Y}), got ({projection.TargetArea.X},{projection.TargetArea.Y}).");
-                projectionSystem.RemoveProjection(projection);
-                selectionSystem.ClearSelection(player);
                 yield break;
             }
 
             if (!PayloadAssert.TryMatch(CaseId, reporter, before, projection.Payload, projection.TargetArea))
+                yield break;
+
+            reporter.Pass(CaseId, "MoveTo relocated the target and preserved relative payload cells.");
+            yield break;
+        }
+
+        private static IEnumerator RemovedBody(Player player, ITestCaseReporter reporter)
+        {
+            if (!TestMoveToSameOrigin.TryStone(player, out Core.Projection? projection, out string? error) || projection is null)
             {
-                projectionSystem.RemoveProjection(projection);
-                selectionSystem.ClearSelection(player);
+                reporter.Fail("projection_N10", error ?? "Projection setup failed.");
                 yield break;
             }
 
-            projectionSystem.RemoveProjection(projection);
-            selectionSystem.ClearSelection(player);
-            reporter.Pass(CaseId, "MoveTo relocated the target and preserved relative payload cells.");
+            int id = projection.Id;
+            Point elsewhere = new(projection.TargetArea.X + 8, projection.TargetArea.Y + 4);
+            ModContent.GetInstance<ProjectionSystem>().RemoveProjection(projection);
+            projection.MoveTo(elsewhere);
+            foreach (Core.Projection existing in ModContent.GetInstance<BlueprintSystem>().GetProjections())
+            {
+                if (existing.Id == id || (existing.TargetArea.X == elsewhere.X && existing.TargetArea.Y == elsewhere.Y))
+                {
+                    reporter.Fail("projection_N10", "MoveTo after remove left a registered projection.");
+                    yield break;
+                }
+            }
+
+            reporter.Pass("projection_N10", "MoveTo after remove was refused.");
             yield break;
         }
     }
 
     /// <summary>MoveTo the origin the projection already occupies.</summary>
-    [TestSubject("src/tests/world/projection/test_projection.cs")]
+    [TestSubject]
     internal sealed class TestMoveToSameOrigin
     {
         /// <summary>MoveTo the current origin leaves the target and payload unchanged.</summary>
@@ -220,35 +277,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
         {
             // --- A zero move is the edge of MoveTo.
 
-            if (!TryStone(player, out Core.Projection? projection, out string? error) || projection is null)
-            {
-                reporter.Fail("projection_B04", error ?? "Projection setup failed.");
-                yield break;
-            }
-
-            ProjectionSystem projectionSystem = ModContent.GetInstance<ProjectionSystem>();
-            Point origin = new(projection.TargetArea.X, projection.TargetArea.Y);
-            Payload before = Payload.FromClone(projection.Payload);
-            projection.MoveTo(origin);
-            if (projection.TargetArea.X != origin.X || projection.TargetArea.Y != origin.Y)
-            {
-                reporter.Fail("projection_B04", "MoveTo the current origin changed the target.");
-                projectionSystem.RemoveProjection(projection);
-                ModContent.GetInstance<SelectionSystem>().ClearSelection(player);
-                yield break;
-            }
-
-            if (!PayloadAssert.TryMatch("projection_B04", reporter, before, projection.Payload, projection.TargetArea))
-            {
-                projectionSystem.RemoveProjection(projection);
-                ModContent.GetInstance<SelectionSystem>().ClearSelection(player);
-                yield break;
-            }
-
-            projectionSystem.RemoveProjection(projection);
-            ModContent.GetInstance<SelectionSystem>().ClearSelection(player);
-            reporter.Pass("projection_B04", "MoveTo the current origin kept the payload.");
-            yield break;
+            return ProjectionCaseWorkflow.WithClearedState(player, reporter, "projection_B04", Body(player, reporter));
         }
 
         /// <summary>Builds a 1×1 stone projection at the chamber projection origin.</summary>
@@ -287,10 +316,34 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
             projection.SetPayload(stone);
             return true;
         }
+
+        private static IEnumerator Body(Player player, ITestCaseReporter reporter)
+        {
+            if (!TryStone(player, out Core.Projection? projection, out string? error) || projection is null)
+            {
+                reporter.Fail("projection_B04", error ?? "Projection setup failed.");
+                yield break;
+            }
+
+            Point origin = new(projection.TargetArea.X, projection.TargetArea.Y);
+            Payload before = Payload.FromClone(projection.Payload);
+            projection.MoveTo(origin);
+            if (projection.TargetArea.X != origin.X || projection.TargetArea.Y != origin.Y)
+            {
+                reporter.Fail("projection_B04", "MoveTo the current origin changed the target.");
+                yield break;
+            }
+
+            if (!PayloadAssert.TryMatch("projection_B04", reporter, before, projection.Payload, projection.TargetArea))
+                yield break;
+
+            reporter.Pass("projection_B04", "MoveTo the current origin kept the payload.");
+            yield break;
+        }
     }
 
     /// <summary>Copy refuses when nothing is selected.</summary>
-    [TestSubject("src/tests/world/projection/test_projection.cs")]
+    [TestSubject]
     internal sealed class TestCopyWithoutSelection
     {
         /// <summary>NewProjection at a cursor with no selection returns no projection.</summary>
@@ -301,15 +354,18 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
         {
             // --- Clear first so a leftover selection cannot satisfy the copy.
 
-            SelectionSystem selectionSystem = ModContent.GetInstance<SelectionSystem>();
-            selectionSystem.ClearSelection(player);
+            return ProjectionCaseWorkflow.WithClearedState(player, reporter, "projection_N05", Body(player, reporter));
+        }
+
+        private static IEnumerator Body(Player player, ITestCaseReporter reporter)
+        {
+            ModContent.GetInstance<SelectionSystem>().ClearSelection(player);
             Core.Projection? created = ModContent.GetInstance<ProjectionSystem>().NewProjection(
                 player,
                 TestChamberSystem.Instance.SubjectOrigin(1, 1));
             if (created is not null)
             {
                 reporter.Fail("projection_N05", "NewProjection created a projection without a selection.");
-                ModContent.GetInstance<ProjectionSystem>().RemoveProjection(created);
                 yield break;
             }
 
@@ -319,7 +375,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
     }
 
     /// <summary>Cut and remove leave a stable projection state when repeated.</summary>
-    [TestSubject("src/tests/world/projection/test_projection.cs")]
+    [TestSubject]
     internal sealed class TestProjectionInvariants
     {
         /// <summary>Two cut toggles return CutSource to its starting value.</summary>
@@ -330,6 +386,22 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
         {
             // --- Start from cut off, which is how NewProjection is created.
 
+            return ProjectionCaseWorkflow.WithClearedState(player, reporter, "projection_O06", CutBody(player, reporter));
+        }
+
+        /// <summary>Removing a projection twice leaves it absent.</summary>
+        [Other]
+        [CaseTag("projection_O07")]
+        [Scenario("Removing a projection twice leaves it absent")]
+        public IEnumerator test_remove_twice_stays_absent(Player player, ITestCaseReporter reporter)
+        {
+            // --- The second remove must not bring the projection back.
+
+            return ProjectionCaseWorkflow.WithClearedState(player, reporter, "projection_O07", RemoveBody(player, reporter));
+        }
+
+        private static IEnumerator CutBody(Player player, ITestCaseReporter reporter)
+        {
             if (!TestMoveToSameOrigin.TryStone(player, out Core.Projection? projection, out string? error) || projection is null)
             {
                 reporter.Fail("projection_O06", error ?? "Projection setup failed.");
@@ -342,23 +414,15 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
             if (projection.CutSource != start)
             {
                 reporter.Fail("projection_O06", "Two cut toggles did not return to the start.");
-                Cleanup(player, projection);
                 yield break;
             }
 
-            Cleanup(player, projection);
             reporter.Pass("projection_O06", "Cut toggled twice returned to the start.");
             yield break;
         }
 
-        /// <summary>Removing a projection twice leaves it absent.</summary>
-        [Other]
-        [CaseTag("projection_O07")]
-        [Scenario("Removing a projection twice leaves it absent")]
-        public IEnumerator test_remove_twice_stays_absent(Player player, ITestCaseReporter reporter)
+        private static IEnumerator RemoveBody(Player player, ITestCaseReporter reporter)
         {
-            // --- The second remove must not bring the projection back.
-
             if (!TestMoveToSameOrigin.TryStone(player, out Core.Projection? projection, out string? error) || projection is null)
             {
                 reporter.Fail("projection_O07", error ?? "Projection setup failed.");
@@ -378,16 +442,42 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ProjectionTests
                 }
             }
 
-            ModContent.GetInstance<SelectionSystem>().ClearSelection(player);
             reporter.Pass("projection_O07", "Projection stayed absent after two removes.");
             yield break;
         }
+    }
 
-        /// <summary>Removes the projection and clears the selection.</summary>
-        private static void Cleanup(Player player, Core.Projection projection)
+    /// <summary>Clears selection and projections around a body so Fail paths cannot leak state.</summary>
+    file static class ProjectionCaseWorkflow
+    {
+        public static IEnumerator WithClearedState(
+            Player player,
+            ITestCaseReporter reporter,
+            string caseTag,
+            IEnumerator body)
         {
-            // --- Both objects are created together by the stone helper.
-            ModContent.GetInstance<ProjectionSystem>().RemoveProjection(projection);
+            // --- Forward and teardown both clear. The body may remove earlier for its own asserts.
+
+            return Workflow.Run(
+                reporter,
+                caseTag,
+                body,
+                forward: () => Clear(player),
+                teardown: () => Clear(player));
+        }
+
+        public static void Clear(Player player)
+        {
+            // --- Drop every projection, then the selection.
+
+            ProjectionSystem projectionSystem = ModContent.GetInstance<ProjectionSystem>();
+            foreach (Core.Projection projection in ModContent.GetInstance<BlueprintSystem>().GetProjections().ToList())
+            {
+                if (projection.IsLocked)
+                    projection.Unlock();
+                projectionSystem.RemoveProjection(projection);
+            }
+
             ModContent.GetInstance<SelectionSystem>().ClearSelection(player);
         }
     }

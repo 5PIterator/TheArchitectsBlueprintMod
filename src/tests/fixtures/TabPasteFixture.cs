@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -43,6 +44,30 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 yield break;
             }
 
+            IEnumerator runFile = RunWithPayload(
+                player,
+                reporter,
+                caseTag,
+                source,
+                info.ModsLoaded,
+                passMessage,
+                sourceLabel: fixturePath);
+            while (runFile.MoveNext())
+                yield return runFile.Current;
+        }
+
+        /// <summary>Join with an in-memory payload: chamber, materials (restored), paste, diff, teardown.</summary>
+        public static IEnumerator RunWithPayload(
+            Player player,
+            ITestCaseReporter reporter,
+            string caseTag,
+            Payload source,
+            IReadOnlyList<string>? modsLoaded,
+            string passMessage,
+            string? sourceLabel = null)
+        {
+            // --- Validate the payload, pack a chamber, then stock/paste with inventory restore.
+
             if (!source.IsDefined)
             {
                 reporter.Fail(caseTag, "Fixture payload is not defined.");
@@ -60,7 +85,15 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             Chamber payload = stack.Push(source.Width, source.Height, SupportSide.Bottom, supportTile: TileID.ObsidianBrick);
             Rectangle area = payload.Subject;
 
-            IEnumerator body = RunWithProjection(player, reporter, caseTag, fixturePath, source, info, area, passMessage);
+            IEnumerator body = RunWithProjection(
+                player,
+                reporter,
+                caseTag,
+                source,
+                modsLoaded,
+                area,
+                passMessage,
+                sourceLabel ?? $"{source.Width}x{source.Height}");
             IEnumerator? run = null;
             try
             {
@@ -81,11 +114,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             Player player,
             ITestCaseReporter reporter,
             string caseTag,
-            string fixturePath,
             Payload source,
-            PayloadDocumentInfo info,
+            IReadOnlyList<string>? modsLoaded,
             Rectangle area,
-            string passMessage)
+            string passMessage,
+            string sourceLabel)
         {
             // --- Projection on the payload chamber → SetPayload → materials → paste+diff+teardown.
 
@@ -101,7 +134,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 yield break;
             }
 
-            projection.SetPayload(source, info.ModsLoaded);
+            projection.SetPayload(source, modsLoaded);
             if (!projection.HasPayload)
             {
                 reporter.Fail(caseTag, "Projection payload is not defined after fixture load.");
@@ -111,7 +144,25 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             Payload expected = Payload.FromClone(projection.Payload);
             reporter.Info(
-                $"{caseTag}: fixture loaded from {fixturePath} ({expected.Width}x{expected.Height}, sparse={expected.Entries.Count}).");
+                $"{caseTag}: fixture loaded from {sourceLabel} ({expected.Width}x{expected.Height}, sparse={expected.Entries.Count}).");
+
+            IEnumerator materials = InventoryHelpers.RunWithInventoryRestore(
+                player,
+                GivePasteAndTeardown(player, projection, expected, caseTag, reporter, passMessage));
+            while (materials.MoveNext())
+                yield return materials.Current;
+        }
+
+        /// <summary>Gives materials, pastes, diffs, and tears down; inventory restore wraps the caller.</summary>
+        private static IEnumerator GivePasteAndTeardown(
+            Player player,
+            Core.Projection projection,
+            Payload expected,
+            string caseTag,
+            ITestCaseReporter reporter,
+            string passMessage)
+        {
+            // --- Fail closed on space; otherwise paste and clear the projection/world cells.
 
             if (!InventoryHelpers.GiveRequiredItems(player, projection, reporter, caseTag))
             {

@@ -75,13 +75,28 @@ ChamberOrigin → ProjectionOriginReady ┬→ copy (copy world)
 - **Category:** other
 - **Trigger:** `/tab.test run projection_O07`
 
+### projection_B08 — NewProjection copies a 1x1 selection
+
+- **Category:** boundary
+- **Trigger:** `/tab.test run projection_B08`
+
+### projection_N09 — ToggleCut with no projection refuses
+
+- **Category:** negative
+- **Trigger:** `/tab.test run projection_N09`
+
+### projection_N10 — MoveTo with no projection refuses
+
+- **Category:** negative
+- **Trigger:** `/tab.test run projection_N10`
+
 ## Coverage matrix
 
 | Behavior | Positive | Boundary | Negative | Other |
 |----------|----------|----------|----------|-------|
-| Copy | projection_P01 | — | projection_N05 | — |
-| Cut flag | projection_P02 | — | — | projection_O06 |
-| MoveTo | projection_P03 | projection_B04 | — | — |
+| Copy | projection_P01 | projection_B08 | projection_N05 | — |
+| Cut flag | projection_P02 | — | projection_N09 | projection_O06 |
+| MoveTo | projection_P03 | projection_B04 | projection_N10 | — |
 | Remove | — | — | — | projection_O07 |
 
 ## Runbook

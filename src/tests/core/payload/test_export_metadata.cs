@@ -13,7 +13,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
     /// Desired: export modsLoaded tracks content-owning mods only (vanilla stone → none).
     /// Fails while CreateExportMetadata still dumps the full session mod list.
     /// </summary>
-    [TestSubject("src/tests/core/payload/test_export_metadata.cs")]
+    [TestSubject]
     internal sealed class TestVanillaExportMods
     {
         private const string CaseId = "payload_R09";

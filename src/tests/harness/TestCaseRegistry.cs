@@ -26,6 +26,10 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             @"^test_[a-z0-9_]+$",
             RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
+        private static readonly Regex TagLetterPattern = new(
+            @"_(?<letter>[PNBO])\d+$",
+            RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
         private static readonly IReadOnlyList<ITestCase> _cases = Discover();
 
         public static IReadOnlyList<ITestCase> Cases => _cases;
@@ -139,6 +143,13 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
                 if (categoryError is not null || tag is null || scenario is null || signatureError is not null || ctor is null)
                     continue;
+
+                string? letterError = DescribeTagLetterMismatch(tag.Tag, categoryType);
+                if (letterError is not null)
+                {
+                    errors.Add($"{label} {letterError}");
+                    continue;
+                }
 
                 string nodeId = $"{subject.Path.Replace('\\', '/')}::{type.Name}::{method.Name}";
                 if (partitions.Length == 0)
@@ -256,6 +267,31 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 ? "needs exactly one of [Positive], [Boundary], [Negative], or [Other]."
                 : "has more than one category attribute.";
             return false;
+        }
+
+        /// <summary>When the tag ends in _P/_N/_B/_O plus digits, requires the letter to match the category.</summary>
+        private static string? DescribeTagLetterMismatch(string tag, TestCaseType category)
+        {
+            // --- Legacy F/R tags are left unchecked. New P/N/B/O letters must agree with the attribute.
+
+            Match match = TagLetterPattern.Match(tag);
+            if (!match.Success)
+                return null;
+
+            char letter = match.Groups["letter"].Value[0];
+            char expected = category switch
+            {
+                TestCaseType.Positive => 'P',
+                TestCaseType.Negative => 'N',
+                TestCaseType.Boundary => 'B',
+                TestCaseType.Other => 'O',
+                _ => '\0',
+            };
+
+            if (letter == expected)
+                return null;
+
+            return $"Case Tag letter '{letter}' does not match category {category} (expected '{expected}').";
         }
 
         /// <summary>Checks that the method parameters match a plain outcome or a partitioned one.</summary>

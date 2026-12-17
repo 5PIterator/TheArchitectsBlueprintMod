@@ -130,15 +130,15 @@ Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Archite
 
 **Entry:** Equip-page tab (inventory open) or the Toggle Architect Mode key (default F5) when `ArchitectModePlayer.CanAccessArchitectGui` is true (Hand equipped or Blueprint unlock). The session stops the interface walk, so the inventory, fancy UI, and modded UI stay open in state and are only hidden. F5 closes Camera Mode and opens Architect Mode; the camera key closes Architect Mode so Camera Mode can open on that draw. Esc or the inventory key leaves the session and does not collapse the inventory. The same keybind also exits. The tab hides itself while the session is open.
 
-**Toolbar:** payload browser, print manifest, PIN, SET, Include/Exclude toggle, fullscreen map, COPY, PASTE, CUT toggle, exit. The map button uses Camera Mode's slot, icons, and tooltips. RESET is not a toolbar slot (right-click still cancels/resets per the selected action).
+**Toolbar:** COPY, PASTE, RESET, PIN/SET toggle, Include/Exclude toggle, fullscreen map, Settings (`ClientPasteConfig`), exit. The map button uses Camera Mode's slot, icons, and tooltips. World tool clicks select `ToolAction` and feed mouse edges through `ToolActionManager.Handle` (same path as held sticks/wands).
 
 **Map:** The toolbar map button toggles the fullscreen map the same way Camera Mode does, and the vanilla map key still works. Tool use on that map runs only while Architect Mode is active. Left-drag pans unless a selection, inclusion, or projection gesture is in progress, or the pointer is on the toolbar or a TmodGUI window. Map overlays draw during the session only. Held items do not edit on the map.
 
-**World toolbox** (`ProjectionToolboxControl`, hosted by `ArchitectSystem`): payload browser + print manifest + CUT toggle on the frontmost defined selection or projection. Hidden during Architect Mode and on the map.
+**World toolbox** (`ProjectionToolboxControl`, hosted by `ArchitectSystem`): payload browser + print manifest + CUT toggle on the frontmost defined selection or projection via `BlueprintCommands`. Visible during Architect Mode in the world; hidden on the fullscreen map.
 
 ## Temporary implementation (current build)
 
-- **CUT** player toggle is the Architect Mode toolbar, world toolbox, and Debug Stick (plus `EnableCutPasteProcess` as a paste-policy debug override).
+- **CUT** player toggle is the world toolbox (`BlueprintCommands`) and Debug Stick (plus `EnableCutPasteProcess` as a paste-policy debug override).
 - **Panic button:** client config `Architect Mode` → *Clear permanent Architect Mode unlock* (one-shot; save while in a world) clears accidental permanent unlocks from the Blueprint item.
 
 ## Notes / future optimizations

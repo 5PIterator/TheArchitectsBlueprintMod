@@ -58,7 +58,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 return;
 
             _cases = [];
-            if (!TryResolvePath(out string path))
+            if (!TestSourcePaths.TryFind(Path.Combine("support", "case_catalogue.json"), out string path))
                 return;
 
             try
@@ -85,40 +85,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 _cases = [];
                 throw new InvalidOperationException($"Could not read case catalogue at {path}.", ex);
             }
-        }
-
-        /// <summary>Finds src/tests/support/case_catalogue.json by walking up from the assembly, then ModSources.</summary>
-        private static bool TryResolvePath(out string fullPath)
-        {
-            // --- Same two roots the payload fixtures use.
-
-            const string relative = "case_catalogue.json";
-            string? dir = Path.GetDirectoryName(typeof(CaseCatalogue).Assembly.Location);
-            while (!string.IsNullOrEmpty(dir))
-            {
-                string candidate = Path.Combine(dir, "src", "tests", "support", relative);
-                if (File.Exists(candidate))
-                {
-                    fullPath = candidate;
-                    return true;
-                }
-
-                dir = Path.GetDirectoryName(dir);
-            }
-
-            string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            fullPath = Path.Combine(
-                documents,
-                "My Games",
-                "Terraria",
-                "tModLoader",
-                "ModSources",
-                global::TheArchitectsBlueprintMod.TheArchitectsBlueprintMod.ModInternalName,
-                "src",
-                "tests",
-                "support",
-                relative);
-            return File.Exists(fullPath);
         }
 
         private sealed class CatalogueFile
