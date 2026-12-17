@@ -26,25 +26,39 @@ Architect's Hand, Architect's Blueprint, and Architect Mode are in the build. Th
 
 - Removed the on-screen cursor tile-coordinate overlay
 
-## In progress
+### Through 5 Dec 2026 — Copy, preview, manifests
 
-### 0.3.0
+- Capture is named Copy in the tools, chat, and localization
+- Projection preview can cache a blit, or draw only nearby tiles, so large projections stay responsive
+- Large paste manifests print in pages in chat
+- Paste arrows keep the placed item type in sync
+- Client paste safeguards for copy and paste
+
+### 0.3.0 — Architect Mode
 
 - Architect's Hand, while equipped, and Architect's Blueprint, permanently, grant the Hand of Creation effects. Reach, item pickup, and the step stool toggle in Architect Settings.
 - Map controls in Architect Mode: cursor, pan, and tool use on the fullscreen map
-- CUT toggle tells the player when the projection has no payload
+- World toolbox follows the nearest blueprint edge rail (and the player inside large footprints)
 - Plan a payload-toolbar window for client paste preferences (do not build it yet)
-- Resolved large scale paste lag.
-- Resolved large scale manifest.
-- Every task requires mana to perform. Balanced around the tiers.
+
+## In progress
+
+### 0.3.1 — Browser UX, mana, paste quality
+
+- Adjust the action color palette. (I don't like purple for COPY.)
+- Improve the browser UX: selected/previewed/applied overhaul; an export target picker; export still always uses the topmost projection with a payload
+- Move the client preferences to Architect Settings
+- Architect Mode page icon polish
+- Every task requires mana, balanced around the tiers
+- Paste planning lag (Identify / `BuildLookup`) and large-scale manifest cost
+- Skip a stuck clear and say so in chat; an empty payload clears the target
 
 ## Later
 
 - **Projection** — rotate and mirror
 - **Paint mode** — paint on top of a projection
 - **Payloads** — remote or shared import; browser filters for session, local, and remote; denser tile encoding
-- **Paste quality** — entity item arrows for chests and signs; an empty payload clears the target; skip a stuck clear and say so in chat; inventory removed mid-paste
-- **UX** — payload browser selected/previewed/applied overhaul; an export target picker; export still always uses the topmost projection with a payload
-- **Scale and compatibility** — paste planning lag; very large structures; per-tile mod tracking on export
+- **Paste quality** — entity item arrows for chests and signs; inventory removed mid-paste
+- **Scale and compatibility** — very large structures; per-tile mod tracking on export
 - **Progression** — item art for every tier
 - **Multiplayer** — playtest sign-off on a dedicated server, host-and-play, and a remote client

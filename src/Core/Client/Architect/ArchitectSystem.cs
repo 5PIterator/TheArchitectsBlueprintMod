@@ -375,6 +375,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             _consumeMapDrag = Active
                 && Main.mapFullscreen
                 && (IsToolbarHovered
+                    || Toolbox.IsHovering
                     || IsMapGestureActive(player)
                     || TmodWindowPanel.BlocksFullscreenMapDrag);
         }
@@ -1003,8 +1004,12 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             if (ActionWheel.IsActive || ActionWheel.IsPendingOpen)
                 return false;
 
-            // Same gate held tools get from vanilla: UI under the cursor owns the click.
-            if (IsToolbarHovered || IsEntryHovered || Toolbox.IsHovering || player.mouseInterface)
+            // Own UI claims only. Vanilla mouseInterface stays true after DrawMap, so it cannot gate map tools.
+            if (IsToolbarHovered || IsEntryHovered || Toolbox.IsHovering)
+                return false;
+
+            if (TmodGUI.IsOpen
+                && (TmodWindowPanel.BlocksFullscreenMapDrag || TmodGUI.IsBlockingInput))
                 return false;
 
             return true;

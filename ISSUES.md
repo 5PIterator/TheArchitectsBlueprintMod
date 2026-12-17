@@ -7,7 +7,7 @@ Architect Mode is first. Feature work is in [TODO.md](TODO.md). Planned work sta
 - [ ] The Architect Mode page icon does not look right.
     - The slot and the click work.
     - The icon sits poorly next to the vanilla page icons.
-- [ ] The world toolbox is fixed to the projection's top-left corner.
+- [x] The world toolbox is fixed to the projection's top-left corner.
     - On a large structure the controls sit far from the player, often high in the air with no footing.
     - Reaching them means traveling to that corner instead of using the toolbox near the player.
 - [x] Loading a payload into a projection flashes the whole screen black.
@@ -42,6 +42,11 @@ Architect Mode is first. Feature work is in [TODO.md](TODO.md). Planned work sta
 - [ ] Very large payloads are untested.
     - Move, scale, and export have not been checked around 548×339.
 
+- [ ] Architect Settings still needs paste preferences.
+    - The TmodGUI settings window already hosts Hand reach, item-pickup, and step-stool toggles.
+    - Later: surface retry, clear style, and arrow speeds here (leave `ClientPasteConfig` until then).
+    - Plan only. Do not add those controls yet.
+
 ## Multiplayer
 
 - [ ] Paste playtest is not signed off.
@@ -58,6 +63,10 @@ Architect Mode is first. Feature work is in [TODO.md](TODO.md). Planned work sta
 
 ## Tests
 
+- [ ] The test chamber system sets chambers up incorrectly.
+    - `TestChamberSystem` packs or places chamber stacks wrong, so world geometry and reach do not match what the case expects.
+    - Seen on `/tab.test all` (2026-12-17): `paste_N04` (`Manifest still missing after give: item 3 x1`) and `paste_P04` (`Paste placement errors: 4 missing items`).
+    - Treat those two reds as chamber-setup failures until packing/placement is fixed; re-run them after the fix.
 - [ ] Payload browser cases are dormant.
     - `browser_P01` through `browser_O04` stay behind `#if false`.
     - `PayloadBrowser.Open` scans the whole payload directory and stalls `/tab.test`.

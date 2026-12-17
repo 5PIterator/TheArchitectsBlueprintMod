@@ -8,10 +8,6 @@ Open defects, in priority order: [ISSUES.md](ISSUES.md).
 
 ### Architect Mode
 
-- [ ] Architect Settings still needs paste preferences.
-    - The TmodGUI settings window already hosts Hand reach, item-pickup, and step-stool toggles.
-    - Later: surface retry, clear style, and arrow speeds here (leave `ClientPasteConfig` until then).
-    - Plan only. Do not add those controls yet.
 
 ## Done (archive)
 

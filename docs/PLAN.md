@@ -135,7 +135,7 @@ Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Archite
 
 **Map:** The toolbar map button toggles the fullscreen map the same way Camera Mode does, and the vanilla map key still works. Tool use on that map runs only while Architect Mode is active. Left-drag pans unless a selection, inclusion, or projection gesture is in progress, or the pointer is on the toolbar or a TmodGUI window. Map overlays draw during the session only. Held items do not edit on the map.
 
-**World toolbox** (`ProjectionToolboxControl`, hosted by `ArchitectSystem`): payload browser + print manifest + CUT toggle + Settings on the frontmost defined selection or projection via `BlueprintCommands`. Visible during Architect Mode in the world; hidden on the fullscreen map.
+**World toolbox** (`ProjectionToolboxControl`, hosted by `ArchitectSystem`): payload browser + print manifest + CUT toggle + Settings on the frontmost defined selection or projection via `BlueprintCommands`. Drawn with `RegWorldMap` so it appears in the world and on the fullscreen map while Architect Mode is open.
 
 **Settings** (`TmodArchitectSettingsWidget`): TmodGUI window opened from the Architect toolbar or the world toolbox (`BlueprintCommands.OpenArchitectSettings`). Hosts Hand of Creation effect toggles first; paste preferences move here later.
 

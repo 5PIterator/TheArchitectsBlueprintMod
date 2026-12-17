@@ -15,43 +15,54 @@ namespace TheArchitectsBlueprintMod.UI
     /// <summary>Displays and handles the extensible toolbox attached to the frontmost defined selection or projection.</summary>
     public sealed class ProjectionToolboxControl
     {
-        private const int TilePixelSize = 16;
         private const int ButtonSizePx = 24;
         private const int ToolboxPaddingPx = 2;
         private const int ToolboxOffsetPx = 4;
-        private const int ToolboxButtonCount = 4;
+        private const int PlayerSlotOffsetPx = 56;
+        private const int ToolboxGridRows = 1;
+        private const int ToolboxGridCols = 4;
+        private const int ToolboxButtonCount = ToolboxGridRows * ToolboxGridCols;
+        private const int SlotDeadzonePx = 48;
+        private const int SideDeadzonePx = 32;
+
+        private enum ToolboxSide
+        {
+            Top,
+            Bottom,
+            Left,
+            Right,
+            Follow,
+        }
 
         private Blueprint? _target;
         private int _hoveredButtonIndex = -1;
         private bool _prevLeftDown;
+        private ToolboxSide? _lastSide;
 
         /// <summary>True when the local pointer is over a toolbox button.</summary>
         internal bool IsHovering => _hoveredButtonIndex >= 0;
 
-        /// <summary>Registers a toolbox row for the frontmost defined selection or projection.</summary>
+        /// <summary>Registers a toolbox overlay for the frontmost defined selection or projection.</summary>
         internal void RegisterToolbox(Player player)
         {
             // --- Attach one toolbox drawable to the frontmost defined selection or projection.
 
             ArgumentNullException.ThrowIfNull(player);
 
-            // Screen overlays do not draw on the fullscreen map.
             string family = $"toolbox:{player.whoAmI}";
-            if (ArchitectMapTransform.IsMapViewActive)
-            {
-                OverlaySystem.UnregisterFamily(family);
-                _target = null;
-                return;
-            }
+            Blueprint? next = ModContent.GetInstance<BlueprintSystem>().GetTopmostDefinedSelectionOrProjection();
+            if (!ReferenceEquals(_target, next))
+                _lastSide = null;
 
-            _target = ModContent.GetInstance<BlueprintSystem>().GetTopmostDefinedSelectionOrProjection();
+            _target = next;
             if (_target is not { IsDefined: true })
             {
                 OverlaySystem.UnregisterFamily(family);
                 return;
             }
 
-            OverlaySystem.RegScreen(
+            // WorldMap draws in the world late pass and on the fullscreen map (Screen does not).
+            OverlaySystem.RegWorldMap(
                 "toolbox",
                 DrawToolbox,
                 family);
@@ -60,7 +71,7 @@ namespace TheArchitectsBlueprintMod.UI
         /// <summary>Updates toolbox hover and dispatches clicks to the selected tool.</summary>
         internal void UpdateUI(GameTime gameTime)
         {
-            // --- Validate blueprint UI state, hit-test each row button, then handle fresh clicks.
+            // --- Validate blueprint UI state, hit-test each grid button, then handle fresh clicks.
 
             _hoveredButtonIndex = -1;
 
@@ -70,10 +81,11 @@ namespace TheArchitectsBlueprintMod.UI
                 return;
             }
 
+            ResolveLayout(out Rectangle toolbox, out int cols);
             Point mouse = new(Main.mouseX, Main.mouseY);
             for (int i = 0; i < ToolboxButtonCount; i++)
             {
-                if (!GetButtonRect(_target!.Area, i).Contains(mouse))
+                if (!GetButtonRect(toolbox, cols, i).Contains(mouse))
                     continue;
 
                 _hoveredButtonIndex = i;
@@ -98,6 +110,7 @@ namespace TheArchitectsBlueprintMod.UI
             _target = null;
             _hoveredButtonIndex = -1;
             _prevLeftDown = false;
+            _lastSide = null;
         }
 
         /// <summary>Determines whether the local player can interact with the tracked toolbox.</summary>
@@ -109,8 +122,9 @@ namespace TheArchitectsBlueprintMod.UI
             if (Main.dedServ || Main.gameMenu || _target is not { IsDefined: true })
                 return false;
 
-            // Fullscreen map hides the toolbox overlay; reject clicks there as well.
-            if (ArchitectMapTransform.IsMapViewActive)
+            // Map tools (and this toolbox) only run while Architect Mode owns the fullscreen map.
+            if (ArchitectMapTransform.IsMapViewActive
+                && !ModContent.GetInstance<ArchitectSystem>().Active)
                 return false;
 
             player = Main.LocalPlayer;
@@ -132,7 +146,7 @@ namespace TheArchitectsBlueprintMod.UI
         /// <summary>Runs the action assigned to a toolbox button.</summary>
         private void ActivateButton(int buttonIndex)
         {
-            // --- Dispatch by stable row index so more projection tools can be appended later.
+            // --- Dispatch by stable grid index so more projection tools can be appended later.
 
             switch (buttonIndex)
             {
@@ -151,24 +165,24 @@ namespace TheArchitectsBlueprintMod.UI
             }
         }
 
-        /// <summary>Draws the toolbox row and each registered projection tool button.</summary>
+        /// <summary>Draws the toolbox grid and each registered projection tool button.</summary>
         private void DrawToolbox()
         {
-            // --- Draw a compact row above the blueprint, followed by its button icons.
+            // --- Draw a compact grid on the preferred blueprint edge, followed by its button icons.
 
             if (_target is not { IsDefined: true })
                 return;
 
-            Rectangle toolboxRect = GetToolboxRect(_target.Area);
+            ResolveLayout(out Rectangle toolboxRect, out int cols);
             Texture2D pixel = ModUtils.DummyTexture;
             Main.spriteBatch.Draw(pixel, toolboxRect, Theme.WindowPanelBackground);
             DrawBorder(toolboxRect, Theme.BlueprintHighlight * 0.7f);
 
             for (int i = 0; i < ToolboxButtonCount; i++)
-                DrawButton(i, GetButtonRect(_target.Area, i), i == _hoveredButtonIndex);
+                DrawButton(i, GetButtonRect(toolboxRect, cols, i), i == _hoveredButtonIndex);
         }
 
-        /// <summary>Draws one toolbox button from its stable row index.</summary>
+        /// <summary>Draws one toolbox button from its stable grid index.</summary>
         private static void DrawButton(int buttonIndex, Rectangle rect, bool hovered)
         {
             // --- Draw the blueprint plate, then the icon. Cut keeps its ruby glyph.
@@ -214,7 +228,7 @@ namespace TheArchitectsBlueprintMod.UI
         /// <summary>Returns tooltip text for a toolbox button.</summary>
         private static string GetButtonHoverText(int buttonIndex)
         {
-            // --- Map stable row indices to localized tool descriptions.
+            // --- Map stable grid indices to localized tool descriptions.
 
             return buttonIndex switch
             {
@@ -226,26 +240,131 @@ namespace TheArchitectsBlueprintMod.UI
             };
         }
 
-        /// <summary>Positions the toolbox row above the blueprint's top-left corner.</summary>
-        private static Rectangle GetToolboxRect(Rectangle blueprintArea)
+        /// <summary>Resolves the toolbox panel rectangle and its oriented column count once per draw or hit-test pass.</summary>
+        private void ResolveLayout(out Rectangle toolbox, out int cols)
         {
-            // --- Convert the blueprint anchor to screen pixels and size the row for all buttons.
+            // --- Place the panel on a rail or above the player, then expose the column count for button cells.
 
-            int width = ToolboxPaddingPx * 2 + ToolboxButtonCount * ButtonSizePx;
-            int height = ToolboxPaddingPx * 2 + ButtonSizePx;
-            int x = blueprintArea.Left * TilePixelSize - (int)Main.screenPosition.X;
-            int y = blueprintArea.Top * TilePixelSize - (int)Main.screenPosition.Y - height - ToolboxOffsetPx;
-            return new Rectangle(x, y, width, height);
+            Rectangle blueprintArea = _target!.Area;
+
+            // Unflipped size for top/bottom/follow; flipped size for left/right.
+            int horizontalWidth = ToolboxPaddingPx * 2 + ToolboxGridCols * ButtonSizePx;
+            int horizontalHeight = ToolboxPaddingPx * 2 + ToolboxGridRows * ButtonSizePx;
+            int verticalWidth = ToolboxPaddingPx * 2 + ToolboxGridRows * ButtonSizePx;
+            int verticalHeight = ToolboxPaddingPx * 2 + ToolboxGridCols * ButtonSizePx;
+
+            Rectangle bpScreen = OverlaySystem.GetTileRectangleScreenPixels(blueprintArea);
+            Vector2 playerScreen = ArchitectMapTransform.IsMapViewActive
+                ? ArchitectMapTransform.TileToScreen(Main.LocalPlayer.Center.ToTileCoordinates())
+                : Main.LocalPlayer.Center - Main.screenPosition;
+
+            // Dominant axis faces the player; keep the previous axis until the other wins past the deadzone.
+            Vector2 offset = playerScreen - bpScreen.Center.ToVector2();
+            float absX = Math.Abs(offset.X);
+            float absY = Math.Abs(offset.Y);
+            ToolboxSide vertical = offset.Y < 0f ? ToolboxSide.Top : ToolboxSide.Bottom;
+            ToolboxSide horizontal = offset.X < 0f ? ToolboxSide.Left : ToolboxSide.Right;
+
+            ToolboxSide side;
+            if (_lastSide is null or ToolboxSide.Follow)
+                side = absY >= absX ? vertical : horizontal;
+            else if (_lastSide is ToolboxSide.Top or ToolboxSide.Bottom)
+                side = absX > absY + SideDeadzonePx ? horizontal : vertical;
+            else
+                side = absY > absX + SideDeadzonePx ? vertical : horizontal;
+
+            // Slide along the chosen wall toward the player.
+            Rectangle rail = side switch
+            {
+                ToolboxSide.Top => new Rectangle(
+                    SlideOnRail((int)playerScreen.X - horizontalWidth / 2, bpScreen.Left, bpScreen.Right, horizontalWidth),
+                    bpScreen.Top - horizontalHeight - ToolboxOffsetPx,
+                    horizontalWidth,
+                    horizontalHeight),
+                ToolboxSide.Bottom => new Rectangle(
+                    SlideOnRail((int)playerScreen.X - horizontalWidth / 2, bpScreen.Left, bpScreen.Right, horizontalWidth),
+                    bpScreen.Bottom + ToolboxOffsetPx,
+                    horizontalWidth,
+                    horizontalHeight),
+                ToolboxSide.Left => new Rectangle(
+                    bpScreen.Left - verticalWidth - ToolboxOffsetPx,
+                    SlideOnRail((int)playerScreen.Y - verticalHeight / 2, bpScreen.Top, bpScreen.Bottom, verticalHeight),
+                    verticalWidth,
+                    verticalHeight),
+                _ => new Rectangle(
+                    bpScreen.Right + ToolboxOffsetPx,
+                    SlideOnRail((int)playerScreen.Y - verticalHeight / 2, bpScreen.Top, bpScreen.Bottom, verticalHeight),
+                    verticalWidth,
+                    verticalHeight),
+            };
+
+            var viewport = new Rectangle(0, 0, Main.screenWidth, Main.screenHeight);
+            bool insideBlueprint = blueprintArea.Contains(Main.LocalPlayer.Center.ToTileCoordinates());
+
+            // Horizontal follow panel above the player, with a larger gap than edge rails.
+            int followX = Math.Clamp(
+                (int)playerScreen.X - horizontalWidth / 2,
+                viewport.Left,
+                Math.Max(viewport.Left, viewport.Right - horizontalWidth));
+            int followY = Math.Clamp(
+                (int)playerScreen.Y - horizontalHeight - PlayerSlotOffsetPx,
+                viewport.Top,
+                Math.Max(viewport.Top, viewport.Bottom - horizontalHeight));
+            var follow = new Rectangle(followX, followY, horizontalWidth, horizontalHeight);
+
+            // Prefer a visible edge rail; when that rail is off screen and the player is inside, use follow.
+            if (rail.Intersects(viewport))
+            {
+                if (_lastSide == ToolboxSide.Follow
+                    && insideBlueprint
+                    && Vector2.Distance(playerScreen, follow.Center.ToVector2())
+                        <= Vector2.Distance(playerScreen, rail.Center.ToVector2()) + SlotDeadzonePx)
+                {
+                    _lastSide = ToolboxSide.Follow;
+                    toolbox = follow;
+                }
+                else
+                {
+                    _lastSide = side;
+                    toolbox = rail;
+                }
+            }
+            else if (insideBlueprint)
+            {
+                _lastSide = ToolboxSide.Follow;
+                toolbox = follow;
+            }
+            else
+            {
+                _lastSide = side;
+                toolbox = rail;
+            }
+
+            bool flip = _lastSide is ToolboxSide.Left or ToolboxSide.Right;
+            cols = flip ? ToolboxGridRows : ToolboxGridCols;
         }
 
-        /// <summary>Returns the screen rectangle for a toolbox button.</summary>
-        private static Rectangle GetButtonRect(Rectangle blueprintArea, int buttonIndex)
+        /// <summary>Slides a toolbox origin along a rail so it stays within the edge span and as close as possible to the desired point.</summary>
+        private static int SlideOnRail(int desiredOrigin, int railMin, int railMax, int size)
         {
-            // --- Offset the indexed button horizontally within the toolbox row.
+            // --- Clamp to the usable span; if the toolbox is longer than the wall, center the overhang.
 
-            Rectangle toolbox = GetToolboxRect(blueprintArea);
-            int x = toolbox.X + ToolboxPaddingPx + buttonIndex * ButtonSizePx;
-            int y = toolbox.Y + ToolboxPaddingPx;
+            int maxOrigin = railMax - size;
+            if (maxOrigin < railMin)
+                return railMin + (railMax - railMin - size) / 2;
+
+            return Math.Clamp(desiredOrigin, railMin, maxOrigin);
+        }
+
+        /// <summary>Returns the screen rectangle for a toolbox button inside an already-resolved panel.</summary>
+        private static Rectangle GetButtonRect(Rectangle toolbox, int cols, int buttonIndex)
+        {
+            // --- Place the button in row-major order inside the oriented grid.
+
+            int row = buttonIndex / cols;
+            int col = buttonIndex % cols;
+            int x = toolbox.X + ToolboxPaddingPx + col * ButtonSizePx;
+            int y = toolbox.Y + ToolboxPaddingPx + row * ButtonSizePx;
             return new Rectangle(x, y, ButtonSizePx, ButtonSizePx);
         }
 
