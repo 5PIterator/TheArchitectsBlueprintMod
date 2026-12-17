@@ -1,10 +1,11 @@
 Copy a region of your world, refine which tiles belong in the build, and paste a ghost copy elsewhere using materials from your inventory and nearby chests.
 
-- Select, Copy, paste, and include/exclude tiles with this mod's tools
+- Select, Copy, Paste, and Include/Exclude tiles with this mod's powerful tools
 - All-in-one Architect's Stencil for the full workflow
-- Architect Mode (Hand or Blueprint): tool toolbar, map controls
+- Acquire Architect's Hand or Architect's Blueprint to gain access to Architect Mode, a Capture-style mode that allows you to fully utilize this mod's capabilities
+- Works in Fullscreen Map Mode as well as in the world
+- Multiplayer is supported, although not fully tested (host runs pastes, client sends requests).
 - Save and load local .tab payloads with the in-game browser
-- Optional cut/paste; works on the fullscreen map and in multiplayer (host runs pastes)
 
 Pre-release 0.3.0 — see README and docs/ for full guides.
 Experimental: This mod is still in development. Expect unfinished features bugs, performance issues and mod incompatibility.
