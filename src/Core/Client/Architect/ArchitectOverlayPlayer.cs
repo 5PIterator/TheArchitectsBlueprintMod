@@ -20,14 +20,12 @@ namespace TheArchitectsBlueprintMod.Core
 
         public override void PostUpdate()
         {
-            // --- Prefer Architect Mode / map render-all, else fall back to held-item scopes.
+            // --- Architect Mode shows every overlay. Otherwise follow the held item, including on the map.
 
             if (Player.whoAmI != Main.myPlayer)
                 return;
 
             if (ModContent.GetInstance<ArchitectSystem>().Active)
-                HeldOverlayScope = ArchitectOverlayScope.All;
-            else if (ArchitectMapTransform.IsMapViewActive)
                 HeldOverlayScope = ArchitectOverlayScope.All;
             else
                 HeldOverlayScope = ArchitectOverlayVisibility.GetItemScope(Player.HeldItem.type);

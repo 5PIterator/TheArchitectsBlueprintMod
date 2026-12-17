@@ -126,13 +126,13 @@ Source of truth: `src/UI/Style/Palette.cs`.
 
 ## Architect Mode
 
-Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Architect/`): equip-page tab, HUD suppression, dedicated toolbar, fullscreen-map interaction, TmodGUI hosting, overlays, toolbox, and action wheel. Held sticks/wands do not fire while the session is open.
+Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Architect/`): equip-page tab, a session that hides the HUD without closing it, dedicated toolbar, fullscreen-map interaction, TmodGUI hosting, overlays, toolbox, and action wheel. Held sticks/wands do not fire while the session is open.
 
-**Entry:** Equip-page tab (inventory open) when `ArchitectModePlayer.CanAccessArchitectGui` is true (Hand equipped or Blueprint unlock). Esc / inventory key exits.
+**Entry:** Equip-page tab (inventory open) or the Toggle Architect Mode key (default F5) when `ArchitectModePlayer.CanAccessArchitectGui` is true (Hand equipped or Blueprint unlock). The session stops the interface walk, so the inventory, fancy UI, and modded UI stay open in state and are only hidden. F5 closes Camera Mode and opens Architect Mode; the camera key closes Architect Mode so Camera Mode can open on that draw. Esc or the inventory key leaves the session and does not collapse the inventory. The same keybind also exits. The tab hides itself while the session is open.
 
-**Toolbar:** payload browser, print manifest, PIN, SET, Include/Exclude toggle, COPY, PASTE, CUT toggle, exit. RESET is not a toolbar slot (right-click still cancels/resets per the selected action).
+**Toolbar:** payload browser, print manifest, PIN, SET, Include/Exclude toggle, fullscreen map, COPY, PASTE, CUT toggle, exit. The map button uses Camera Mode's slot, icons, and tooltips. RESET is not a toolbar slot (right-click still cancels/resets per the selected action).
 
-**Map:** Fullscreen map tool interaction only works while Architect Mode is active (`ArchitectSystem.TryGetCursorTile`). With Mode off, map overlays can still render, but held items cannot edit on the map.
+**Map:** The toolbar map button toggles the fullscreen map the same way Camera Mode does, and the vanilla map key still works. Tool use on that map runs only while Architect Mode is active. Left-drag pans unless a selection, inclusion, or projection gesture is in progress, or the pointer is on the toolbar or a TmodGUI window. Map overlays draw during the session only. Held items do not edit on the map.
 
 **World toolbox** (`ProjectionToolboxControl`, hosted by `ArchitectSystem`): payload browser + print manifest + CUT toggle on the frontmost defined selection or projection. Hidden during Architect Mode and on the map.
 

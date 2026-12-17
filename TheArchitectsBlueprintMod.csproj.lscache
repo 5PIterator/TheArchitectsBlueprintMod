@@ -374,7 +374,6 @@ src/
     TmodPayloadBrowserWidget.cs
     TmodWidgetBase.cs
    TmodGUI.cs
-  ArchitectOverlayMapLayer.cs
   OverlaySystem.cs
   ProjectionToolboxControl.cs
   TileOverlayRects.cs

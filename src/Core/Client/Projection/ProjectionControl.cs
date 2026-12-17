@@ -2,6 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
+using TheArchitectsBlueprintMod.Core.Architect;
 
 namespace TheArchitectsBlueprintMod.Core
 {
@@ -66,6 +67,7 @@ namespace TheArchitectsBlueprintMod.Core
                         return;
                     }
 
+                    ApplyRememberedCut(topmost);
                     StartMoveDrag(state, topmost, cursorTile);
                     return;
 
@@ -85,6 +87,7 @@ namespace TheArchitectsBlueprintMod.Core
                         return;
                     }
 
+                    ApplyRememberedCut(projection);
                     StartMoveDrag(state, projection, cursorTile);
                     return;
                 }
@@ -113,6 +116,18 @@ namespace TheArchitectsBlueprintMod.Core
 
             StartMoveDrag(state, projection, cursorTile);
             return true;
+        }
+
+        /// <summary>Matches the grabbed projection's cut side to the Architect toolbar when that session owns the copy tool.</summary>
+        private static void ApplyRememberedCut(Projection projection)
+        {
+            // --- Held copy tools leave cut alone. Architect Mode writes its remembered side onto this grab.
+
+            ArchitectSystem architect = ModContent.GetInstance<ArchitectSystem>();
+            if (!architect.Active)
+                return;
+
+            projection.SetCut(architect.ToolbarCopyCuts);
         }
 
         /// <summary>Records drag anchors, raises the projection, and snaps it to the cursor offset.</summary>

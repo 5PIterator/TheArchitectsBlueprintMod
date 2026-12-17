@@ -3,10 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using Terraria.DataStructures;
-using Terraria.Map;
 using Terraria.ModLoader;
-using Terraria.UI;
 using TheArchitectsBlueprintMod.Config;
 using TheArchitectsBlueprintMod.Core;
 using TheArchitectsBlueprintMod.Core.Architect;
@@ -225,8 +222,6 @@ namespace TheArchitectsBlueprintMod.UI
 
         internal static bool IsMapDrawMode { get; private set; }
 
-        private static MapOverlayDrawContext _mapDrawContext;
-
         private static OverlaySystem? _instance;
         private static OverlaySystem Instance => _instance ??= new OverlaySystem();
 
@@ -407,14 +402,15 @@ namespace TheArchitectsBlueprintMod.UI
             Instance._catalog.Draw(lateFillsOnly: true, familyVisible: IsOverlayFamilyVisible);
         }
 
-        /// <summary>Draws catalog overlays on the fullscreen map (called from <see cref="ArchitectOverlayMapLayer"/>).</summary>
-        public static void DrawMapOverlays(ref MapOverlayDrawContext context)
+        /// <summary>Draws catalog overlays in fullscreen-map screen pixels. Call after the map itself is on screen.</summary>
+        internal static void DrawMapOverlays()
         {
-            if (Main.gameMenu || !ArchitectMapTransform.IsMapViewActive)
+            // --- Both fill passes. Screen-space kinds stay on the world layer.
+
+            if (Main.gameMenu || !Main.mapFullscreen)
                 return;
 
             IsMapDrawMode = true;
-            _mapDrawContext = context;
             try
             {
                 Instance._catalog.Draw(
@@ -429,13 +425,12 @@ namespace TheArchitectsBlueprintMod.UI
             finally
             {
                 IsMapDrawMode = false;
-                _mapDrawContext = default;
             }
         }
 
         internal static void DrawMapPayloadPreview(Projection projection)
         {
-            PayloadPreview.DrawOnMap(ref _mapDrawContext, projection);
+            PayloadPreview.DrawOnMap(projection);
         }
 
         internal static void DrawOnMap(OverlayDrawableKind kind, object data, Color color, int borderWidth)
@@ -485,53 +480,39 @@ namespace TheArchitectsBlueprintMod.UI
                 tileBounds.Height * TilePixelSize);
         }
 
-        private static float MapTileDrawScale()
-        {
-            float drawScale = _mapDrawContext.DrawScale;
-            if (drawScale <= 0f)
-                return _mapDrawContext.MapScale;
-
-            return _mapDrawContext.MapScale / drawScale;
-        }
-
         private static void DrawPointsOnMap(Point[] points, Color color)
         {
+            // --- Screen-pixel handles, so they sit in the same space as the fullscreen map.
+
             var pixel = ModUtils.DummyTexture;
-            var frame = new SpriteFrame(1, 1, 0, 0);
+            float pxPerTile = ArchitectMapTransform.PixelsPerTile;
             Point mouse = new(Main.mouseX, Main.mouseY);
 
             for (int i = 0; i < points.Length; i++)
             {
                 Point tile = points[i];
                 bool hovered = GetPointHandleRect(tile, PointHandleSizePx).Contains(mouse);
-                float scale = hovered ? PointHandleHoverSizePx : PointHandleSizePx;
-                _mapDrawContext.Draw(
-                    pixel,
-                    new Vector2(tile.X + 0.5f, tile.Y + 0.5f),
-                    color * 0.9f,
-                    frame,
-                    scale,
-                    scale,
-                    Alignment.Center);
+                int size = hovered ? PointHandleHoverSizePx : PointHandleSizePx;
+                Vector2 center = ArchitectMapTransform.TileToScreen(tile) + new Vector2(pxPerTile / 2f, pxPerTile / 2f);
+                var rect = new Rectangle((int)center.X - size / 2, (int)center.Y - size / 2, size, size);
+                Main.spriteBatch.Draw(pixel, rect, PixelSource, color * 0.9f);
             }
         }
 
         private static void DrawTileFillOnMap(Point[] tiles, Color fill)
         {
-            var pixel = ModUtils.DummyTexture;
-            var frame = new SpriteFrame(1, 1, 0, 0);
-            float scale = MapTileDrawScale();
+            // --- One screen quad per tile, sized to the current map scale.
 
+            var pixel = ModUtils.DummyTexture;
+            float pxPerTile = ArchitectMapTransform.PixelsPerTile;
+            if (pxPerTile <= 0f)
+                return;
+
+            var scale = new Vector2(pxPerTile, pxPerTile);
             for (int i = 0; i < tiles.Length; i++)
             {
-                _mapDrawContext.Draw(
-                    pixel,
-                    new Vector2(tiles[i].X, tiles[i].Y),
-                    fill,
-                    frame,
-                    scale,
-                    scale,
-                    Alignment.TopLeft);
+                Vector2 pos = ArchitectMapTransform.TileToScreen(tiles[i]);
+                Main.spriteBatch.Draw(pixel, pos, PixelSource, fill, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             }
         }
 

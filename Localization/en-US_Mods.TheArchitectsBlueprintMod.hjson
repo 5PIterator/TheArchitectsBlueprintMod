@@ -1,3 +1,5 @@
+Keybinds.ToggleArchitectMode.DisplayName: Toggle Architect Mode
+
 UI: {
 	SearchEntries: Search...
 	NoPayloadEntries: No payload entries found.
@@ -28,7 +30,7 @@ UI: {
 	BrowserStatusExportFailed: Export failed.
 
 	ArchitectMode: {
-		Header: Architect Mode — {0}
+		Header: Architect Mode
 		EntryOpen: Architect Mode
 		EntryClose: Close Architect Mode
 		UnlockChat: Architect's Blueprint permanently unlocks Architect Mode and the Hand of Creation's building effects.
@@ -37,13 +39,15 @@ UI: {
 		PanicAlreadyCleared: This character did not have a permanent Architect Mode unlock.
 
 		Toolbar: {
-			Pin: Pin selection (PIN)
-			Set: Edit selection (SET)
-			Include: Include tiles (INC)
-			Exclude: Exclude tiles (EXC)
-			Copy: Copy projection (CPY)
+			Pin: Pin selection (PIN/SET)
+			Set: Edit selection (PIN/SET)
+			Include: Include tiles (INC/EXC)
+			Exclude: Exclude tiles (INC/EXC)
+			Copy: Copy projection (CPY/CUT)
 			Paste: Paste projection (PST)
-			Cut: Toggle cut from source (CUT)
+			Reset: Reset selection (RST)
+			Cut: Toggle cut from source (CPY/CUT)
+			Settings: Client paste settings
 			Exit: Exit Architect Mode
 		}
 	}

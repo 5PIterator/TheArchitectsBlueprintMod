@@ -1,13 +1,17 @@
 {
   "version": 2,
-  "dgSpecHash": "54V9jVeYyg4=",
-  "success": true,
+  "dgSpecHash": "2kDeIVUYDHE=",
+  "success": false,
   "projectFilePath": "R:\\Documents\\My Games\\Terraria\\tModLoader\\ModSources\\TheArchitectsBlueprintMod\\TheArchitectsBlueprintMod.csproj",
-  "expectedPackageFiles": [
-    "C:\\Users\\theiterator\\.nuget\\packages\\newtonsoft.json\\13.0.3\\newtonsoft.json.13.0.3.nupkg.sha512",
-    "C:\\Users\\theiterator\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.34\\microsoft.netcore.app.ref.8.0.34.nupkg.sha512",
-    "C:\\Users\\theiterator\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.34\\microsoft.windowsdesktop.app.ref.8.0.34.nupkg.sha512",
-    "C:\\Users\\theiterator\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.34\\microsoft.aspnetcore.app.ref.8.0.34.nupkg.sha512"
-  ],
-  "logs": []
+  "expectedPackageFiles": [],
+  "logs": [
+    {
+      "code": "NU1105",
+      "level": "Error",
+      "message": "Unable to read project information for 'TheArchitectsBlueprintMod': Invalid framework identifier ''.",
+      "projectPath": "R:\\Documents\\My Games\\Terraria\\tModLoader\\ModSources\\TheArchitectsBlueprintMod\\TheArchitectsBlueprintMod.csproj",
+      "filePath": "R:\\Documents\\My Games\\Terraria\\tModLoader\\ModSources\\TheArchitectsBlueprintMod\\TheArchitectsBlueprintMod.csproj",
+      "targetGraphs": []
+    }
+  ]
 }

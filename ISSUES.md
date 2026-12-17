@@ -1,47 +1,13 @@
 # Known issues
 
-Architect Mode is first. Planned work stays in [ROADMAP.md](ROADMAP.md).
+Architect Mode is first. Feature work is in [TODO.md](TODO.md). Planned work stays in [ROADMAP.md](ROADMAP.md).
 
 ## Architect Mode
 
-- [x] Hand of Creation is consumed and not replaced.
-    - The Hand grants the seven effects while equipped. The Blueprint makes them permanent.
-    - Reach and item pickup have inventory toggles. Auto-paint uses the vanilla paint button.
-- [x] The Architect Mode button is in the wrong place.
-    - The entry tab is the fourth inventory page slot, one stride left of Capture (`ArchitectModeHud.GetEntryTabRect`).
-    - It follows `DrawPageIcons`: overlay-minimap shift, short-screen accessory squeeze, and the 0.9 draw scale.
-    - A held item does not hover or open the tab.
 - [ ] The Architect Mode page icon does not look right.
     - The slot and the click work.
     - The icon sits poorly next to the vanilla page icons.
-- [ ] Fullscreen map controls are unfinished.
-    - `ArchitectSystem.TryGetCursorTile` returns a map tile only while Architect Mode is active.
-    - The map pan locks while a selection, inclusion, or projection gesture is dragging.
-    - Overlays still draw when the mode is off. Held tools cannot edit on the map.
-    - The toolbar has no map button. The vanilla map key opens the map.
-    - Investigate the cursor, the pan lock, and tool use, then fix what is wrong.
-- [ ] Architect Mode and Map mode have no session tests.
-    - `architect_P01` through `architect_O05` cover access and the map cursor while the mode is off.
-    - There is no case for an open session, the toolbar, or editing on the map.
-    - Devise that arrangement. Plan: `docs/test-plans/architect.md`.
-- [ ] CUT toggle is silent when it cannot run.
-    - The toolbar, world toolbox, and Debug Stick call `ToggleCut`.
-    - It returns false when the projection has no payload.
-    - Nothing is said in chat.
-    - Tell the player why the toggle did nothing.
-- [ ] PIN/SET handles are easy to miss.
-    - Handles are 12px, 16px on hover (`OverlaySystem.PointHandleSizePx`).
-    - Strengthen the idle and hover states.
-- [ ] The browser does not show which payload is selected.
-    - Mark the payload that is current in the open browser.
-- [ ] Payload-toolbar preferences are only a sketch.
-    - The toolbar is search, manifest, PIN, SET, include, copy, paste, cut, and exit.
-    - A later window would list client paste preferences: retry, clear style, and arrow speeds (`ClientPasteConfig`).
-    - Plan only. Do not build the window yet.
-- [ ] The step stool has no inventory toggle.
-    - While the Hand is equipped or the Blueprint has been used, hold Up to grow one tile higher.
-    - Reach and item pickup can be switched off. The stool cannot.
-    - Add a builder toggle later, next to those two. Do not build it yet.
+- [ ] Loading a payload into a projection flashes the whole screen black.
 
 ## Paste
 

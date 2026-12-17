@@ -54,32 +54,36 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
         public override void ResetEffects() => HandEquipped = false;
 
-        public override void PreUpdate()
-        {
-            // --- Keep inventory closed for the whole Architect Mode session.
-
-            if (Player.whoAmI != Main.myPlayer)
-                return;
-
-            if (!ModContent.GetInstance<ArchitectSystem>().Active)
-                return;
-
-            Main.playerInventory = false;
-            Player.controlInv = false;
-        }
+        /// <summary>Previous frame's camera key, so a press can close this session before Camera Mode's own edge runs.</summary>
+        private bool _cameraKeyWasDown;
 
         public override void ProcessTriggers(TriggersSet triggersSet)
         {
-            // --- Exit on Esc/inventory like Camera Mode, then suppress hotbar while active.
+            // --- Camera key leaves the session so Camera Mode can open. F5 toggles. Esc leaves the session only.
 
             if (Player.whoAmI != Main.myPlayer)
                 return;
 
             var architect = ModContent.GetInstance<ArchitectSystem>();
-            if (!architect.Active)
+            bool cameraKey = triggersSet.ToggleCameraMode;
+            bool cameraPressed = cameraKey && !_cameraKeyWasDown;
+            _cameraKeyWasDown = cameraKey;
+
+            // Same draw reaches CaptureManager.Update, which opens Camera Mode. Do not also handle F5.
+            if (cameraPressed && architect.Active)
+            {
+                architect.Toggle(false);
+                return;
+            }
+
+            if (ArchitectSystem.ToggleKeybind?.JustPressed == true)
+                architect.Toggle(!architect.Active);
+
+            // The config screen needs Esc and the hotbar. Leave those triggers alone while it is open.
+            if (!architect.Active || Main.inFancyUI)
                 return;
 
-            // Esc / inventory key closes Architect Mode (Camera Mode parity).
+            // Esc / inventory key leaves the session. Player.ToggleInv then sees the trigger already cleared.
             if (triggersSet.Inventory)
                 architect.Toggle(false);
 

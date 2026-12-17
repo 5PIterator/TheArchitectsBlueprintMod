@@ -4,7 +4,6 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.DataStructures;
-using Terraria.Map;
 using Terraria.ModLoader;
 using Terraria.UI;
 using TheArchitectsBlueprintMod.Config;
@@ -103,7 +102,7 @@ namespace TheArchitectsBlueprintMod.Core.Preview
         /// <summary>
         /// Draws included payload cells as a single baked map-color blit on the fullscreen map.
         /// </summary>
-        public static void DrawOnMap(ref MapOverlayDrawContext context, Projection proj)
+        public static void DrawOnMap(Projection proj)
         {
             // --- Blit one W×H map-color texture instead of scanning every sparse entry per frame.
 
@@ -142,9 +141,8 @@ namespace TheArchitectsBlueprintMod.Core.Preview
             Color tint = Color.White * tintAlpha;
             tint.A = (byte)(255 * tintAlpha);
 
-            // Match DrawBorderedRectOnMap: draw into the map overlay batch without restarting it.
+            // Screen pixels, same space as the fullscreen map after it has been drawn.
             Main.spriteBatch.Draw(texture, dest, source, tint);
-            _ = context;
         }
 
         /// <summary>Bakes a square preview texture for UI thumbnails. Caller must Dispose the result.</summary>

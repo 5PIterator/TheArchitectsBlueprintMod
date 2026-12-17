@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using ReLogic.Content;
 using Terraria;
 using Terraria.Audio;
@@ -13,10 +15,12 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.UI;
 using Terraria.UI.Chat;
+using TheArchitectsBlueprintMod.Config;
 using TheArchitectsBlueprintMod.Content.Items;
 using TheArchitectsBlueprintMod.Core;
 using TheArchitectsBlueprintMod.UI;
 using TheArchitectsBlueprintMod.UI.TmodGUI;
+using TheArchitectsBlueprintMod.UI.TmodGUI.Elements;
 using TheArchitectsBlueprintMod.UI.TmodGUI.Widgets;
 using TheArchitectsBlueprintMod.Utils;
 using static TheArchitectsBlueprintMod.Core.ToolActionManager;
@@ -28,7 +32,17 @@ namespace TheArchitectsBlueprintMod.Core.Architect
     [Autoload(Side = ModSide.Client)]
     public sealed class ArchitectSystem : ModSystem
     {
-        private const int ToolbarButtonCount = 9;
+        private const int ToolbarButtonCount = 10;
+        private const int ToolbarPaste = 0;
+        private const int ToolbarReset = 1;
+        private const int ToolbarPinSet = 2;
+        private const int ToolbarIncludeExclude = 3;
+        private const int ToolbarCopyCut = 4;
+        private const int ToolbarManifest = 5;
+        private const int ToolbarPayload = 6;
+        private const int ToolbarMap = 7;
+        private const int ToolbarSettings = 8;
+        private const int ToolbarExit = 9;
         private const int ToolbarButtonSize = 42;
         private const int ToolbarButtonSpacing = 46;
         private const int ToolbarOriginX = 24;
@@ -41,14 +55,15 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
         private static readonly string[] ToolbarIconPaths =
         [
-            SearchIconPath,
-            ManifestIconPath,
+            "Content/Icons/Paste",
+            "Content/Icons/Reset",
             "Content/Icons/PIN",
-            "Content/Icons/SET",
             "Content/Icons/Include",
             "Content/Icons/Copy",
-            "Content/Icons/Paste",
-            CutIconPath,
+            ManifestIconPath,
+            SearchIconPath,
+            "",
+            "Content/Icons/settings",
             "Content/Icons/EXIT",
         ];
 
@@ -63,18 +78,27 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             "Content/Icons/Exclude",
             "Content/Icons/Copy",
             "Content/Icons/Paste",
+            "Content/Icons/Reset",
+            "Content/Icons/settings",
             CutIconPath,
             "Content/Icons/EXIT",
         ];
 
-        private Vector2 _mapPanLockPos;
-        private bool _mapPanLockActive;
+        private bool _consumeMapDrag;
 
         private bool _entryHovered;
         private bool _uiPrevLeftDown;
 
         private int _toolbarHoveredIndex = -1;
-        private bool _toolbarInclusionIsExclude;
+
+        /// <summary>Remembered PIN/SET side. False is pin.</summary>
+        private bool _pinSetIsSet;
+
+        /// <summary>Remembered INC/EXC side. False is include.</summary>
+        private bool _inclusionIsExclude;
+
+        /// <summary>Remembered CPY/CUT side. False is copy. Both sides select copy.</summary>
+        private bool _copyIsCut;
 
         private readonly Dictionary<string, Asset<Texture2D>> _iconAssets = new(StringComparer.OrdinalIgnoreCase);
 
@@ -102,6 +126,12 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         /// <summary>True when fullscreen map is open during an active Architect Mode session.</summary>
         public bool UsingMap => Active && Main.mapFullscreen;
 
+        /// <summary>Opens or closes Architect Mode. Defaults to F5.</summary>
+        public static ModKeybind ToggleKeybind { get; private set; }
+
+        /// <summary>Vanilla hover-text draw. It is private, and Camera Mode calls it after stopping the interface walk.</summary>
+        private static MethodInfo? _drawPendingMouseText;
+
         /// <summary>True when the pointer is over the top toolbar.</summary>
         public bool IsToolbarHovered => _toolbarHoveredIndex >= 0;
 
@@ -120,6 +150,43 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
             ChatManager.Register<ManifestPageTagHandler>(ManifestPrinter.ChatTagName);
             _ui = new UserInterface();
+            ToggleKeybind = KeybindLoader.RegisterKeybind(Mod, "ToggleArchitectMode", Keys.F5);
+
+            // Camera Mode's map button and drag gate live on CaptureManager.UsingMap.
+            MonoModHooks.Add(
+                typeof(CaptureManager).GetProperty(nameof(CaptureManager.UsingMap))!.GetGetMethod()!,
+                new Func<Func<CaptureManager, bool>, CaptureManager, bool>(HookCaptureUsingMap));
+
+            // DoDraw draws the tooltip in this method after the fullscreen map. That batch stays on top of the map.
+            _drawPendingMouseText = typeof(Main).GetMethod(
+                "DrawPendingMouseText",
+                BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new MissingMethodException(typeof(Main).FullName, "DrawPendingMouseText");
+            MonoModHooks.Add(_drawPendingMouseText, new Action<Action>(HookDrawPendingMouseText));
+        }
+
+        /// <summary>Stops fullscreen-map panning while Architect Mode owns the left button, using Camera Mode's drag gate.</summary>
+        private static bool HookCaptureUsingMap(Func<CaptureManager, bool> orig, CaptureManager self)
+        {
+            // --- DrawMap pans on left-drag only when UsingMap is false. Claim that gate for this session.
+
+            if (ModContent.GetInstance<ArchitectSystem>()._consumeMapDrag)
+                return true;
+
+            return orig(self);
+        }
+
+        /// <summary>Draws session chrome just before the tooltip, in the batch DoDraw leaves above the fullscreen map.</summary>
+        private static void HookDrawPendingMouseText(Action orig)
+        {
+            // --- DrawMenu calls this during mod load, before this system exists. Only the open map session draws here.
+
+            if (Main.mapFullscreen
+                && !Main.inFancyUI
+                && ModContent.GetInstance<ArchitectSystem>() is { Active: true } architect)
+                architect.DrawOverFullscreenMap();
+
+            orig();
         }
 
         public override void Unload()
@@ -130,6 +197,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             TmodGUI.CloseAll();
             _ui = null;
             _lastUpdateUiGameTime = null;
+            ToggleKeybind = null;
         }
 
         /// <summary>Sets the active TmodGUI widget state on the hosted UserInterface.</summary>
@@ -159,7 +227,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
         /// <summary>
         /// Resolves the tile under the cursor for tool routing.
-        /// On the map, returns true only while Architect Mode is active.
+        /// On the map, returns a tile only while Architect Mode is active and the cursor is inside the map frame.
         /// </summary>
         public bool TryGetCursorTile(Player player, out Point tile)
         {
@@ -200,7 +268,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             return ArchitectMapTransform.TryScreenToTile(new Vector2(Main.mouseX, Main.mouseY), out tile);
         }
 
-        /// <summary>Opens or closes Architect Mode when the player is allowed and Camera Mode is inactive.</summary>
+        /// <summary>Opens or closes Architect Mode when the player is allowed. Opening closes Camera Mode.</summary>
         public void Toggle(bool on = true)
         {
             // --- Activate a Camera-like session, or tear it down and restore normal input.
@@ -210,10 +278,13 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                 if (Active || !CanOpen(Main.LocalPlayer))
                     return;
 
+                // Inventory stays open in state. The session layer hides it.
+                if (CaptureManager.Instance.Active)
+                    CaptureManager.Instance.Active = false;
+
                 Active = true;
                 JustActivated = true;
                 _uiPrevLeftDown = true;
-                Main.playerInventory = false;
                 SoundEngine.PlaySound(SoundID.MenuOpen);
                 return;
             }
@@ -230,12 +301,9 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         /// <summary>Returns true when the local player may enter Architect Mode.</summary>
         public bool CanOpen(Player player)
         {
-            // --- Require a living local player with GUI access and no Camera Mode conflict.
+            // --- Require a living local player with GUI access. F5 may take over from Camera Mode.
 
             if (player is not { active: true } || player.dead || Main.gameMenu)
-                return false;
-
-            if (CaptureManager.Instance.Active)
                 return false;
 
             return player.GetModPlayer<ArchitectModePlayer>().CanAccessArchitectGui;
@@ -257,6 +325,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
             if (Main.dedServ || Main.gameMenu)
             {
+                _consumeMapDrag = false;
                 _uiPrevLeftDown = Main.mouseLeft;
                 if (Main.gameMenu)
                     TmodGUI.CloseAll();
@@ -276,7 +345,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                     _uiPrevLeftDown = Main.mouseLeft;
                     Toggle(false);
                 }
-                else
+                else if (!Main.inFancyUI)
                 {
                     Main.blockMouse = true;
 
@@ -284,9 +353,6 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                         JustActivated = false;
 
                     UpdateSession(uiClicked);
-
-                    if (Main.mapFullscreen && IsMapGestureActive(player))
-                        Main.mapFullscreenPos = _mapPanLockPos;
                 }
             }
 
@@ -295,53 +361,25 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             if (_ui?.CurrentState != null)
                 _ui.Update(gameTime);
 
+            UpdateMapDragCapture(Main.LocalPlayer);
             _uiPrevLeftDown = Main.mouseLeft;
         }
 
-        public override void PostUpdateEverything()
+        /// <summary>Claims Camera Mode's fullscreen-map drag gate while a gesture or Architect control is under the cursor.</summary>
+        private void UpdateMapDragCapture(Player player)
         {
-            // --- Snapshot map pan at gesture start and hold it while tools drag on the map.
+            // --- DrawMap reads UsingMap before it pans. Set the claim after this frame's hover and gesture updates.
 
-            if (!Active || !Main.mapFullscreen)
-            {
-                _mapPanLockActive = false;
-                return;
-            }
-
-            Player player = Main.LocalPlayer;
-            if (IsMapGestureActive(player))
-            {
-                if (!_mapPanLockActive)
-                {
-                    _mapPanLockPos = Main.mapFullscreenPos;
-                    _mapPanLockActive = true;
-                }
-
-                Main.mapFullscreenPos = _mapPanLockPos;
-                return;
-            }
-
-            _mapPanLockActive = false;
-        }
-
-        public override void PostDrawFullscreenMap(ref string mouseText)
-        {
-            // --- Restore pan after vanilla DrawMap so drag gestures do not drift the map.
-
-            if (!Active || !Main.mapFullscreen || !_mapPanLockActive)
-                return;
-
-            if (!IsMapGestureActive(Main.LocalPlayer))
-                return;
-
-            Main.mapFullscreenPos = _mapPanLockPos;
+            _consumeMapDrag = Active
+                && Main.mapFullscreen
+                && (IsToolbarHovered
+                    || IsMapGestureActive(player)
+                    || TmodWindowPanel.BlocksFullscreenMapDrag);
         }
 
         public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
         {
-            // --- Suppress HUD, then insert overlay, mode chrome, TmodGUI, and action wheel layers.
-
-            ArchitectModeHud.ApplyLayerSuppression(layers, Active);
+            // --- Early world overlay stays before the stop. The session layer stops the walk; closed chrome stays at Mouse Text.
 
             int earlyIndex = layers.FindIndex(layer => layer.Name.Equals("Vanilla: Interface Logic 1"));
             if (earlyIndex == -1)
@@ -352,52 +390,156 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                 () => { OverlaySystem.DrawOverlayEarly(); return true; },
                 InterfaceScaleType.Game));
 
+            int captureIndex = layers.FindIndex(layer => layer.Name.Equals("Vanilla: Capture Manager Check"));
+            if (captureIndex == -1)
+                captureIndex = layers.Count;
+
+            layers.Insert(captureIndex, new LegacyGameInterfaceLayer(
+                "TheArchitectsBlueprint: Session",
+                DrawSessionLayer,
+                InterfaceScaleType.UI));
+
             int mouseTextIndex = layers.FindIndex(layer => layer.Name.Equals("Vanilla: Mouse Text"));
             if (mouseTextIndex == -1)
                 mouseTextIndex = layers.Count;
 
             layers.Insert(mouseTextIndex, new LegacyGameInterfaceLayer(
-                "TheArchitectsBlueprint: OverlayFills",
-                () => { OverlaySystem.DrawOverlayLate(); return true; },
-                InterfaceScaleType.Game));
-
-            mouseTextIndex = layers.FindIndex(layer => layer.Name.Equals("Vanilla: Mouse Text"));
-            if (mouseTextIndex == -1)
-                mouseTextIndex = layers.Count;
-
-            layers.Insert(mouseTextIndex, new LegacyGameInterfaceLayer(
-                "TheArchitectsBlueprintMod: Architect Mode",
-                DrawInterface,
-                InterfaceScaleType.UI));
-
-            mouseTextIndex = layers.FindIndex(layer => layer.Name.Equals("Vanilla: Mouse Text"));
-            if (mouseTextIndex == -1)
-                mouseTextIndex = layers.Count;
-
-            layers.Insert(mouseTextIndex, new LegacyGameInterfaceLayer(
-                "TheArchitectsBlueprintMod: TmodGUI",
-                DrawTmodGuiInterface,
-                InterfaceScaleType.UI));
-
-            mouseTextIndex = layers.FindIndex(layer => layer.Name.Equals("Vanilla: Mouse Text"));
-            if (mouseTextIndex == -1)
-                mouseTextIndex = layers.Count;
-
-            layers.Insert(mouseTextIndex, new LegacyGameInterfaceLayer(
-                "TheArchitectsBlueprintMod: ActionWheel",
-                ActionWheelRuntime.DrawInterface,
+                "TheArchitectsBlueprint: Hud",
+                DrawClosedHud,
                 InterfaceScaleType.UI));
         }
 
-        private bool DrawTmodGuiInterface()
+        /// <summary>Draws entry-tab chrome while the session is closed, then lets the rest of the HUD run.</summary>
+        private bool DrawClosedHud()
+        {
+            // --- One Mouse Text layer hosts both scales. Skip entirely while the session layer owns the screen.
+
+            if (Active)
+                return true;
+
+            // Late fills are world zoom. This layer's batch is UI.
+            Main.spriteBatch.End();
+            BeginWorldBatch();
+            OverlaySystem.DrawOverlayLate();
+
+            Main.spriteBatch.End();
+            BeginUiBatch();
+            DrawEntryTab();
+            DrawTmodGui();
+            ActionWheelRuntime.DrawInterface();
+            return true;
+        }
+
+        /// <summary>Stops the interface walk while the session is open, the way Camera Mode's capture check does.</summary>
+        private bool DrawSessionLayer()
+        {
+            // --- Returning false ends DrawInterface. Active false continues the list without drawing.
+
+            // The config screen is fancy UI, which this stop would otherwise hide.
+            if (!Active || Main.inFancyUI)
+                return true;
+
+            DrawSessionChrome();
+            return false;
+        }
+
+        /// <summary>Draws overlays and session chrome on top of the fullscreen map, then leaves the UI cursor batch open.</summary>
+        private void DrawOverFullscreenMap()
+        {
+            // --- Map pixels are unscaled. The cursor batch that called this is UI scale, so put it back after the overlays.
+
+            Main.spriteBatch.End();
+            PlayerInput.SetZoom_Unscaled();
+            Main.spriteBatch.Begin(
+                SpriteSortMode.Deferred,
+                BlendState.AlphaBlend,
+                SamplerState.PointClamp,
+                DepthStencilState.None,
+                RasterizerState.CullCounterClockwise);
+            OverlaySystem.DrawMapOverlays();
+
+            Main.spriteBatch.End();
+            BeginUiBatch();
+            DrawSessionWidgets();
+        }
+
+        /// <summary>Draws session chrome in UI scale and leaves that sprite batch open.</summary>
+        private void DrawSessionChrome()
+        {
+            // --- World-scale late fills, then the UI chrome. The fullscreen map uses DrawOverFullscreenMap instead.
+
+            // The caller has some batch open.
+            Main.spriteBatch.End();
+            BeginWorldBatch();
+            OverlaySystem.DrawOverlayLate();
+
+            // Toolbar, windows, and the cursor are UI scale.
+            Main.spriteBatch.End();
+            BeginUiBatch();
+            DrawSessionWidgets();
+            Main.instance.DrawMouseOver();
+            Terraria.Utils.DrawCursorSingle(
+                Main.spriteBatch,
+                Main.cursorColor,
+                float.NaN,
+                Main.cursorScale,
+                Vector2.Zero,
+                0,
+                0);
+
+            // The Mouse Text layer will not run after this walk stops. Invoke goes through the map hook, which skips while the map is closed.
+            _drawPendingMouseText!.Invoke(null, null);
+        }
+
+        /// <summary>Opens a world-zoom sprite batch for overlay fills.</summary>
+        private static void BeginWorldBatch()
+        {
+            // --- Match the early overlay layer: game zoom, default blend.
+
+            PlayerInput.SetZoom_World();
+            Main.spriteBatch.Begin(SpriteSortMode.Deferred, null, null, null, null, null, Main.GameViewMatrix.ZoomMatrix);
+        }
+
+        /// <summary>Opens a UI-scale sprite batch for the toolbar and windows.</summary>
+        private static void BeginUiBatch()
+        {
+            // --- Match LegacyGameInterfaceLayer's UI scale batch.
+
+            PlayerInput.SetZoom_UI();
+            Main.spriteBatch.Begin(SpriteSortMode.Deferred, null, null, null, null, null, Main.UIScaleMatrix);
+        }
+
+        /// <summary>Draws the toolbar, title, and open windows. The caller has a UI-scale batch open.</summary>
+        private void DrawSessionWidgets()
+        {
+            // --- Hearts and mana first, then the toolbar and any open window.
+
+            Main.mouseText = false;
+            Main.instance.GUIBarsDraw();
+            DrawToolbar();
+
+            string title = Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Header");
+            Terraria.Utils.DrawBorderStringBig(
+                Main.spriteBatch,
+                title,
+                new Vector2(Main.screenWidth / 2f, 100f),
+                Color.White,
+                1f,
+                0.5f,
+                0.5f);
+
+            DrawTmodGui();
+            ActionWheelRuntime.DrawInterface();
+        }
+
+        private void DrawTmodGui()
         {
             // --- Draw the active TmodGUI widget when one is open.
 
             if (_ui?.CurrentState == null || _lastUpdateUiGameTime == null)
-                return true;
+                return;
 
             _ui.Draw(Main.spriteBatch, _lastUpdateUiGameTime);
-            return true;
         }
 
         public override void OnWorldUnload()
@@ -407,23 +549,39 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             Active = false;
             JustActivated = false;
             SelectedAction = ToolAction.PIN;
+            _pinSetIsSet = false;
+            _inclusionIsExclude = false;
+            _copyIsCut = false;
             ResetSessionState();
             RequestCloseAllOnMainThread();
             OverlaySystem.ClearCatalog();
             Toolbox.OnWorldUnload();
         }
 
-        /// <summary>Opens the payload browser for the frontmost blueprint, spawning a projection from selection when needed.</summary>
+        /// <summary>Opens the payload browser for the frontmost blueprint, or closes it when that window is already open.</summary>
         public static void OpenPayloadBrowser()
         {
-            // --- Ensure a defined projection exists, then open the browser widget.
+            // --- An open window closes and stays closed. A missing projection warns instead of opening.
 
-            if (PayloadBrowser.HasActive && TmodGUI.GetActiveWidget() is TmodPayloadBrowserWidget)
+            if (TmodGUI.GetActiveWidget() is TmodPayloadBrowserWidget)
+            {
+                TmodGUI.Close();
                 return;
+            }
 
             Projection? projection = EnsureProjectionForToolbarAction();
             if (projection is null)
+            {
+                // A selection that failed to copy already reported its own block reason.
+                if (ModContent.GetInstance<BlueprintSystem>().GetTopmostDefinedSelectionOrProjection() is not Selection)
+                {
+                    Main.NewText(
+                        Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.NoProjectionSelected"),
+                        Color.Orange);
+                }
+
                 return;
+            }
 
             SoundEngine.PlaySound(SoundID.MenuTick);
             TmodPayloadBrowserWidget.Open(projection);
@@ -458,6 +616,9 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             SoundEngine.PlaySound(SoundID.MenuTick);
         }
 
+        /// <summary>True when the copy toolbar slot is remembering the cut side.</summary>
+        internal bool ToolbarCopyCuts => _copyIsCut;
+
         /// <summary>True when the frontmost defined projection currently clears its source on paste.</summary>
         internal static bool IsFrontmostCutEnabled()
         {
@@ -479,47 +640,6 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             // World/map tools and SelectionControl screen hit-tests need matching mouse zoom.
             ApplyCursorZoom();
             UpdateWorldInput();
-        }
-
-        private bool DrawInterface()
-        {
-            // --- Draw in the layer's existing UIScaleMatrix (InterfaceScaleType.UI); do not rebind it.
-
-            if (Active)
-            {
-                Main.mouseText = false;
-                Main.instance.GUIBarsDraw();
-                DrawToolbar();
-
-                string title = Language.GetTextValue(
-                    "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Header",
-                    GetActionLabel(SelectedAction));
-                Terraria.Utils.DrawBorderStringBig(
-                    Main.spriteBatch,
-                    title,
-                    new Vector2(Main.screenWidth / 2f, 4f),
-                    Color.White,
-                    1f,
-                    0.5f,
-                    0f,
-                    -1);
-
-                Main.instance.DrawMouseOver();
-                Terraria.Utils.DrawCursorSingle(
-                    Main.spriteBatch,
-                    Main.cursorColor,
-                    float.NaN,
-                    Main.cursorScale,
-                    Vector2.Zero,
-                    0,
-                    0);
-            }
-            else
-            {
-                DrawEntryTab();
-            }
-
-            return true;
         }
 
         /// <summary>True when the inventory page slot should be drawn.</summary>
@@ -615,17 +735,23 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
         private Texture2D? TryGetToolbarIconTexture(int index)
         {
-            // --- Resolve the slot icon, swapping Include/Exclude for the inclusion toggle.
+            // --- Resolve the slot icon, swapping each combined slot to its remembered side.
 
-            if (index < 0 || index >= ToolbarButtonCount)
+            if (index < 0 || index >= ToolbarIconPaths.Length)
                 return null;
 
-            if (index == 4)
+            if (ToolbarIconPaths[index].Length == 0)
+                return null;
+
+            string? swapped = index switch
             {
-                return SelectedAction == ToolAction.EXCLUDE
-                    ? TryGetIconTexture($"{IconsRoot}/Exclude")
-                    : TryGetIconTexture($"{IconsRoot}/Include");
-            }
+                ToolbarPinSet when _pinSetIsSet => $"{IconsRoot}/SET",
+                ToolbarIncludeExclude when _inclusionIsExclude => $"{IconsRoot}/Exclude",
+                ToolbarCopyCut when _copyIsCut => CutIconPath,
+                _ => null
+            };
+            if (swapped is not null)
+                return TryGetIconTexture(swapped);
 
             return TryGetIconTexture(ToolbarIconPaths[index]);
         }
@@ -716,38 +842,42 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
         private void ActivateToolbarButton(int index)
         {
-            // --- Map stable toolbar indices to utilities, SelectedAction, or session exit.
+            // --- Map toolbar slots to utilities, remembered tool pairs, or session exit.
 
             SoundEngine.PlaySound(SoundID.MenuTick);
 
             switch (index)
             {
-                case 0:
-                    OpenPayloadBrowser();
-                    break;
-                case 1:
-                    PrintManifest();
-                    break;
-                case 2:
-                    SelectedAction = ToolAction.PIN;
-                    break;
-                case 3:
-                    SelectedAction = ToolAction.SET;
-                    break;
-                case 4:
-                    SelectedAction = _toolbarInclusionIsExclude ? ToolAction.EXCLUDE : ToolAction.INCLUDE;
-                    _toolbarInclusionIsExclude = !_toolbarInclusionIsExclude;
-                    break;
-                case 5:
-                    SelectedAction = ToolAction.COPY;
-                    break;
-                case 6:
+                case ToolbarPaste:
                     SelectedAction = ToolAction.PASTE;
                     break;
-                case 7:
-                    ToggleCut();
+                case ToolbarReset:
+                    SelectedAction = ToolAction.RESET;
                     break;
-                case 8:
+                case ToolbarPinSet:
+                    SelectRememberedPair(ref _pinSetIsSet, ToolAction.PIN, ToolAction.SET);
+                    break;
+                case ToolbarIncludeExclude:
+                    SelectRememberedPair(ref _inclusionIsExclude, ToolAction.INCLUDE, ToolAction.EXCLUDE);
+                    break;
+                case ToolbarCopyCut:
+                    SelectCopyOrCut();
+                    break;
+                case ToolbarManifest:
+                    PrintManifest();
+                    break;
+                case ToolbarPayload:
+                    OpenPayloadBrowser();
+                    break;
+                case ToolbarMap:
+                    Main.mapFullscreen = !Main.mapFullscreen;
+                    break;
+                case ToolbarSettings:
+                    // The session stop hides fancy UI, and the map path never draws it.
+                    Main.mapFullscreen = false;
+                    ModContent.GetInstance<ClientPasteConfig>().Open(playSound: false);
+                    break;
+                case ToolbarExit:
                     Toggle(false);
                     Main.blockMouse = true;
                     Main.mouseLeftRelease = false;
@@ -755,35 +885,85 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             }
         }
 
-        private bool IsToolbarButtonEnabled(int index) =>
-            !CaptureManager.Instance.Active;
+        /// <summary>Selects a remembered tool, or flips that memory when the pair is already the active tool.</summary>
+        private void SelectRememberedPair(ref bool alternate, ToolAction primary, ToolAction secondary)
+        {
+            // --- A click on the active pair flips the stored side. Any other click restores the stored side.
+
+            bool pairActive = SelectedAction == primary || SelectedAction == secondary;
+            if (pairActive)
+                alternate = !alternate;
+
+            SelectedAction = alternate ? secondary : primary;
+        }
+
+        /// <summary>Selects copy, flipping the remembered cut side when copy is already the active tool.</summary>
+        private void SelectCopyOrCut()
+        {
+            // --- Copy stays the world tool. Cut is applied later, when a copy gesture grabs a blueprint.
+
+            if (SelectedAction == ToolAction.COPY)
+                _copyIsCut = !_copyIsCut;
+
+            SelectedAction = ToolAction.COPY;
+        }
+
+        private bool IsToolbarButtonEnabled(int index)
+        {
+            // --- Camera Mode owns the screen. The map button also follows vanilla's map-disabled rule.
+
+            if (CaptureManager.Instance.Active)
+                return false;
+
+            if (index == ToolbarMap)
+                return Main.mapEnabled;
+
+            return true;
+        }
 
         private bool IsToolbarButtonSelected(int index) => index switch
         {
-            2 => SelectedAction == ToolAction.PIN,
-            3 => SelectedAction == ToolAction.SET,
-            4 => SelectedAction is ToolAction.INCLUDE or ToolAction.EXCLUDE,
-            5 => SelectedAction == ToolAction.COPY,
-            6 => SelectedAction == ToolAction.PASTE,
-            7 => IsFrontmostCutEnabled(),
+            ToolbarPaste => SelectedAction == ToolAction.PASTE,
+            ToolbarReset => SelectedAction == ToolAction.RESET,
+            ToolbarPinSet => SelectedAction is ToolAction.PIN or ToolAction.SET,
+            ToolbarIncludeExclude => SelectedAction is ToolAction.INCLUDE or ToolAction.EXCLUDE,
+            ToolbarCopyCut => SelectedAction == ToolAction.COPY,
             _ => false
         };
 
-        private string GetToolbarTooltip(int index) => index switch
+        private string GetToolbarTooltip(int index)
         {
-            0 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.OpenPayloadBrowser"),
-            1 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.PrintManifest"),
-            2 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Pin"),
-            3 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Set"),
-            4 => SelectedAction == ToolAction.EXCLUDE
-                ? Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Exclude")
-                : Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Include"),
-            5 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Copy"),
-            6 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Paste"),
-            7 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Cut"),
-            8 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Exit"),
-            _ => string.Empty
-        };
+            // --- Map button uses Camera Mode's vanilla lines, including the disabled reason.
+
+            if (index == ToolbarMap)
+            {
+                string text = Main.mapFullscreen ? Lang.inter[109].Value : Lang.inter[108].Value;
+                if (!Main.mapEnabled)
+                    text += "\n" + Lang.inter[114].Value;
+
+                return text;
+            }
+
+            return index switch
+            {
+                ToolbarPaste => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Paste"),
+                ToolbarReset => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Reset"),
+                ToolbarPinSet => Language.GetTextValue(_pinSetIsSet
+                    ? "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Set"
+                    : "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Pin"),
+                ToolbarIncludeExclude => Language.GetTextValue(_inclusionIsExclude
+                    ? "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Exclude"
+                    : "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Include"),
+                ToolbarCopyCut => Language.GetTextValue(_copyIsCut
+                    ? "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Cut"
+                    : "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Copy"),
+                ToolbarManifest => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.PrintManifest"),
+                ToolbarPayload => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.OpenPayloadBrowser"),
+                ToolbarSettings => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Settings"),
+                ToolbarExit => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Exit"),
+                _ => string.Empty
+            };
+        }
 
         private void DrawToolbarButtonIcon(int index, Rectangle rect, bool hovered)
         {
@@ -793,11 +973,30 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             Rectangle iconRect = new(rect.X + inset, rect.Y + inset, rect.Width - inset * 2, rect.Height - inset * 2);
             float alpha = hovered ? 1f : 0.85f;
 
+            if (index == ToolbarMap)
+            {
+                // Camera Mode shows MapIcon 0 while the fullscreen map is open, and MapIcon 4 while it is closed.
+                int iconIndex = Main.mapFullscreen ? 0 : 4;
+                Texture2D mapIcon = TextureAssets.MapIcon[iconIndex].Value;
+                Vector2 center = new(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f);
+                Main.spriteBatch.Draw(
+                    mapIcon,
+                    center,
+                    null,
+                    Color.White * alpha,
+                    0f,
+                    mapIcon.Size() / 2f,
+                    1f,
+                    SpriteEffects.None,
+                    0f);
+                return;
+            }
+
             Texture2D? icon = TryGetToolbarIconTexture(index);
             if (icon is null)
                 return;
 
-            Color tint = index == 7 && IsFrontmostCutEnabled()
+            Color tint = index == ToolbarCopyCut && _copyIsCut
                 ? Palette.ProjectionCutColor
                 : Color.White;
             Main.spriteBatch.Draw(icon, iconRect, tint * alpha);
@@ -904,10 +1103,9 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             PrevRightDown = false;
             RightDragSeenDown = false;
             _uiPrevLeftDown = false;
-            _mapPanLockActive = false;
+            _consumeMapDrag = false;
             _entryHovered = false;
             _toolbarHoveredIndex = -1;
-            _toolbarInclusionIsExclude = false;
         }
 
         private static bool IsMapGestureActive(Player player) =>

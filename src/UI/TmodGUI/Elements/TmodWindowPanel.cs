@@ -18,7 +18,16 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Elements
         /// <summary>True while a descendant <see cref="UISearchBar"/> (or similar) is accepting keyboard input.</summary>
         internal static bool IsCapturingTextInput { get; private set; }
 
-        internal static void ResetInputState() => IsCapturingTextInput = false;
+        /// <summary>True while the pointer is over this window or a window drag is in progress.</summary>
+        internal static bool BlocksFullscreenMapDrag { get; private set; }
+
+        internal static void ResetInputState()
+        {
+            // --- Drop text capture and the map-drag claim when the window closes.
+
+            IsCapturingTextInput = false;
+            BlocksFullscreenMapDrag = false;
+        }
 
         public TmodWindowPanel()
         {
@@ -125,12 +134,14 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Elements
             if (player == null || !TmodGUI.IsOpen)
             {
                 IsCapturingTextInput = false;
+                BlocksFullscreenMapDrag = false;
                 return;
             }
 
             bool textInputActive = IsTextInputActive?.Invoke() ?? false;
             IsCapturingTextInput = textInputActive;
             bool mouseOverWindow = ContainsPoint(Main.MouseScreen);
+            BlocksFullscreenMapDrag = mouseOverWindow || _dragging;
 
             if (textInputActive)
             {
