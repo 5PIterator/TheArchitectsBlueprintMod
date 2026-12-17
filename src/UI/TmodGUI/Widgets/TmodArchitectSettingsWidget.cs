@@ -18,11 +18,19 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
     /// <summary>Architect Mode preferences window; Hand of Creation effect toggles first, paste prefs later.</summary>
     public sealed class TmodArchitectSettingsWidget : TmodWidgetBase
     {
+        private enum HandEffect
+        {
+            Reach,
+            Magnet,
+            Stool
+        }
+
         private const float SectionIconSize = 18f;
 
         private TmodWindowPanel _window = null!;
         private TmodUIOnOffRow _reachRow = null!;
         private TmodUIOnOffRow _magnetRow = null!;
+        private TmodUIOnOffRow _stoolRow = null!;
         private bool _syncingToggles;
 
         /// <summary>Opens the settings window, or closes it when it is already the active widget.</summary>
@@ -103,19 +111,23 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
 
             body.Append(new TmodUISeparator());
 
-            _reachRow = new TmodUIOnOffRow(
-                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Settings.HandReach"),
-                IsEffectOn(reach: true),
-                TextureAssets.Item[ItemID.BrickLayer]);
-            _reachRow.Changed += (_, _) => WriteEffect(reach: true, _reachRow.On);
-            body.Append(_reachRow);
+            _reachRow = AppendEffectRow(
+                body,
+                "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Settings.HandReach",
+                TextureAssets.Item[ItemID.ExtendoGrip],
+                HandEffect.Reach);
 
-            _magnetRow = new TmodUIOnOffRow(
-                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Settings.HandMagnet"),
-                IsEffectOn(reach: false),
-                TextureAssets.Item[ItemID.TreasureMagnet]);
-            _magnetRow.Changed += (_, _) => WriteEffect(reach: false, _magnetRow.On);
-            body.Append(_magnetRow);
+            _magnetRow = AppendEffectRow(
+                body,
+                "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Settings.HandMagnet",
+                TextureAssets.Item[ItemID.TreasureMagnet],
+                HandEffect.Magnet);
+
+            _stoolRow = AppendEffectRow(
+                body,
+                "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Settings.HandStool",
+                TextureAssets.Item[ItemID.PortableStool],
+                HandEffect.Stool);
 
             SyncTogglesFromPlayer();
         }
@@ -126,6 +138,21 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
 
             base.Update(gameTime);
             SyncTogglesFromPlayer();
+        }
+
+        /// <summary>Adds one Capture-style Hand effect row and binds it to builderAccStatus.</summary>
+        private TmodUIOnOffRow AppendEffectRow(
+            TmodStackPanel body,
+            string labelKey,
+            Asset<Texture2D> icon,
+            HandEffect effect)
+        {
+            // --- Create the row, append it, and write back when the player flips On/Off.
+
+            var row = new TmodUIOnOffRow(Language.GetTextValue(labelKey), IsEffectOn(effect), icon);
+            row.Changed += (_, _) => WriteEffect(effect, row.On);
+            body.Append(row);
+            return row;
         }
 
         /// <summary>Builds a left-aligned section header with a small item icon.</summary>
@@ -171,8 +198,9 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             _syncingToggles = true;
             try
             {
-                _reachRow.On = IsEffectOn(reach: true);
-                _magnetRow.On = IsEffectOn(reach: false);
+                _reachRow.On = IsEffectOn(HandEffect.Reach);
+                _magnetRow.On = IsEffectOn(HandEffect.Magnet);
+                _stoolRow.On = IsEffectOn(HandEffect.Stool);
             }
             finally
             {
@@ -181,7 +209,7 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
         }
 
         /// <summary>Writes one Hand effect switch into builderAccStatus (0 on, 1 off).</summary>
-        private void WriteEffect(bool reach, bool enabled)
+        private void WriteEffect(HandEffect effect, bool enabled)
         {
             // --- Ignore echo from Sync, then store the matching builder toggle slot.
 
@@ -192,11 +220,11 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             if (player is null)
                 return;
 
-            player.builderAccStatus[ToggleType(reach)] = enabled ? 0 : 1;
+            player.builderAccStatus[ToggleType(effect)] = enabled ? 0 : 1;
         }
 
         /// <summary>True when the matching Hand effect builder toggle is on.</summary>
-        private static bool IsEffectOn(bool reach)
+        private static bool IsEffectOn(HandEffect effect)
         {
             // --- State 0 is on, matching vanilla builder toggles.
 
@@ -204,13 +232,16 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             if (player is null)
                 return true;
 
-            return player.builderAccStatus[ToggleType(reach)] == 0;
+            return player.builderAccStatus[ToggleType(effect)] == 0;
         }
 
-        /// <summary>Returns the ModContent type index for reach or magnet.</summary>
-        private static int ToggleType(bool reach) =>
-            reach
-                ? ModContent.GetInstance<HandReachBuilderToggle>().Type
-                : ModContent.GetInstance<HandMagnetBuilderToggle>().Type;
+        /// <summary>Returns the ModContent type index for a Hand effect switch.</summary>
+        private static int ToggleType(HandEffect effect) => effect switch
+        {
+            HandEffect.Reach => ModContent.GetInstance<HandReachBuilderToggle>().Type,
+            HandEffect.Magnet => ModContent.GetInstance<HandMagnetBuilderToggle>().Type,
+            HandEffect.Stool => ModContent.GetInstance<HandStoolBuilderToggle>().Type,
+            _ => throw new ArgumentOutOfRangeException(nameof(effect), effect, null)
+        };
     }
 }

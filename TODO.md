@@ -9,17 +9,13 @@ Open defects, in priority order: [ISSUES.md](ISSUES.md).
 ### Architect Mode
 
 - [ ] Architect Settings still needs paste preferences.
-    - The TmodGUI settings window already hosts Hand reach and item-pickup toggles.
+    - The TmodGUI settings window already hosts Hand reach, item-pickup, and step-stool toggles.
     - Later: surface retry, clear style, and arrow speeds here (leave `ClientPasteConfig` until then).
     - Plan only. Do not add those controls yet.
-- [ ] The step stool has no settings toggle.
-    - While the Hand is equipped or the Blueprint has been used, hold Up to grow one tile higher.
-    - Reach and item pickup are in Architect Settings. The stool cannot be switched off.
-    - Add a stool toggle later in that same Hand effects section. Do not build it yet.
 
 ## Done (archive)
 
-- Architect Settings TmodGUI — toolbar + payload toolbox open `TmodArchitectSettingsWidget`; Hand reach/pickup toggles live there (hidden from the inventory builder row); paste prefs and stool still planned
+- Architect Settings TmodGUI — toolbar + payload toolbox open `TmodArchitectSettingsWidget`; Hand reach/pickup/stool toggles live there (hidden from the inventory builder row); paste prefs still planned
 - PIN/SET Capture-parity chrome — outside silver/white/gold frame, visible corner grips, outlined pins 16/20px with matching hit size; COPY projection border sky blue (`Palette.ProjectionCopyColor`)
 - Payload browser selection highlight — previewed entry glows in the grid; world projection gets the cyan IO border. Selected-vs-applied overhaul deferred ([ISSUES.md](ISSUES.md)).
 - CUT toggle — toolbox-only (`BlueprintCommands.ToggleCut`); Debug Stick CUT removed; chat warns on no projection / no payload

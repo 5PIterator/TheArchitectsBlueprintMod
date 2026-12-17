@@ -30,7 +30,7 @@ Architect's Hand, Architect's Blueprint, and Architect Mode are in the build. Th
 
 ### 0.3.0
 
-- Architect's Hand, while equipped, and Architect's Blueprint, permanently, grant the Hand of Creation effects. Reach and item pickup toggle in Architect Settings.
+- Architect's Hand, while equipped, and Architect's Blueprint, permanently, grant the Hand of Creation effects. Reach, item pickup, and the step stool toggle in Architect Settings.
 - Map controls in Architect Mode: cursor, pan, and tool use on the fullscreen map
 - CUT toggle tells the player when the projection has no payload
 - Plan a payload-toolbar window for client paste preferences (do not build it yet)

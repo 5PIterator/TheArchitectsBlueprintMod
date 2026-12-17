@@ -49,19 +49,21 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             if (!CanAccessArchitectGui)
                 return;
 
-            // Placement speed, wall speed, mining speed, auto-paint, and the step stool stay on.
+            // Placement speed, wall speed, mining speed, and auto-paint stay on.
             Player.equippedAnyTileSpeedAcc = true;
             Player.equippedAnyWallSpeedAcc = true;
             Player.chiselSpeed = true;
             Player.autoPaint = true;
-            Player.portableStoolInfo.SetStats(StepStoolLift, StepStoolLift, StepStoolLift);
 
-            // Reach and item pickup follow this player's switch. Zero is on.
+            // Reach, pickup, and the step stool follow this player's switches. Zero is on.
             if (Player.builderAccStatus[ModContent.GetInstance<HandReachBuilderToggle>().Type] == 0)
                 Player.equippedAnyTileRangeAcc = true;
 
             if (Player.builderAccStatus[ModContent.GetInstance<HandMagnetBuilderToggle>().Type] == 0)
                 Player.treasureMagnet = true;
+
+            if (Player.builderAccStatus[ModContent.GetInstance<HandStoolBuilderToggle>().Type] == 0)
+                Player.portableStoolInfo.SetStats(StepStoolLift, StepStoolLift, StepStoolLift);
         }
 
         public override void ResetEffects() => HandEquipped = false;

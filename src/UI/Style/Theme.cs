@@ -42,7 +42,7 @@ namespace TheArchitectsBlueprintMod.UI.Style
         public const float BrowserNameplateHeight = 24f;
         public const float MessageBoxMinHeight = 120f;
         public const float SettingsWindowWidth = 280f;
-        public const float SettingsWindowHeight = 148f;
+        public const float SettingsWindowHeight = 176f;
         public const float Padding = 12f;
         public const float Spacing = 8f;
         public const float ButtonWidth = 100f;

@@ -56,6 +56,7 @@ UI: {
 			HandEffects: Hand of Creation effects
 			HandReach: Extended reach
 			HandMagnet: Item pickup range
+			HandStool: Step stool
 			On: On
 			Off: Off
 		}
@@ -1919,5 +1920,10 @@ BuilderToggles: {
 	HandMagnet: {
 		On: Item pickup range: On
 		Off: Item pickup range: Off
+	}
+
+	HandStool: {
+		On: Step stool: On
+		Off: Step stool: Off
 	}
 }

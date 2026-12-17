@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria.DataStructures;
+using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 
@@ -43,7 +44,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
     /// <summary>Inventory switch for the Hand of Creation reach bonus.</summary>
     public sealed class HandReachBuilderToggle : HandCreationBuilderToggle
     {
-        public override string Texture => "Terraria/Images/Item_2215";
+        public override string Texture => "Terraria/Images/Item_" + ItemID.ExtendoGrip;
 
         protected override string LocalizationKey => "HandReach";
 
@@ -54,11 +55,21 @@ namespace TheArchitectsBlueprintMod.Core.Architect
     /// <summary>Inventory switch for the Hand of Creation item-pickup bonus.</summary>
     public sealed class HandMagnetBuilderToggle : HandCreationBuilderToggle
     {
-        public override string Texture => "Terraria/Images/Item_5010";
+        public override string Texture => "Terraria/Images/Item_" + ItemID.TreasureMagnet;
 
         protected override string LocalizationKey => "HandMagnet";
 
         // Under reach and above the wire icons, whichever toggle is registered first.
         public override Position OrderPosition => new Before(BuilderToggle.RedWireVisibility);
+    }
+
+    /// <summary>Inventory switch for the Hand of Creation step stool.</summary>
+    public sealed class HandStoolBuilderToggle : HandCreationBuilderToggle
+    {
+        public override string Texture => "Terraria/Images/Item_" + ItemID.PortableStool;
+
+        protected override string LocalizationKey => "HandStool";
+
+        public override Position OrderPosition => new After(ModContent.GetInstance<HandMagnetBuilderToggle>());
     }
 }
