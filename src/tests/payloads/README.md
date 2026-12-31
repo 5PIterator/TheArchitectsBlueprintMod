@@ -4,7 +4,7 @@
 
 Canonical **timing** fixture for layer coverage: [`TABModularTest.tab`](TABModularTest.tab).
 
-Driven by Case `paste_F05` (`/tab.test run paste_F05`). That Case loads the payload for Build/Identify timing and does **not** stock player inventory.
+Driven by Case `paste_F05` (`/tab.test run paste_F05`). That Case loads the payload for Build, Identify, and Manifest timing and does **not** stock player inventory. `paste_O13` times the same stages on `SS_MassiveModded.tab` and does not world-paste that size.
 
 ### Layout
 

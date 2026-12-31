@@ -45,20 +45,23 @@ Architect's Hand, Architect's Blueprint, and Architect Mode are in the build. Th
 
 ### 0.3.1 — Browser UX, mana, paste quality
 
-- Adjust the action color palette. (I don't like purple for COPY.)
-- Improve the browser UX: selected/previewed/applied overhaul; an export target picker; export still always uses the topmost projection with a payload
+- Action color palette: COPY is sapphire; SET is obsidian; RESET is amethyst.
+- Unified browser ABCFKNQXAD: Active, Local, reserved Remote, and Manifest tabs, with the selected projection always visible
+- Improve the remaining browser UX: selected/previewed/applied overhaul; an export target picker; export still always uses the selected projection
 - Move the client preferences to Architect Settings
 - Architect Mode page icon polish
-- Every task requires mana, balanced around the tiers
-- Paste planning lag (Identify / `BuildLookup`) and large-scale manifest cost
-- Skip a stuck clear and say so in chat; an empty payload clears the target
+- Paste Clear and Place spend mana per tile, with separate host settings. Cut uses the Clear rate.
+- Paste planning no longer rebuilds a payload tile per Identify layer; `paste_F05` still times the remaining cost
+- Stuck clears skip after the first failure and say so in chat; an empty payload clears the target
+- Entity layer is on by default, with Clear/Place settings that fly chest and tile-entity items
+- Manifest centric gui
 
 ## Later
 
 - **Projection** — rotate and mirror
 - **Paint mode** — paint on top of a projection
 - **Payloads** — remote or shared import; browser filters for session, local, and remote; denser tile encoding
-- **Paste quality** — entity item arrows for chests and signs; inventory removed mid-paste
-- **Scale and compatibility** — very large structures; per-tile mod tracking on export
+- **Paste quality** — inventory removed mid-paste
+- **Scale and compatibility** — playtest of structures around 548×339; per-tile mod tracking on export
 - **Progression** — item art for every tier
 - **Multiplayer** — playtest sign-off on a dedicated server, host-and-play, and a remote client

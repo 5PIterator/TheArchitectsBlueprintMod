@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using TheArchitectsBlueprintMod.Core.Layers;
@@ -20,6 +21,8 @@ namespace TheArchitectsBlueprintMod.Core.Phases
         public bool RetryOnInvalidPlacement { get; init; }
 
         public PlaceStyle Style { get; init; }
+
+        public bool EntityItems { get; init; }
     }
 
     /// <summary>Executes place tasks layer-by-layer.</summary>
@@ -129,9 +132,22 @@ namespace TheArchitectsBlueprintMod.Core.Phases
                 TABLog.Debug(
                     $"Frame place tick: selected origin=({selectedOrigin.X},{selectedOrigin.Y}) queue={queue.Count}",
                     "Paste");
+                int tilesBefore = readyTask.Tiles.Count;
+                int manaPerTile = Operation.PasteConfig.Phases.Place.ManaPerTile;
+                if (!Operation.TryAffordPasteMana(tilesBefore, manaPerTile))
+                {
+                    queue.Enqueue(readyTask);
+                    break;
+                }
+
                 PasteProgress progress = Operation.CreateBatchProgress(pass + 1, batchTotal);
                 readyTask.AddTilesTo(currentStepTiles, Operation.PasteConfig.Limits.Server.MaxTilesPerCategory);
-                if (readyTask.Execute(in context, in progress, out PasteProgressOutcome outcome, out var failReason, out string? detail))
+                bool completed = readyTask.Execute(in context, in progress, out PasteProgressOutcome outcome, out var failReason, out string? detail);
+                int successfulTiles = 0;
+                if (outcome is PasteProgressOutcome.Ok or PasteProgressOutcome.InProgress)
+                    successfulTiles = completed ? tilesBefore : Math.Max(0, tilesBefore - readyTask.Tiles.Count);
+                Operation.SpendPasteMana(successfulTiles, manaPerTile);
+                if (completed)
                 {
                     Operation.RecordTaskCompletion(outcome, failReason, detail);
                     if (overlayDoneThisLayer is not null)

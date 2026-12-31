@@ -101,6 +101,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 errors.Add($"{typeLabel} subject path '{subject.Path}' is outside src/tests/<layer>/<group>/test_<subject>.cs.");
 
             string layer = LayerOf(subject.Path);
+            string featureSlug = FeatureOf(subject.Path);
             ConstructorInfo? ctor = type.GetConstructor(
                 BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
                 binder: null,
@@ -151,6 +152,13 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                     continue;
                 }
 
+                string? featureError = DescribeFeatureMismatch(tag.Tag, featureSlug);
+                if (featureError is not null)
+                {
+                    errors.Add($"{label} {featureError}");
+                    continue;
+                }
+
                 string nodeId = $"{subject.Path.Replace('\\', '/')}::{type.Name}::{method.Name}";
                 if (partitions.Length == 0)
                 {
@@ -163,6 +171,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                         type.Name,
                         method.Name,
                         layer,
+                        featureSlug,
                         type,
                         method,
                         partitionId: null));
@@ -187,6 +196,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                         type.Name,
                         method.Name,
                         layer,
+                        featureSlug,
                         type,
                         method,
                         partitionId));
@@ -224,6 +234,50 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             string[] parts = path.Replace('\\', '/').Split('/');
             return parts.Length >= 3 ? parts[2] : string.Empty;
+        }
+
+        /// <summary>Returns the feature slug for a subject path.</summary>
+        private static string FeatureOf(string? path)
+        {
+            // --- Folder names map to Case Tag prefixes. Multiplayer paste, tools, and layer folders are aliases.
+
+            if (string.IsNullOrWhiteSpace(path))
+                return string.Empty;
+
+            string[] parts = path.Replace('\\', '/').Split('/');
+            if (parts.Length < 4)
+                return string.Empty;
+
+            string layer = parts[2];
+            string group = parts[3];
+            if (layer == "multiplayer" && group == "paste")
+                return "paste-mp";
+            if (group == "tools")
+                return "tool";
+            if (group is "layers" or "mapping")
+                return "layer";
+            return group;
+        }
+
+        /// <summary>Rejects a Case Tag whose feature prefix does not match the subject folder.</summary>
+        private static string? DescribeFeatureMismatch(string tag, string featureSlug)
+        {
+            // --- The prefix is everything before the last underscore of the unpartitioned tag.
+
+            string baseTag = tag;
+            int bracket = baseTag.IndexOf('[');
+            if (bracket >= 0)
+                baseTag = baseTag[..bracket];
+
+            int split = baseTag.LastIndexOf('_');
+            if (split <= 0)
+                return $"Case Tag '{tag}' has no feature prefix.";
+
+            string prefix = baseTag[..split];
+            if (string.Equals(prefix, featureSlug, StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            return $"Case Tag feature '{prefix}' does not match subject feature '{featureSlug}'.";
         }
 
         /// <summary>Reads the single category attribute, or explains why the method is unmarked or double-marked.</summary>
@@ -335,6 +389,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 string behaviorName,
                 string outcomeName,
                 string layer,
+                string featureSlug,
                 Type owner,
                 MethodInfo method,
                 string? partitionId)
@@ -347,6 +402,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 BehaviorName = behaviorName;
                 OutcomeName = outcomeName;
                 Layer = layer;
+                FeatureSlug = featureSlug;
                 _type = owner;
                 _method = method;
                 _partitionId = partitionId;
@@ -360,6 +416,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             public string BehaviorName { get; }
             public string OutcomeName { get; }
             public string Layer { get; }
+            public string FeatureSlug { get; }
 
             /// <summary>Constructs the behavior class and runs the outcome enumerator.</summary>
             public IEnumerator Run(Player player, ITestCaseReporter reporter)

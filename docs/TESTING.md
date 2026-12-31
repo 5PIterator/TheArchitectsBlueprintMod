@@ -1,6 +1,6 @@
 # Testing
 
-In-game, trigger-driven outcomes under `src/tests/<layer>/<group>/test_<subject>.cs`. They run in a loaded world via Test Triggers (`/tab.test`, Debug Stick **TST**). Each subject file holds `Test<Behavior>` classes. Each outcome is a `test_<outcome>` method with one category and a stable Case Tag. Plans: [test-plans/](test-plans/).
+In-game, trigger-driven outcomes under `src/tests/<layer>/<group>/test_<subject>.cs`. They run in a loaded world via Test Triggers (`/tab.test`, Debug Stick **TST**, or launch `-tabtest`). Each subject file holds `Test<Behavior>` classes. Each outcome is a `test_<outcome>` method with one category and a stable Case Tag. Plans: [test-plans/](test-plans/).
 
 Terms: **Test Plan** (outcome list for one feature), **Test Scenario** (`[Scenario]` title), **Case Tag** (`{feature}_{T}{nn}`), **Node id** (`path::Test<Behavior>::test_<outcome>`), **Test Report** (session log plus bug file), **Test Fixture** (four-phase workflow), **Test Trigger** (in-game run command).
 
@@ -17,20 +17,32 @@ Summary line: `passed / failed / abandoned / errors`. Topology-only Cases such a
 
 ## Test Triggers
 
-**Prerequisite:** pin the universal test chamber origin. Equip the Debug Stick, select wheel action **CHM**, and left-click a flat open area. `/tab.test all|run` and Debug Stick **TST** refuse to start until the origin is set (persisted in the world file; synced to peers in multiplayer).
+**Prerequisite:** pin the universal test chamber origin. Equip the Debug Stick, select wheel action **CHM**, and left-click a flat open area. `/tab.test all|run`, Debug Stick **TST**, and launch `-tabtest` refuse to start until the origin is set (persisted in the world file; synced to peers in multiplayer).
 
 Join a world (SP or multiplayer client for `paste_*`; multiplayer client for `paste-mp_*`), then:
 
-- `/tab.test list` — Case Tag, Test Type, Test Scenario
-- `/tab.test all`
-- `/tab.test run <CaseTag>`
+- `/tab.test list` — feature, behavior, Case Tag, Test Type, Test Scenario
+- `/tab.test list <feature>` — one feature branch, for example `projection`
+- `/tab.test all` — every case for the mod
+- `/tab.test run <CaseTag>` — one case, for example `projection_P03`
+- `/tab.test run <feature>` — every case for that feature, for example `projection` or `payload`
+- `/tab.test run <feature>/<Behavior>` — every case for that behavior, for example `projection/TestMoveOrigin` or `projection/MoveOrigin`
 
 Debug Stick **TST** runs `/tab.test all` (one enumerator step per frame).
+
+Unattended DEBUG launch (same tokens as `/tab.test run`, plus `all`):
+
+```text
+start-tModLoader.bat -skipselect ":WorldName" -tabtest paste_F05
+```
+
+`-tabtest` waits until the world, local player, and CHM origin are ready, runs the selection, writes `testResult.summary.json`, and exits the client. A missing token, unknown token, missing CHM origin, or world-ready timeout writes a failed summary and exits.
 
 Test Report dumps, under `{SavePath}/TheArchitectsBlueprintMod/tests/`:
 
 - `case-<label>-<timestamp>.log` — per-case chat mirror
 - `testResult.log` — the run as `file → Test<Behavior> → test_<outcome>`
+- `testResult.summary.json` — launch poll target: token, pass/fail/abandon/error counts, success, error, and the `testResult.log` path
 - `testResult.bugs/<stem>.json` and `.txt` — one report per distinct Fail or Error
 
 A run wipes `testResult.bugs/` when it starts. The same failure later in the run appends `also_failed` instead of a second file. Chat announces the case dump path when a run starts and when it finishes.
@@ -57,7 +69,7 @@ Authored title, steps, and expected text come from `src/tests/support/case_catal
 
 ## Test Plans
 
-Index: [test-plans/README.md](test-plans/README.md). Browser cases are dormant (`#if false`) until `PayloadBrowser.Open` is bounded.
+Index: [test-plans/README.md](test-plans/README.md). Browser cases list payloads from catalog stamps and file headers.
 
 ## Test chamber layout
 

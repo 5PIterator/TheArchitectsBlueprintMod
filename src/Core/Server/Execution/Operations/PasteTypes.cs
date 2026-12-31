@@ -137,6 +137,7 @@ namespace TheArchitectsBlueprintMod.Core
                 ItemDrop = server.Phases.Clear.AllowClientPreferences
                     ? hints.ClearItemDropStyle
                     : server.Phases.Clear.Strategy.ItemDrop,
+                EntityItems = server.Phases.Clear.Strategy.EntityItems,
             };
 
             var cutStrategy = new CutPhaseStrategy
@@ -152,6 +153,7 @@ namespace TheArchitectsBlueprintMod.Core
                 RetryOnInvalidPlacement = placeServer.RetryOnInvalidPlacement
                     || (allowPlacePrefs && hints.RetryOnInvalidPlacement),
                 Style = placeServer.Style,
+                EntityItems = placeServer.EntityItems,
             };
 
             return new EffectivePastePolicy
@@ -189,6 +191,8 @@ namespace TheArchitectsBlueprintMod.Core
         public readonly bool RetryOnMissingItems = policy.PlacePhase.Strategy.RetryOnMissingItems;
         public readonly bool RetryOnInvalidPlacement = policy.PlacePhase.Strategy.RetryOnInvalidPlacement;
         public readonly bool RequireItems = policy.PlacePhase.Strategy.RequireItems;
+        public readonly bool ClearEntityItems = policy.ClearPhase.Strategy.EntityItems;
+        public readonly bool FillEntityItems = policy.PlacePhase.Strategy.EntityItems;
         public readonly InventoryLookup? InventoryLookup = inventoryLookup;
         public readonly Item[]? Items = inventoryLookup?.GetContents();
         public readonly IReadOnlyList<Inventory>? Inventories = inventoryLookup?.Inventories;

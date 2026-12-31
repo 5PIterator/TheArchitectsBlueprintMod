@@ -87,9 +87,8 @@ namespace TheArchitectsBlueprintMod.Core
 
                 if (!res.Success)
                 {
-                    if (res.FailReason == LayerFailReason.InsufficientPickaxePower)
-                        return true;
-                    return false;
+                    // Skip after the first clear failure so a blocked Store/clear cannot hang the paste.
+                    return true;
                 }
 
                 if (res.TileBatch is not null && res.TileBatch.Tiles.Count > 0)
@@ -111,7 +110,7 @@ namespace TheArchitectsBlueprintMod.Core
             if (res.Success)
                 return res.TileBatch is null || res.TileBatch.Tiles.Count == 0;
 
-            return res.FailReason == LayerFailReason.InsufficientPickaxePower;
+            return true;
         }
     }
 

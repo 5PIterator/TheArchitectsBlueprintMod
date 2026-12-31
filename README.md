@@ -9,7 +9,7 @@ Copy a region of your world, refine which tiles belong in the build, and paste a
 
 - **Select** a rectangle and **include/exclude** tiles inside it
 - **Copy** the region into a movable **projection** (ghost preview)
-- **Paste** using inventory and adjacent chests; optional **cut** clears the source and reuses those materials first
+- **Paste** using inventory and adjacent chests; optional **cut** clears the source and reuses those materials first. Clear and Place spend mana per tile
 - **Import/export** local `.tab` payloads via the in-game browser
 - Open **Architect Mode** from the inventory page or the toggle key for a tool toolbar after acquiring the ability to do so with the Architect's Hand or Architect's Blueprint
 - On the **fullscreen map**, move a cursor, pan, and use the same tools

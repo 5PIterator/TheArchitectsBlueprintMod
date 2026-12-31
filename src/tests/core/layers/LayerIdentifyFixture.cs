@@ -54,7 +54,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.Layers
             }
 
             // Resolve interaction and wrap as a single-cell PasteTileLookup.
-            InteractionEntry interaction = PastePlanningLookup.ResolveInteraction(cell.ToTile());
+            InteractionEntry interaction = PastePlanningLookup.ResolveInteraction(cell);
             pasteTile = new PasteTile(
                 payloadCell: cell,
                 interaction: interaction,

@@ -160,6 +160,54 @@ namespace TheArchitectsBlueprintMod.Core
         public static bool EnqueueClearActuator(int x, int y, in PasteContext ctx) =>
             EnqueueClear(TileMutationKind.ClearActuator, new Point(x, y), ItemID.Actuator, 1, in ctx);
 
+        /// <summary>Queues extraction of one chest or TileEntity item, optionally flying it to storage.</summary>
+        public static bool EnqueueExtractEntityItem(int x, int y, int slot, in Item item, in PasteContext ctx)
+        {
+            // --- Store uses a clear arrow; Drop and Void resolve on apply.
+
+            if (!TryGetSession(in ctx, out TileEffectSession session) || item is null || item.IsAir)
+                return false;
+
+            PasteProjectileMode? mode = ctx.ItemDropStyle == ClearItemDropStyle.Store && ctx.InventoryLookup is not null
+                ? PasteProjectileMode.Clear
+                : null;
+            session.Enqueue(TileMutation.New(
+                mutationId: session.NextMutationId(),
+                operationId: session.OperationId,
+                kind: TileMutationKind.ExtractEntityItem,
+                world: new Point(x, y),
+                style: slot,
+                alternate: item.prefix,
+                itemDropStyle: ctx.ItemDropStyle,
+                projectileMode: mode,
+                itemType: item.type,
+                itemStack: Math.Max(1, item.stack)));
+            return true;
+        }
+
+        /// <summary>Queues insertion of one chest or TileEntity item, optionally flying it from inventory.</summary>
+        public static bool EnqueueInsertEntityItem(int x, int y, int slot, in Item item, in PasteContext ctx, bool consumeItem)
+        {
+            // --- Fill arrows reuse Place projectile mode; Sweep and no-arrow fills apply immediately.
+
+            if (!TryGetSession(in ctx, out TileEffectSession session) || item is null || item.IsAir)
+                return false;
+
+            PasteProjectileMode? mode = !ctx.IsSweep ? PasteProjectileMode.Place : null;
+            session.Enqueue(TileMutation.New(
+                mutationId: session.NextMutationId(),
+                operationId: session.OperationId,
+                kind: TileMutationKind.InsertEntityItem,
+                world: new Point(x, y),
+                style: slot,
+                alternate: item.prefix,
+                consumeItem: consumeItem,
+                projectileMode: mode,
+                itemType: item.type,
+                itemStack: Math.Max(1, item.stack)));
+            return true;
+        }
+
         public static bool EnqueueVoidKillTile(int x, int y, in PasteContext ctx)
         {
             if (!TryGetSession(in ctx, out TileEffectSession session))
@@ -620,6 +668,12 @@ namespace TheArchitectsBlueprintMod.Core
                 case TileMutationKind.Sweep:
                     applied = ApplySweepMutation(mutation, x, y, in ctx);
                     break;
+                case TileMutationKind.ExtractEntityItem:
+                    applied = ApplyExtractEntityItem(x, y, mutation, in ctx);
+                    break;
+                case TileMutationKind.InsertEntityItem:
+                    applied = ApplyInsertEntityItem(x, y, mutation);
+                    break;
                 default:
                     applied = false;
                     break;
@@ -938,6 +992,10 @@ namespace TheArchitectsBlueprintMod.Core
             TileMutation mutation,
             in PasteContext ctx)
         {
+            if (mutation.Kind == TileMutationKind.InsertEntityItem)
+                return TryFireInsertEntityItem(session, mutation, in ctx);
+            if (mutation.Kind == TileMutationKind.ExtractEntityItem)
+                return TryFireExtractEntityItem(session, mutation, in ctx);
             if (mutation.ProjectileMode == PasteProjectileMode.Place)
                 return TryFirePlacePasteArrow(session, mutation, in ctx);
             if (mutation.ProjectileMode == PasteProjectileMode.Clear)
@@ -1222,6 +1280,81 @@ namespace TheArchitectsBlueprintMod.Core
             return true;
         }
 
+        /// <summary>Consumes a fill item when required, then flies it into the entity slot.</summary>
+        private static bool TryFireInsertEntityItem(
+            TileEffectSession session,
+            TileMutation mutation,
+            in PasteContext ctx)
+        {
+            // --- Debit inventory when requested; otherwise fly a cosmetic arrow from the player.
+
+            Vector2 origin = ctx.Player.Center;
+            bool fromChest = false;
+            Chest? sourceChest = null;
+            if (mutation.ConsumeItem && ctx.RequireItems)
+            {
+                if (ctx.InventoryLookup is null
+                    || !ctx.InventoryLookup.TryConsumeItem(
+                        mutation.ItemType,
+                        mutation.ItemStack,
+                        mutation.Alternate,
+                        ctx.Player,
+                        out origin,
+                        out fromChest,
+                        out sourceChest))
+                {
+                    return false;
+                }
+            }
+
+            Vector2 destination = InventoryManager.GetTileWorldCenter(mutation.World);
+            uint firedAt = Main.GameUpdateCount;
+            ArrowFlightProfile flight = ComputeArrowFlightProfile(in ctx);
+            uint arriveBy = firedAt + (uint)flight.ManeuverTicks;
+            bool spawned = SpawnProjectile(mutation, origin, destination, ctx.Player.whoAmI, out int projectileIndex);
+            if (!spawned)
+                TileExecutorLog.LaunchFailed(in mutation, "projectile spawn failed, switching to headless");
+
+            int mutationIndex = session.StoreMutation(mutation);
+            session.RegisterArrow(new PasteArrowSlot
+            {
+                ArrowId = mutation.MutationId,
+                MutationIndex = mutationIndex,
+                Destination = destination,
+                ProjectileIndex = spawned ? projectileIndex : -1,
+                ArriveByUpdate = arriveBy,
+                TimeoutTicks = flight.TimeoutTicks,
+                ManeuverTicks = flight.ManeuverTicks,
+                MinSpeed = flight.MinSpeed,
+                MaxSpeed = flight.MaxSpeed,
+                DropTile = mutation.World,
+                ItemType = mutation.ItemType,
+            });
+            if (fromChest && sourceChest is not null)
+                InventoryManager.PlayChestEatAnimation(sourceChest);
+            return true;
+        }
+
+        /// <summary>Takes one entity item, then flies it to storage when Store is active.</summary>
+        private static bool TryFireExtractEntityItem(
+            TileEffectSession session,
+            TileMutation mutation,
+            in PasteContext ctx)
+        {
+            // --- Extract first so a failed store still leaves the host empty.
+
+            if (!ApplyMutation(mutation with { ProjectileMode = null }, in ctx))
+                return false;
+
+            if (mutation.ItemDropStyle != ClearItemDropStyle.Store || ctx.InventoryLookup is null)
+                return true;
+
+            return TryFireStorePasteArrow(
+                session,
+                mutation with { ProjectileMode = PasteProjectileMode.Clear },
+                in ctx);
+        }
+
         private static bool TryFireStorePasteArrow(
             TileEffectSession session,
             TileMutation mutation,
@@ -1340,6 +1473,39 @@ namespace TheArchitectsBlueprintMod.Core
 
             projectileIndex = projIndex;
             return true;
+        }
+
+        /// <summary>Removes one live entity item and drops it when the clear style is Drop.</summary>
+        private static bool ApplyExtractEntityItem(int x, int y, TileMutation mutation, in PasteContext ctx)
+        {
+            // --- Take the slot first; Drop spills at the host, Void discards, Store waits for the arrow.
+
+            if (!PayloadEntityHandlers.TryTakeLiveItem(x, y, mutation.Style, out Item taken) || taken.IsAir)
+                return true;
+
+            if (mutation.ItemDropStyle == ClearItemDropStyle.Drop)
+                InventoryManager.DropItemAtTile(taken.type, taken.stack, new Point(x, y));
+
+            return true;
+        }
+
+        /// <summary>Writes one item into a live entity slot after a fill arrow arrives.</summary>
+        private static bool ApplyInsertEntityItem(int x, int y, TileMutation mutation)
+        {
+            // --- Rebuild the identity item from mutation fields, then write the destination slot.
+
+            if (mutation.ItemType <= 0 || mutation.ItemStack <= 0)
+                return false;
+
+            var item = new Item();
+            item.SetDefaults(mutation.ItemType);
+            if (item.IsAir)
+                return false;
+
+            item.stack = mutation.ItemStack;
+            if (mutation.Alternate > 0)
+                item.Prefix(mutation.Alternate);
+            return PayloadEntityHandlers.TryInsertLiveItem(x, y, mutation.Style, item);
         }
 
         private static bool ApplyClearTile(int x, int y, TileMutation mutation, in PasteContext ctx)

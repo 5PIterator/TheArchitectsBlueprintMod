@@ -19,5 +19,7 @@ src/tests/
 Categories: `[Positive]`, `[Boundary]`, `[Negative]`, `[Other]`.
 
 Runbook: [docs/TESTING.md](../../docs/TESTING.md).
+Triggers: `/tab.test all`, `/tab.test run <feature>`, `/tab.test run <feature>/<Behavior>`, `/tab.test run <CaseTag>`.
+Launch trigger (DEBUG): `-skipselect ":WorldName" -tabtest <token>`, where `<token>` is a Case Tag, feature, `feature/Behavior`, or `all`. The client writes `testResult.summary.json` and exits.
 Catalogue: [support/case_catalogue.json](support/case_catalogue.json).
-Failure dumps: `{SavePath}/TheArchitectsBlueprintMod/tests/testResult.log` and `testResult.bugs/`.
+Failure dumps: `{SavePath}/TheArchitectsBlueprintMod/tests/testResult.log`, `testResult.summary.json`, and `testResult.bugs/`.

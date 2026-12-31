@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using System;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -12,14 +12,14 @@ using TheArchitectsBlueprintMod.Debug;
 namespace TheArchitectsBlueprintMod.Core.Server
 {
     /// <summary>
-    /// Client requests a paste manifest; the authoritative side builds it and replies with a paged chat payload.
+    /// Client requests a paste manifest; the authoritative side builds it and replies with structured GUI entries.
     /// </summary>
     internal static class PasteManifestNetworking
     {
         private const int ManifestRequestPacketCapacity = 1_048_576;
 
-        /// <summary>Sends a ManifestRequest for the live projection, or builds locally in single-player.</summary>
-        public static void RequestPrint(Mod mod, Projection projection)
+        /// <summary>Requests a structured manifest for the browser GUI.</summary>
+        public static void RequestGui(Mod mod, Projection projection)
         {
             // --- SP builds in-process; MP clients only ship planning bytes and wait for ManifestResponse.
 
@@ -44,7 +44,8 @@ namespace TheArchitectsBlueprintMod.Core.Server
                 return;
             }
 
-            if (Main.netMode == NetmodeID.SinglePlayer)
+            if (Main.netMode == NetmodeID.SinglePlayer
+                || (Main.netMode == NetmodeID.MultiplayerClient && TileMappingAuthority.IsLocalHostClient()))
             {
                 DeliverBuiltManifest(mod, toClient: -1, PasteExecutionContext.FromProjection(projection));
                 return;
@@ -106,30 +107,19 @@ namespace TheArchitectsBlueprintMod.Core.Server
         /// <summary>Handles ManifestResponse on a multiplayer client.</summary>
         public static void HandleResponse(BinaryReader reader)
         {
-            // --- Deserialize all rows, then page the first screen of chat locally.
+            // --- Deserialize structured entries into the Manifest tab cache.
 
             if (Main.netMode != NetmodeID.MultiplayerClient)
                 return;
 
-            int count = reader.ReadInt32();
-            if (count < 0 || count > 100_000)
+            try
             {
-                TABLog.Warn($"ManifestResponse rejected lineCount={count}", TABLog.ManifestCategory);
-                return;
+                BrowserManifestSession.Read(reader);
             }
-
-            var lines = new List<(string Text, Color Color)>(count);
-            for (int i = 0; i < count; i++)
+            catch (Exception ex) when (ex is IOException or InvalidDataException)
             {
-                string message = reader.ReadString();
-                byte r = reader.ReadByte();
-                byte g = reader.ReadByte();
-                byte b = reader.ReadByte();
-                byte a = reader.ReadByte();
-                lines.Add((message, new Color(r, g, b, a)));
+                TABLog.Warn($"ManifestResponse read failed: {ex.Message}", TABLog.ManifestCategory);
             }
-
-            ManifestPrinter.ReceiveAndPrintFirstPage(lines);
         }
 
         /// <summary>Builds the manifest and delivers formatted lines to the owner client or local chat.</summary>
@@ -139,39 +129,27 @@ namespace TheArchitectsBlueprintMod.Core.Server
 
             Manifest manifest = ManifestBuilder.Build(execution);
             string playerName = ResolveOwnerName(execution.Owner);
-            var lines = new List<(string Text, Color Color)>(64);
-            ManifestPrinter.EnumerateLines(manifest, playerName, (message, color) => lines.Add((message, color)));
 
             if (Main.netMode == NetmodeID.Server)
             {
-                SendManifestResponse(mod, toClient, lines);
+                SendManifestResponse(mod, toClient, manifest, playerName);
                 return;
             }
 
-            ManifestPrinter.ReceiveAndPrintFirstPage(lines);
+            BrowserManifestSession.Receive(manifest, playerName);
         }
 
-        /// <summary>Sends every formatted manifest line to one client in a single packet.</summary>
-        private static void SendManifestResponse(Mod mod, int toClient, IReadOnlyList<(string Text, Color Color)> lines)
+        /// <summary>Sends a structured manifest to one client in a single packet.</summary>
+        private static void SendManifestResponse(Mod mod, int toClient, Manifest manifest, string playerName)
         {
-            // --- One ManifestResponse replaces hundreds of PasteOwnerChat packets.
+            // --- One ManifestResponse carries every GUI entry and source.
 
             if (Main.netMode != NetmodeID.Server || toClient < 0 || toClient >= Main.maxPlayers)
                 return;
 
             ModPacket packet = mod.GetPacket();
             packet.Write((byte)PasteNetPacketType.ManifestResponse);
-            packet.Write(lines.Count);
-            for (int i = 0; i < lines.Count; i++)
-            {
-                (string text, Color color) = lines[i];
-                packet.Write(text ?? string.Empty);
-                packet.Write(color.R);
-                packet.Write(color.G);
-                packet.Write(color.B);
-                packet.Write(color.A);
-            }
-
+            BrowserManifestSession.Write(packet, manifest, playerName);
             packet.Send(toClient);
         }
 

@@ -3,13 +3,9 @@
 
 using System;
 using System.Collections;
-using System.Diagnostics;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.ModLoader;
-using TheArchitectsBlueprintMod.Config;
 using TheArchitectsBlueprintMod.Core;
-using TheArchitectsBlueprintMod.Core.Layers;
 using TheArchitectsBlueprintMod.Debug;
 
 namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
@@ -31,7 +27,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
         [Scenario("Times PastePlanningLookup.Build and Identify on TABModularTest.tab")]
         public IEnumerator test_build_within_tripwire(Player player, ITestCaseReporter reporter)
         {
-            // --- DefaultPaste config → in-range stone Build sample → modular Build + Identify.
+            // --- DefaultPaste config → in-range stone Build sample → modular stage timing.
 
             return FixtureEnumerators.Pump(
                 PasteConfigFixture.RunWith(
@@ -60,114 +56,48 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
             if (!stoneJoined)
                 yield break;
 
-            if (!PayloadFixturePaths.TryResolve(FixtureFileName, out string fixturePath, out string? pathError))
-            {
-                reporter.Fail(CaseId, pathError ?? "Fixture path resolve failed.");
-                yield break;
-            }
-
-            if (!PayloadSerialization.TryReadPayloadFromFile(
-                    fixturePath,
+            if (!PlanningLookupTiming.TryLoadFixture(
+                    FixtureFileName,
+                    reporter,
+                    CaseId,
+                    abandonOnFailure: false,
                     out Payload source,
-                    out PayloadDocumentInfo info,
-                    out string? readError))
+                    out PayloadDocumentInfo info))
             {
-                reporter.Fail(CaseId, readError ?? "Fixture payload read failed.");
                 yield break;
             }
 
-            if (!source.IsDefined)
-            {
-                reporter.Fail(CaseId, "Fixture payload is not defined.");
-                yield break;
-            }
-
-            Point origin = TestChamberSystem.Instance.SubjectOrigin(source.Width, source.Height);
-            var area = new Rectangle(origin.X, origin.Y, source.Width, source.Height);
-            if (!StonePasteFixture.TryCreateProjection(
+            if (!PlanningLookupTiming.TryCreateTimedProjection(
                     player,
-                    area,
-                    copyWorldPayload: false,
-                    out Core.Projection? projection,
-                    out string? setupError)
+                    source,
+                    info,
+                    reporter,
+                    CaseId,
+                    abandonWhenUnfit: false,
+                    out Core.Projection? projection)
                 || projection is null)
             {
-                reporter.Fail(CaseId, setupError ?? "Projection setup failed.");
                 yield break;
             }
 
             try
             {
-                projection.SetPayload(source, info.ModsLoaded);
-                if (!projection.HasPayload)
-                {
-                    reporter.Fail(CaseId, "Projection payload is not defined after fixture load.");
-                    yield break;
-                }
-
-                PasteExecutionContext execution = PasteExecutionContext.FromProjection(projection);
-
-                var buildWatch = Stopwatch.StartNew();
-                PasteTileLookup lookup = PastePlanningLookup.Build(execution);
-                buildWatch.Stop();
-                long buildMs = buildWatch.ElapsedMilliseconds;
-
-                LayerPipeline pipeline = LayerSystem.ComposePipeline();
-                PastingConfig config = ModContent.GetInstance<PastingConfig>();
-                EffectivePastePolicy policy = EffectivePastePolicy.Resolve(config, PasteClientHints.FromClientConfig());
-                var identifyContext = new PasteContext(
-                    playerIndex: execution.Owner,
-                    inventoryLookup: null,
-                    policy: policy,
-                    lookup: lookup,
-                    effectSession: null,
-                    interactionBudget: null,
-                    payload: execution.Payload);
-
-                int identifiedCells = 0;
-                var identifyWatch = Stopwatch.StartNew();
-                Point size = execution.PayloadSize;
-                for (int x = 0; x < size.X; x++)
-                {
-                    for (int y = 0; y < size.Y; y++)
-                    {
-                        Point rel = new(x, y);
-                        if (!execution.IsIncluded(rel) || !lookup.TryGetPasteTile(rel, out PasteTile pasteTile))
-                            continue;
-
-                        _ = LayerSystem.Identify(
-                            in pasteTile,
-                            in lookup,
-                            pipeline,
-                            in identifyContext,
-                            config,
-                            PasteSubject.Payload);
-                        identifiedCells++;
-                    }
-                }
-
-                identifyWatch.Stop();
-                long identifyMs = identifyWatch.ElapsedMilliseconds;
-
-                reporter.Info(
-                    $"{CaseId}: modular {source.Width}x{source.Height} sparse={source.Entries.Count} "
-                    + $"Build={buildMs}ms Identify={identifyMs}ms cells={identifiedCells}"
-                    + (stoneBuildMs >= 0 ? $" stoneBuild={stoneBuildMs}ms" : string.Empty)
-                    + ".");
-
-                if (buildMs > BuildTripwireMs)
-                {
-                    reporter.Fail(
+                if (!PlanningLookupTiming.TryTimeStages(
+                        projection,
+                        source,
+                        reporter,
                         CaseId,
-                        $"PastePlanningLookup.Build took {buildMs}ms (tripwire {BuildTripwireMs}ms) "
-                        + $"on {source.Width}x{source.Height}; Identify={identifyMs}ms.");
+                        BuildTripwireMs,
+                        stoneBuildMs,
+                        out string? fail))
+                {
+                    reporter.Fail(CaseId, fail ?? "Planning stage timing failed.");
                     yield break;
                 }
 
                 reporter.Pass(
                     CaseId,
-                    $"Build={buildMs}ms Identify={identifyMs}ms on {source.Width}x{source.Height} "
-                    + $"(tripwire {BuildTripwireMs}ms).");
+                    $"Planning stages timed on {source.Width}x{source.Height} (Build tripwire {BuildTripwireMs}ms).");
             }
             finally
             {
@@ -210,17 +140,266 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                 yield break;
 
             PasteExecutionContext stoneExecution = PasteExecutionContext.FromProjection(stoneProjection);
-            var stoneWatch = Stopwatch.StartNew();
-            _ = PastePlanningLookup.Build(stoneExecution);
-            stoneWatch.Stop();
-            recordMs(stoneWatch.ElapsedMilliseconds);
-            reporter.Info($"paste_F05: stone 1x1 PastePlanningLookup.Build={stoneWatch.ElapsedMilliseconds}ms.");
+            PasteTimingSample stoneSample = PasteTiming.Time(
+                "stoneBuild",
+                cells: 1,
+                () => _ = PastePlanningLookup.Build(stoneExecution));
+            recordMs((long)Math.Round(stoneSample.Milliseconds));
+            PasteTiming.Report(reporter, "paste_F05", stoneSample);
 
             StonePasteFixture.Cleanup(player, stoneProjection);
             IEnumerator stoneClear = StonePasteFixture.ClearWorldCells(
                 player, stoneSource, stoneTarget, reporter, "paste_F05");
             while (stoneClear.MoveNext())
                 yield return stoneClear.Current;
+        }
+    }
+
+    /// <summary>Times planning stages on the massive payload fixture without world-pasting it.</summary>
+    [TestSubject]
+    internal sealed class TestMassivePlanningLookupBudget
+    {
+        private const string FixtureFileName = "SS_MassiveModded.tab";
+        private const string CaseId = "paste_O13";
+
+        [Other]
+        [CaseTag("paste_O13")]
+        [Scenario("Times Build, Identify, and Manifest on SS_MassiveModded.tab")]
+        public IEnumerator test_massive_planning_stages(Player player, ITestCaseReporter reporter)
+        {
+            // --- DefaultPaste → load massive fixture → time stages, or Abandon when the world cannot hold it.
+
+            return FixtureEnumerators.Pump(
+                PasteConfigFixture.RunWith(
+                    PasteConfigProfile.DefaultPaste,
+                    RunBody(player, reporter),
+                    reporter,
+                    CaseId));
+        }
+
+        /// <summary>Loads the massive fixture and times the four planning stages.</summary>
+        private IEnumerator RunBody(Player player, ITestCaseReporter reporter)
+        {
+            // --- Parse failure or an unfit chamber Abandons; a Build over the tripwire still Fails.
+
+            if (!PlanningLookupTiming.TryLoadFixture(
+                    FixtureFileName,
+                    reporter,
+                    CaseId,
+                    abandonOnFailure: true,
+                    out Payload source,
+                    out PayloadDocumentInfo info))
+            {
+                yield break;
+            }
+
+            if (!PlanningLookupTiming.TryCreateTimedProjection(
+                    player,
+                    source,
+                    info,
+                    reporter,
+                    CaseId,
+                    abandonWhenUnfit: true,
+                    out Core.Projection? projection)
+                || projection is null)
+            {
+                yield break;
+            }
+
+            try
+            {
+                if (!PlanningLookupTiming.TryTimeStages(
+                        projection,
+                        source,
+                        reporter,
+                        CaseId,
+                        buildTripwireMs: 2000,
+                        stoneBuildMs: -1,
+                        out string? fail))
+                {
+                    reporter.Fail(CaseId, fail ?? "Massive planning stage timing failed.");
+                    yield break;
+                }
+
+                reporter.Pass(
+                    CaseId,
+                    $"Massive planning stages timed on {source.Width}x{source.Height}.");
+            }
+            finally
+            {
+                StonePasteFixture.Cleanup(player, projection);
+            }
+
+            yield break;
+        }
+    }
+
+    /// <summary>Shared load, projection, and stage timing for paste planning cases.</summary>
+    internal static class PlanningLookupTiming
+    {
+        /// <summary>Loads a .tab fixture payload, failing or abandoning when the file cannot parse.</summary>
+        public static bool TryLoadFixture(
+            string fixtureFileName,
+            ITestCaseReporter reporter,
+            string caseId,
+            bool abandonOnFailure,
+            out Payload source,
+            out PayloadDocumentInfo info)
+        {
+            // --- Resolve the path, then require a defined payload with cells.
+
+            source = Payload.Empty;
+            info = default;
+
+            if (!PayloadFixturePaths.TryResolve(fixtureFileName, out string fixturePath, out string? pathError))
+            {
+                ReportLoadFailure(reporter, caseId, abandonOnFailure, pathError ?? "Fixture path resolve failed.");
+                return false;
+            }
+
+            if (!PayloadSerialization.TryReadPayloadFromFile(
+                    fixturePath,
+                    out source,
+                    out info,
+                    out string? readError)
+                || !source.IsDefined)
+            {
+                ReportLoadFailure(reporter, caseId, abandonOnFailure, readError ?? "Fixture payload read failed.");
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Creates a projection the size of the payload, abandoning when the area is outside the world.</summary>
+        public static bool TryCreateTimedProjection(
+            Player player,
+            Payload source,
+            PayloadDocumentInfo info,
+            ITestCaseReporter reporter,
+            string caseId,
+            bool abandonWhenUnfit,
+            out Core.Projection? projection)
+        {
+            // --- Pack the origin rectangle, reject an unfit world, then attach the fixture payload.
+
+            projection = null;
+            Point origin = TestChamberSystem.Instance.SubjectOrigin(source.Width, source.Height);
+            var area = new Rectangle(origin.X, origin.Y, source.Width, source.Height);
+            if (!WorldGen.InWorld(area.Left, area.Top)
+                || !WorldGen.InWorld(area.Right - 1, area.Bottom - 1))
+            {
+                ReportLoadFailure(
+                    reporter,
+                    caseId,
+                    abandonWhenUnfit,
+                    $"Payload area {source.Width}x{source.Height} at ({area.X},{area.Y}) is outside the world.");
+                return false;
+            }
+
+            if (!StonePasteFixture.TryCreateProjection(
+                    player,
+                    area,
+                    copyWorldPayload: false,
+                    out projection,
+                    out string? setupError)
+                || projection is null)
+            {
+                ReportLoadFailure(reporter, caseId, abandonWhenUnfit, setupError ?? "Projection setup failed.");
+                return false;
+            }
+
+            projection.SetPayload(source, info.ModsLoaded);
+            if (!projection.HasPayload)
+            {
+                StonePasteFixture.Cleanup(player, projection);
+                projection = null;
+                ReportLoadFailure(reporter, caseId, abandonWhenUnfit, "Projection payload is not defined after fixture load.");
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Times Build, payload Identify, target Identify, and Manifest, then applies the Build tripwire.</summary>
+        public static bool TryTimeStages(
+            Core.Projection projection,
+            Payload source,
+            ITestCaseReporter reporter,
+            string caseId,
+            long buildTripwireMs,
+            long stoneBuildMs,
+            out string? fail)
+        {
+            // --- Build the lookup once, reuse it for both Identify sweeps, then time ManifestBuilder.
+
+            fail = null;
+            PasteExecutionContext execution = PasteExecutionContext.FromProjection(projection);
+            PasteTileLookup? lookup = null;
+            int cells = source.Width * source.Height;
+
+            PasteTimingSample build = PasteTiming.Time(
+                "Build",
+                cells,
+                () => lookup = PastePlanningLookup.Build(execution));
+            PasteTiming.Report(reporter, caseId, build);
+            if (lookup is null)
+            {
+                fail = "PastePlanningLookup.Build returned no lookup.";
+                return false;
+            }
+
+            PasteTileLookup built = lookup;
+            int payloadCells = 0;
+            PasteTimingSample identifyPayload = PasteTiming.Time(
+                "IdentifyPayload",
+                cells,
+                () => payloadCells = PasteTiming.SweepIdentify(execution, built, PasteSubject.Payload));
+            PasteTiming.Report(reporter, caseId, identifyPayload);
+
+            int targetCells = 0;
+            PasteTimingSample identifyTarget = PasteTiming.Time(
+                "IdentifyTarget",
+                cells,
+                () => targetCells = PasteTiming.SweepIdentify(execution, built, PasteSubject.Target));
+            PasteTiming.Report(reporter, caseId, identifyTarget);
+
+            PasteTimingSample manifest = PasteTiming.Time(
+                "Manifest",
+                cells,
+                () => _ = ManifestBuilder.Build(projection));
+            PasteTiming.Report(reporter, caseId, manifest);
+
+            reporter.Info(
+                $"{caseId}: {source.Width}x{source.Height} sparse={source.Entries.Count} "
+                + $"payloadCells={payloadCells} targetCells={targetCells}"
+                + (stoneBuildMs >= 0 ? $" stoneBuild={stoneBuildMs}ms" : string.Empty)
+                + ".");
+
+            if (build.Milliseconds > buildTripwireMs)
+            {
+                fail =
+                    $"PastePlanningLookup.Build took {build.Milliseconds:0.0}ms (tripwire {buildTripwireMs}ms) "
+                    + $"on {source.Width}x{source.Height}.";
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Fails or abandons a fixture load according to the calling case.</summary>
+        private static void ReportLoadFailure(
+            ITestCaseReporter reporter,
+            string caseId,
+            bool abandon,
+            string message)
+        {
+            // --- Massive timing Abandons environment gaps; the modular tripwire still Fails.
+
+            if (abandon)
+                reporter.Abandon(caseId, message);
+            else
+                reporter.Fail(caseId, message);
         }
     }
 }

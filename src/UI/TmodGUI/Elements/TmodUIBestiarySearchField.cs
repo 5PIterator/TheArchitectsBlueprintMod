@@ -41,7 +41,7 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Elements
             _fieldPanel = new UIPanel
             {
                 BackgroundColor = FieldColor,
-                BorderColor = FieldColor,
+                BorderColor = Theme.PanelBorder,
                 Width = new StyleDimension(0f, 1f),
                 Height = new StyleDimension(0f, 1f),
                 VAlign = 0.5f
@@ -127,7 +127,7 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Elements
         private void OnEndTakingInput()
         {
             // --- Restore the idle field border color.
-            _fieldPanel.BorderColor = FieldColor;
+            _fieldPanel.BorderColor = Theme.PanelBorder;
             EndTakingInput?.Invoke();
         }
 

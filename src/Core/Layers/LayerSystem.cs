@@ -412,8 +412,11 @@ namespace TheArchitectsBlueprintMod.Core.Layers
                     && layer.LayerType != LayerType.Entity)
                     continue;
 
-                bool placementValid = layer.PlacementValid(in pasteTile, in identifyLookup, in context);
-                bool hasRequiredItems = layer.HasRequiredItems(in pasteTile, in identifyLookup, in context);
+                // Clear Identify only needs claimed tiles; place-time validity and items stay on payload Identify.
+                bool placementValid = identifySubject != PasteSubject.Payload
+                    || layer.PlacementValid(in pasteTile, in identifyLookup, in context);
+                bool hasRequiredItems = identifySubject != PasteSubject.Payload
+                    || layer.HasRequiredItems(in pasteTile, in identifyLookup, in context);
                 identifiedLayers.Add(new LayerIdentifyResult(layer, identifyResult, placementValid, hasRequiredItems));
                 claimedTypes.Add(layer.LayerType);
             }

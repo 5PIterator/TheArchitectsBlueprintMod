@@ -6,9 +6,10 @@ using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.GameContent.UI.Elements;
 using Terraria.Localization;
-using Terraria.ModLoader.UI.Elements;
+using Terraria.ModLoader;
 using Terraria.UI;
 using TheArchitectsBlueprintMod.Core;
+using TheArchitectsBlueprintMod.Core.Architect;
 using TheArchitectsBlueprintMod.Core.Preview;
 using TheArchitectsBlueprintMod.Debug;
 using TheArchitectsBlueprintMod.UI.TmodGUI.Elements;
@@ -16,43 +17,71 @@ using TheArchitectsBlueprintMod.UI.Style;
 
 namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
 {
-    /// <summary>Unified non-modal payload browser window for preview/import/export.</summary>
+    /// <summary>Browser tab identity for the unified ABCFKNQXAD window.</summary>
+    public enum BrowserTab
+    {
+        Active,
+        Local,
+        Remote,
+        Manifest
+    }
+
+    /// <summary>Unified non-modal browser window for Active, Local, Remote, and Manifest.</summary>
     public sealed class TmodPayloadBrowserWidget : TmodWidgetBase
     {
         private readonly PayloadBrowser _browser;
-        private readonly List<Texture2D> _gridThumbnails = [];
+        private readonly List<Texture2D> _rowThumbnails = [];
 
         private TmodWindowPanel _window = null!;
-        private UIElement _entryScrollHost = null!;
-        private UIGrid _entryGrid = null!;
-        private UIScrollbar _scrollbar = null!;
+        private UIElement _payloadHost = null!;
+        private UIList _entryList = null!;
+        private UIScrollbar _entryScrollbar = null!;
         private TmodUILabel _emptyEntriesLabel = null!;
         private UIList _previewList = null!;
+        private UIPanel _projectionPanel = null!;
         private TmodUIBestiarySearchField _searchField = null!;
         private TmodUICycleButton _sortButton = null!;
-        private TmodUICycleButton _filterButton = null!;
-        private TmodUITextActionButton _refreshButton = null!;
-        private UIElement _browserPanel = null!;
+        private TmodUICycleButton _exportFormatButton = null!;
+        private TmodUIImageButton _refreshButton = null!;
+        private UIElement _payloadPanel = null!;
         private TmodUITextOptionsPopup? _sortOptionsPopup;
-        private TmodUITextOptionsPopup? _filterOptionsPopup;
-        private TmodUITextActionButton _revertButton = null!;
+        private TmodUITextActionButton _clearButton = null!;
         private TmodUITextActionButton _applyButton = null!;
         private TmodUITextActionButton _exportButton = null!;
-        private TmodUICycleButton _exportFormatButton = null!;
+        private TmodUITextActionButton _removeButton = null!;
+        private TmodUITextActionButton _printButton = null!;
+        private TmodUITextActionButton _copyButton = null!;
+        private TmodUITextActionButton _prevPageButton = null!;
+        private TmodUITextActionButton _nextPageButton = null!;
+        private TmodUILabel _pageLabel = null!;
         private TmodUILabel _statusLabel = null!;
+        private TmodUILabel _tabLabel = null!;
+        private UIElement _footerHost = null!;
+        private readonly TmodUITextActionButton[] _tabButtons = new TmodUITextActionButton[4];
 
         private Texture2D? _payloadThumbnail;
+        private TmodUIPayloadPreview? _payloadPreview;
         private Projection? _activeProjection;
         private int _lastPanelRevision = -1;
+        private int _lastManifestRevision = -1;
         private bool _projectNameEditing;
         private string _committedProjectName = string.Empty;
         private PayloadProjectNameRow? _projectNameRow;
         private LocalizedText _searchPlaceholder = null!;
-        private readonly List<PayloadFileEntry> _entryElements = [];
+        private BrowserTab _tab;
+        private string _searchText = string.Empty;
+        private string _activeSignature = string.Empty;
 
-        private TmodPayloadBrowserWidget(PayloadBrowser browser) => _browser = browser;
+        private TmodPayloadBrowserWidget(PayloadBrowser browser, BrowserTab tab)
+        {
+            _browser = browser;
+            _tab = tab;
+        }
 
-        public static void Open(Projection? projection = null)
+        /// <summary>Tab currently shown by this open browser.</summary>
+        public BrowserTab CurrentTab => _tab;
+
+        public static void Open(Projection? projection = null, BrowserTab tab = BrowserTab.Local)
         {
             if (Main.dedServ)
                 return;
@@ -63,9 +92,13 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             if (PayloadBrowser.Open(projection) is not PayloadBrowser browser)
                 return;
 
-            var widget = new TmodPayloadBrowserWidget(browser)
+            var widget = new TmodPayloadBrowserWidget(browser, tab)
             {
-                OnClosed = () => PayloadBrowser.Close(commitActivePreview: false)
+                OnClosed = () =>
+                {
+                    PayloadBrowser.Close(commitActivePreview: false);
+                    BrowserManifestSession.Clear();
+                }
             };
             TmodGUI.Show(widget);
         }
@@ -83,7 +116,7 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
 
         private void ReleaseThumbnailTextures()
         {
-            DisposeGridThumbnails();
+            DisposeRowThumbnails();
 
             if (_payloadThumbnail != null)
             {
@@ -92,13 +125,13 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             }
         }
 
-        /// <summary>Disposes textures owned by the entry grid.</summary>
-        private void DisposeGridThumbnails()
+        /// <summary>Disposes textures owned by catalog rows.</summary>
+        private void DisposeRowThumbnails()
         {
-            // --- Release every tracked grid thumbnail, then clear the list.
-            for (int i = 0; i < _gridThumbnails.Count; i++)
-                DisposeGpuTexture(_gridThumbnails[i]);
-            _gridThumbnails.Clear();
+            // --- Release every tracked row thumbnail, then clear the list.
+            for (int i = 0; i < _rowThumbnails.Count; i++)
+                DisposeGpuTexture(_rowThumbnails[i]);
+            _rowThumbnails.Clear();
         }
 
         private static void DisposeGpuTexture(Texture2D texture)
@@ -118,45 +151,64 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             TmodLayout.CenterInParent(_window, Theme.BrowserWidth, Theme.BrowserHeight);
             Append(_window);
 
-            var toolbarPanel = TmodLayout.CreateHorizontalStack();
-            toolbarPanel.OverflowHidden = true;
-            TmodLayout.FillWidth(toolbarPanel, Theme.BrowserToolbarHeight, 0f);
-            toolbarPanel.OnLeftMouseDown += OnToolbarMouseDown;
-            _window.Append(toolbarPanel);
+            var tabRow = TmodLayout.CreateHorizontalStack();
+            TmodLayout.FillWidth(tabRow, Theme.BrowserTabHeight, 0f);
+            _window.Append(tabRow);
+            AppendTabButton(tabRow, 0, BrowserTab.Active, "Mods.TheArchitectsBlueprintMod.UI.Browser.TabActive");
+            AppendTabButton(tabRow, 1, BrowserTab.Local, "Mods.TheArchitectsBlueprintMod.UI.Browser.TabLocal");
+            AppendTabButton(tabRow, 2, BrowserTab.Remote, "Mods.TheArchitectsBlueprintMod.UI.Browser.TabRemote");
+            AppendTabButton(tabRow, 3, BrowserTab.Manifest, "Mods.TheArchitectsBlueprintMod.UI.Browser.TabManifest");
+
+            float contentTop = Theme.BrowserTabHeight + Theme.Spacing;
+            float payloadWidth = Theme.BrowserEntryPanelWidth;
+            float contentHeight = Theme.BrowserHeight - Theme.Padding * 2f - contentTop;
+
+            _payloadPanel = new UIElement { OverflowHidden = true };
+            TmodLayout.AnchorTopLeft(_payloadPanel, 0f, contentTop, payloadWidth, contentHeight);
+            _window.Append(_payloadPanel);
+
+            _tabLabel = new TmodUILabel(GetTabLabel(), textScale: 0.85f);
+            TmodLayout.AnchorTopLeft(_tabLabel, 0f, 0f, payloadWidth, 20f);
+            _payloadPanel.Append(_tabLabel);
+
+            var headerRow = TmodLayout.CreateHorizontalStack();
+            TmodLayout.AnchorTopLeft(headerRow, 0f, 22f, payloadWidth, Theme.BrowserToolbarHeight);
+            _payloadPanel.Append(headerRow);
 
             _sortButton = new TmodUICycleButton(
                 GetSortValue(),
                 GetSortHover(),
                 ToggleSortOptions,
-                TmodUIAssets.Bestiary.ButtonSortingPath);
-            toolbarPanel.Append(_sortButton);
+                TmodUIAssets.Bestiary.ButtonSortingPath,
+                Theme.BrowserToolbarDropdownWidth,
+                Theme.BrowserToolbarHeight);
+            headerRow.Append(_sortButton);
 
-            _filterButton = new TmodUICycleButton(
-                GetFilterValue(),
-                GetFilterHover(),
-                ToggleFilterOptions,
-                TmodUIAssets.Bestiary.ButtonFilteringPath);
-            toolbarPanel.Append(_filterButton);
-
-            float closeSize = MeasureTextureSize(TmodUIAssets.Shared.SearchCancelPath).Width;
-            float searchWidth = Math.Max(
-                120f,
-                Theme.BrowserWidth
-                    - Theme.Padding * 2f
-                    - _sortButton.Width.Pixels
-                    - _filterButton.Width.Pixels
-                    - closeSize
-                    - Theme.Spacing * 3f);
+            _exportFormatButton = new TmodUICycleButton(
+                GetExportFormatValue(),
+                GetExportFormatHover(),
+                ToggleExportFormat,
+                Theme.BrowserFooterFormatWidth,
+                Theme.BrowserToolbarHeight);
+            headerRow.Append(_exportFormatButton);
 
             _searchPlaceholder = Language.GetText("Mods.TheArchitectsBlueprintMod.UI.SearchEntries");
+            float searchWidth = Math.Max(
+                120f,
+                payloadWidth
+                    - _sortButton.Width.Pixels
+                    - Theme.BrowserFooterFormatWidth
+                    - Theme.BrowserToolbarHeight
+                    - Theme.Spacing * 3f);
             _searchField = new TmodUIBestiarySearchField(
                 _searchPlaceholder,
                 searchWidth,
                 Theme.BrowserToolbarHeight);
             _searchField.ContentsChanged += text =>
             {
-                _browser.SetSearch(text);
-                RebuildEntryElements();
+                _searchText = text ?? string.Empty;
+                ApplySearchToCurrentTab();
+                RebuildCurrentTab();
             };
             _searchField.StartTakingInput += () =>
             {
@@ -167,203 +219,250 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
                     _committedProjectName = _projectNameRow?.GetCommittedName() ?? _committedProjectName;
                 }
             };
-            toolbarPanel.Append(_searchField);
+            headerRow.Append(_searchField);
 
-            var closeButton = new TmodUIImageButton(
-                closeSize,
-                closeSize,
+            _refreshButton = new TmodUIImageButton(
+                Theme.BrowserToolbarHeight,
+                Theme.BrowserToolbarHeight,
                 TmodFrameStyle.Icon(
-                    TmodUIAssets.Shared.SearchCancelPath,
+                    TmodUIAssets.Bestiary.ButtonBorderPath,
                     TmodUIAssets.Bestiary.ButtonBorderPath,
                     inactiveAlpha: 1f),
-                "X",
-                RequestClose);
-            toolbarPanel.Append(closeButton);
+                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.RefreshEntries"),
+                ReloadCurrentTab);
+            Texture2D? refreshIcon = ModContent.GetInstance<ArchitectSystem>()
+                .TryGetIconTexture(ArchitectSystem.RefreshIconPath);
+            if (refreshIcon != null)
+            {
+                var refreshImage = new UIImage(refreshIcon)
+                {
+                    IgnoresMouseInteraction = true,
+                    ScaleToFit = true,
+                    HAlign = 0.5f,
+                    VAlign = 0.5f
+                };
+                refreshImage.Width.Set(16f, 0f);
+                refreshImage.Height.Set(16f, 0f);
+                _refreshButton.ContentHost.Append(refreshImage);
+            }
 
-            float contentTop = Theme.BrowserToolbarHeight;
-            float contentHeight = Theme.BrowserContentHeight;
+            headerRow.Append(_refreshButton);
 
-            _browserPanel = new UIElement { OverflowHidden = true };
-            TmodLayout.AnchorTopLeft(_browserPanel, 0f, contentTop, Theme.BrowserEntryPanelWidth, contentHeight);
-            _window.Append(_browserPanel);
+            float bodyTop = 22f + Theme.BrowserToolbarHeight + Theme.Spacing;
+            float footerHeight = Theme.BrowserFooterHeight + Theme.BrowserStatusHeight;
+            float bodyHeight = contentHeight - bodyTop - footerHeight;
 
-            _entryScrollHost = new UIElement { OverflowHidden = true };
-            TmodLayout.AnchorTopLeft(
-                _entryScrollHost,
-                Theme.BrowserScrollbarWidth,
-                0f,
-                Theme.BrowserGridInnerWidth,
-                contentHeight);
-            _browserPanel.Append(_entryScrollHost);
+            _payloadHost = new UIElement { OverflowHidden = true };
+            TmodLayout.AnchorTopLeft(_payloadHost, 0f, bodyTop, payloadWidth, bodyHeight);
+            _payloadPanel.Append(_payloadHost);
 
-            _entryGrid = new UIGrid
+            _entryScrollbar = new UIScrollbar();
+            _entryScrollbar.Width.Set(Theme.BrowserScrollbarWidth, 0f);
+            _entryScrollbar.Height.Set(0f, 1f);
+            _entryScrollbar.HAlign = 0f;
+            _payloadHost.Append(_entryScrollbar);
+
+            _entryList = new UIList
             {
                 OverflowHidden = true,
-                ListPadding = Theme.Spacing
+                ListPadding = 4f
             };
-            _entryGrid.Width.Set(0f, 1f);
-            _entryGrid.Height.Set(0f, 1f);
-            _entryScrollHost.Append(_entryGrid);
+            _entryList.Left.Set(Theme.BrowserScrollbarWidth, 0f);
+            _entryList.Width.Set(-Theme.BrowserScrollbarWidth, 1f);
+            _entryList.Height.Set(0f, 1f);
+            _payloadHost.Append(_entryList);
+            _entryList.SetScrollbar(_entryScrollbar);
 
-            _scrollbar = new UIScrollbar();
-            _scrollbar.Width.Set(Theme.BrowserScrollbarWidth, 0f);
-            _scrollbar.Top.Set(Theme.BrowserScrollbarInset, 0f);
-            _scrollbar.Height.Set(-Theme.BrowserScrollbarInset * 2f, 1f);
-            _scrollbar.HAlign = 0f;
-            _browserPanel.Append(_scrollbar);
-            _entryGrid.SetScrollbar(_scrollbar);
-
-            _emptyEntriesLabel = new TmodUILabel(
-                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.NoPayloadEntries"),
-                textScale: 0.85f,
-                secondary: true);
+            _emptyEntriesLabel = new TmodUILabel(string.Empty, textScale: 0.85f, secondary: true);
             TmodLayout.AnchorTopLeft(
                 _emptyEntriesLabel,
                 Theme.BrowserScrollbarWidth,
                 24f,
-                Theme.BrowserGridInnerWidth,
+                payloadWidth - Theme.BrowserScrollbarWidth,
                 20f);
             _emptyEntriesLabel.IgnoresMouseInteraction = true;
-            _browserPanel.Append(_emptyEntriesLabel);
+            _payloadHost.Append(_emptyEntriesLabel);
 
-            float payloadLeft = Theme.BrowserEntryPanelWidth;
-            var payloadPanel = new UIPanel
-            {
-                BackgroundColor = Theme.InfoPageBackground,
-                BorderColor = Theme.InfoPageBorder,
-                OverflowHidden = true
-            };
-            payloadPanel.SetPadding(0f);
-            TmodLayout.AnchorTopLeft(payloadPanel, payloadLeft, contentTop, Theme.BrowserPayloadPanelWidth, contentHeight);
-            _window.Append(payloadPanel);
+            _footerHost = new UIElement();
+            TmodLayout.AnchorTopLeft(_footerHost, 0f, bodyTop + bodyHeight, payloadWidth, Theme.BrowserFooterHeight);
+            _payloadPanel.Append(_footerHost);
 
-            _previewList = new UIList
-            {
-                Width = StyleDimension.FromPixelsAndPercent(0f, 1f),
-                Height = StyleDimension.FromPixelsAndPercent(0f, 1f),
-                ListPadding = 4f,
-                PaddingBottom = 4f,
-                PaddingTop = 4f
-            };
-            _previewList.SetPadding(2f);
-            payloadPanel.Append(_previewList);
-
-            var infoScrollbar = new UIScrollbar();
-            infoScrollbar.SetView(100f, 1000f);
-            infoScrollbar.Height.Set(-20f, 1f);
-            infoScrollbar.HAlign = 1f;
-            infoScrollbar.VAlign = 0.5f;
-            infoScrollbar.Left.Set(-6f, 0f);
-            payloadPanel.Append(infoScrollbar);
-            _previewList.SetScrollbar(infoScrollbar);
-            _previewList.Width.Set(-20f, 1f);
-
-            var borderOverlay = new UIPanel
-            {
-                Width = new StyleDimension(0f, 1f),
-                Height = new StyleDimension(0f, 1f),
-                IgnoresMouseInteraction = true,
-                BackgroundColor = Color.Transparent,
-                BorderColor = Theme.InfoPageBorder
-            };
-            payloadPanel.Append(borderOverlay);
-
-            _committedProjectName = PayloadBrowser.BuildDefaultProjectName();
-
-            float footerTop = contentTop + contentHeight + Theme.Spacing;
-            var footerPanel = TmodLayout.CreateHorizontalStack(crossAxisCenter: true);
-            footerPanel.OverflowHidden = true;
-            TmodLayout.AnchorTopLeft(
-                footerPanel,
-                0f,
-                footerTop,
-                Theme.BrowserWidth - Theme.Padding * 2f,
-                Theme.BrowserFooterHeight);
-            _window.Append(footerPanel);
-
-            _refreshButton = new TmodUITextActionButton(
-                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.RefreshEntries"),
-                ReloadEntries,
+            _removeButton = new TmodUITextActionButton(
+                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.Remove"),
+                OnRemoveActive,
                 Theme.BrowserFooterButtonWidth,
-                Theme.BrowserFooterButtonHeight,
-                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.RefreshEntries"));
-            footerPanel.Append(_refreshButton);
-
-            _revertButton = new TmodUITextActionButton(
-                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserRevert"),
-                OnCancelPreview,
-                Theme.BrowserFooterButtonWidth,
-                Theme.BrowserFooterButtonHeight,
-                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserRevertHover"));
-            footerPanel.Append(_revertButton);
-
-            _applyButton = new TmodUITextActionButton(
-                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserApply"),
-                OnImportCommit,
-                Theme.BrowserFooterButtonWidth,
-                Theme.BrowserFooterButtonHeight,
-                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserApplyHover"));
-            footerPanel.Append(_applyButton);
-
-            footerPanel.AppendGrow();
-
-            _exportFormatButton = new TmodUICycleButton(
-                GetExportFormatValue(),
-                GetExportFormatHover(),
-                ToggleExportFormat,
-                Theme.BrowserFooterFormatWidth,
                 Theme.BrowserFooterButtonHeight);
-            footerPanel.Append(_exportFormatButton);
-
-            _exportButton = new TmodUITextActionButton(
-                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserExport"),
-                OnExport,
-                Theme.BrowserFooterButtonWidth,
-                Theme.BrowserFooterButtonHeight,
-                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserExportHover"));
-            footerPanel.Append(_exportButton);
+            _printButton = new TmodUITextActionButton(
+                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.PrintToChat"),
+                OnPrintManifest,
+                110f,
+                Theme.BrowserFooterButtonHeight);
+            _copyButton = new TmodUITextActionButton(
+                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.CopyToClipboard"),
+                OnCopyManifest,
+                130f,
+                Theme.BrowserFooterButtonHeight);
+            _prevPageButton = new TmodUITextActionButton("<", OnPrevManifestPage, 28f, Theme.BrowserFooterButtonHeight);
+            _nextPageButton = new TmodUITextActionButton(">", OnNextManifestPage, 28f, Theme.BrowserFooterButtonHeight);
+            _pageLabel = new TmodUILabel("1/1", textScale: 0.8f);
 
             _statusLabel = new TmodUILabel(string.Empty, textScale: 0.75f, secondary: true);
             TmodLayout.AnchorTopLeft(
                 _statusLabel,
                 0f,
-                footerTop + Theme.BrowserFooterHeight,
-                Theme.BrowserWidth - Theme.Padding * 2f,
+                bodyTop + bodyHeight + Theme.BrowserFooterHeight,
+                payloadWidth,
                 Theme.BrowserStatusHeight);
-            _window.Append(_statusLabel);
+            _payloadPanel.Append(_statusLabel);
+
+            float payloadLeft = payloadWidth + Theme.Spacing;
+            _projectionPanel = new UIPanel
+            {
+                BackgroundColor = Theme.InfoPageBackground,
+                BorderColor = Theme.InfoPageBorder,
+                OverflowHidden = true
+            };
+            _projectionPanel.SetPadding(0f);
+            TmodLayout.AnchorTopLeft(
+                _projectionPanel,
+                payloadLeft,
+                contentTop,
+                Theme.BrowserPayloadPanelWidth,
+                contentHeight);
+            _window.Append(_projectionPanel);
+
+            _committedProjectName = PayloadBrowser.BuildDefaultProjectName();
+            _projectNameRow = new PayloadProjectNameRow(CreatePreviewContext());
+            TmodLayout.AnchorTopLeft(
+                _projectNameRow,
+                Theme.BrowserPayloadInset,
+                Theme.BrowserPayloadInset,
+                Theme.BrowserPayloadPanelWidth - Theme.BrowserPayloadInset * 2f,
+                Theme.BrowserNameplateHeight);
+            _projectionPanel.Append(_projectNameRow);
+
+            _payloadPreview = new TmodUIPayloadPreview();
+
+            float previewBodyTop = Theme.BrowserPayloadHeaderHeight;
+            float previewFooter = Theme.BrowserFooterHeight + Theme.BrowserPayloadInset;
+            _previewList = new UIList
+            {
+                ListPadding = 4f,
+                PaddingBottom = 4f,
+                PaddingTop = 4f
+            };
+            _previewList.Left.Set(Theme.BrowserPayloadInset, 0f);
+            _previewList.Top.Set(previewBodyTop, 0f);
+            _previewList.Width.Set(-(Theme.BrowserScrollbarWidth + Theme.BrowserPayloadInset * 2f), 1f);
+            _previewList.Height.Set(-(previewBodyTop + previewFooter), 1f);
+            _projectionPanel.Append(_previewList);
+
+            var infoScrollbar = new UIScrollbar();
+            infoScrollbar.SetView(100f, 1000f);
+            infoScrollbar.Width.Set(Theme.BrowserScrollbarWidth, 0f);
+            infoScrollbar.Height.Set(-(previewBodyTop + previewFooter), 1f);
+            infoScrollbar.Top.Set(previewBodyTop, 0f);
+            infoScrollbar.HAlign = 1f;
+            infoScrollbar.Left.Set(-Theme.BrowserPayloadInset, 0f);
+            _projectionPanel.Append(infoScrollbar);
+            _previewList.SetScrollbar(infoScrollbar);
+
+            var projectionFooter = TmodLayout.CreateHorizontalStack(spacing: 4f, crossAxisCenter: true);
+            projectionFooter.Width.Set(-Theme.BrowserPayloadInset * 2f, 1f);
+            projectionFooter.Height.Set(Theme.BrowserFooterHeight, 0f);
+            projectionFooter.HAlign = 0.5f;
+            projectionFooter.VAlign = 1f;
+            projectionFooter.Top.Set(-Theme.BrowserPayloadInset, 0f);
+            _projectionPanel.Append(projectionFooter);
+
+            float actionWidth = (Theme.BrowserPayloadPanelWidth - Theme.BrowserPayloadInset * 2f - 8f) / 3f;
+            _clearButton = new TmodUITextActionButton(
+                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserClear"),
+                OnCancelPreview,
+                actionWidth,
+                Theme.BrowserFooterButtonHeight,
+                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserClearHover"));
+            projectionFooter.Append(_clearButton);
+
+            _applyButton = new TmodUITextActionButton(
+                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserApply"),
+                OnImportCommit,
+                actionWidth,
+                Theme.BrowserFooterButtonHeight,
+                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserApplyHover"));
+            projectionFooter.Append(_applyButton);
+
+            _exportButton = new TmodUITextActionButton(
+                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserExport"),
+                OnExport,
+                actionWidth,
+                Theme.BrowserFooterButtonHeight,
+                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserExportHover"));
+            projectionFooter.Append(_exportButton);
 
             _window.IsTextInputActive = () =>
                 _searchField.IsWritingText || (_projectNameRow?.IsCapturingTextInput ?? false);
 
-            RebuildEntryElements();
+            SelectTab(_tab);
             RefreshPayloadSection(force: true);
             RefreshActionAvailability();
         }
 
-        private void OnToolbarMouseDown(UIMouseEvent evt, UIElement listeningElement)
+        /// <summary>Switches an already open browser to the requested tab.</summary>
+        public void ShowTab(BrowserTab tab)
         {
-            if (IsToolbarInteractiveTarget(evt.Target))
-                return;
-
-            _window.BeginDrag(evt);
+            // --- Reuse the open window instead of closing it.
+            SelectTab(tab);
         }
 
-        private bool IsToolbarInteractiveTarget(UIElement? target)
+        /// <summary>Adds one tab button to the top tab row.</summary>
+        private void AppendTabButton(UIElement host, int index, BrowserTab tab, string key)
         {
-            for (UIElement? element = target; element != null; element = element.Parent)
-            {
-                if (element == _searchField
-                    || element is TmodFramedControl
-                    or TmodUIBestiarySearchField
-                    or UISearchBar
-                    or UITextBox
-                    or UIImageButton)
-                {
-                    return true;
-                }
-            }
+            // --- Create a labeled tab button that switches the payload frame.
+            var button = new TmodUITextActionButton(
+                Language.GetTextValue(key),
+                () => SelectTab(tab),
+                88f,
+                Theme.BrowserTabHeight);
+            _tabButtons[index] = button;
+            host.Append(button);
+        }
 
-            return false;
+        /// <summary>Switches the payload frame to the requested tab.</summary>
+        private void SelectTab(BrowserTab tab)
+        {
+            // --- Store the tab, refresh header chrome, then rebuild the body and footer.
+            _tab = tab;
+            _tabLabel.SetText(GetTabLabel(), 0.85f, false);
+            CloseOptionsPopups();
+            ApplySearchToCurrentTab();
+            RefreshTabButtons();
+            if (_tab == BrowserTab.Manifest)
+                RequestManifest();
+            RebuildCurrentTab();
+            RebuildFooter();
+            RefreshActionAvailability();
+        }
+
+        /// <summary>Applies the current search text to the tab that owns a filtered list.</summary>
+        private void ApplySearchToCurrentTab()
+        {
+            // --- Local uses the catalog query; Manifest uses the session filter.
+            if (_tab == BrowserTab.Local)
+                _browser.SetSearch(_searchText);
+            if (_tab == BrowserTab.Manifest)
+                BrowserManifestSession.SetSearch(_searchText);
+        }
+
+        /// <summary>Highlights the active tab button and dims the others.</summary>
+        private void RefreshTabButtons()
+        {
+            // --- Keep the selected tab fully visible.
+            for (int i = 0; i < _tabButtons.Length; i++)
+            {
+                bool selected = (BrowserTab)i == _tab;
+                _tabButtons[i].SetVisibility(selected ? 1f : 0.55f, selected ? 0.72f : 0.4f);
+            }
         }
 
         public override void Update(GameTime gameTime)
@@ -384,31 +483,38 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
                 return;
             }
 
-            _browser.SyncActiveProjectionFromTopmost();
+            _browser.RefreshActiveProjection();
             RefreshPayloadSection(force: false);
             RefreshActionAvailability();
-            RefreshEntrySelectionVisuals();
+            if (_tab == BrowserTab.Active)
+                RebuildActiveListIfChanged();
+            if (_tab == BrowserTab.Manifest && _lastManifestRevision != BrowserManifestSession.Revision)
+                RebuildManifestList();
         }
 
-        /// <summary>Enables footer actions from the current browser capabilities.</summary>
+        /// <summary>Enables projection actions from the current tab and browser capabilities.</summary>
         private void RefreshActionAvailability()
         {
-            // --- Mirror browser capability flags onto footer buttons.
-            _revertButton.Enabled = _browser.CanCancelPreview;
-            _applyButton.Enabled = _browser.CanCommitImport;
-            _exportButton.Enabled = _browser.CanExport;
-        }
+            // --- Manifest disables Clear, Apply, and Export; other tabs follow browser flags.
+            bool projectionActions = _tab != BrowserTab.Manifest;
+            _clearButton.Enabled = projectionActions && _browser.CanCancelPreview;
+            _applyButton.Enabled = projectionActions && _browser.CanCommitImport;
+            _exportButton.Enabled = projectionActions && _browser.CanExport;
+            Blueprint? focused = GetInternallyFocusedBlueprint();
+            _removeButton.Enabled = focused is Projection { IsLocked: false } or Selection;
+            _prevPageButton.Enabled = BrowserManifestSession.Page > 0;
+            _nextPageButton.Enabled = BrowserManifestSession.Page < BrowserManifestSession.PageCount - 1;
 
-        /// <summary>Keeps grid selection glow in sync with the pending preview path.</summary>
-        private void RefreshEntrySelectionVisuals()
-        {
-            // --- Ask each entry cell whether its path is the active preview.
-            for (int i = 0; i < _entryElements.Count; i++)
-                _entryElements[i].RefreshSelection(_browser);
+            bool localCatalog = _tab == BrowserTab.Local;
+            _sortButton.SetVisibility(localCatalog ? 1f : 0.45f, localCatalog ? 0.72f : 0.35f);
+            _exportFormatButton.SetVisibility(localCatalog ? 1f : 0.45f, localCatalog ? 0.72f : 0.35f);
         }
 
         private void ToggleSortOptions()
         {
+            if (_tab != BrowserTab.Local)
+                return;
+
             if (_sortOptionsPopup?.Parent != null)
             {
                 CloseOptionsPopups();
@@ -423,40 +529,20 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
                 {
                     _browser.SetSort((PayloadSortMode)index);
                     _sortButton.SetValue(GetSortValue());
-                    RebuildEntryElements();
+                    RebuildCurrentTab();
                 },
                 anchorLeftPixels: Theme.BrowserOptionsPopupAnchorLeft);
             _sortOptionsPopup.OnRequestClose += CloseOptionsPopups;
-            _browserPanel.Append(_sortOptionsPopup);
-        }
-
-        private void ToggleFilterOptions()
-        {
-            if (_filterOptionsPopup?.Parent != null)
-            {
-                CloseOptionsPopups();
-                return;
-            }
-
-            CloseOptionsPopups();
-            _filterOptionsPopup = new TmodUITextOptionsPopup(
-                BuildFilterOptions(),
-                (int)_browser.FilterMode,
-                index =>
-                {
-                    _browser.SetFilter((PayloadFilterMode)index);
-                    _filterButton.SetValue(GetFilterValue());
-                    RebuildEntryElements();
-                },
-                anchorLeftPixels: Theme.BrowserOptionsPopupAnchorLeft);
-            _filterOptionsPopup.OnRequestClose += CloseOptionsPopups;
-            _browserPanel.Append(_filterOptionsPopup);
+            _payloadPanel.Append(_sortOptionsPopup);
         }
 
         /// <summary>Cycles export format between compact .tab and readable .json.</summary>
         private void ToggleExportFormat()
         {
             // --- Flip the browser flag and refresh the cycle button label/hover.
+            if (_tab != BrowserTab.Local)
+                return;
+
             _browser.ExportAsReadableJson = !_browser.ExportAsReadableJson;
             _exportFormatButton.SetValue(GetExportFormatValue());
             _exportFormatButton.HoverText = GetExportFormatHover();
@@ -466,14 +552,8 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
         {
             if (_sortOptionsPopup != null)
             {
-                _browserPanel.RemoveChild(_sortOptionsPopup);
+                _payloadPanel.RemoveChild(_sortOptionsPopup);
                 _sortOptionsPopup = null;
-            }
-
-            if (_filterOptionsPopup != null)
-            {
-                _browserPanel.RemoveChild(_filterOptionsPopup);
-                _filterOptionsPopup = null;
             }
         }
 
@@ -486,24 +566,10 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             return options;
         }
 
-        private static List<(int optionIndex, LocalizedText label)> BuildFilterOptions()
-        {
-            var options = new List<(int, LocalizedText)>();
-            foreach (PayloadFilterMode mode in Enum.GetValues<PayloadFilterMode>())
-                options.Add(((int)mode, Language.GetText($"Mods.TheArchitectsBlueprintMod.UI.Filter.{mode}")));
-
-            return options;
-        }
-
         private string GetSortValue() =>
             Language.GetTextValue($"Mods.TheArchitectsBlueprintMod.UI.Sort.{_browser.SortMode}");
 
         private string GetSortHover() => $"Sort: {GetSortValue()}";
-
-        private string GetFilterValue() =>
-            Language.GetTextValue($"Mods.TheArchitectsBlueprintMod.UI.Filter.{_browser.FilterMode}");
-
-        private string GetFilterHover() => $"Filter: {GetFilterValue()}";
 
         private string GetExportFormatValue() =>
             Language.GetTextValue(
@@ -517,46 +583,276 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
                     ? "Mods.TheArchitectsBlueprintMod.UI.ExportReadableJsonHoverOn"
                     : "Mods.TheArchitectsBlueprintMod.UI.ExportReadableJsonHoverOff");
 
-        private void ReloadEntries()
+        private string GetTabLabel() =>
+            Language.GetTextValue(_tab switch
+            {
+                BrowserTab.Active => "Mods.TheArchitectsBlueprintMod.UI.Browser.TabActive",
+                BrowserTab.Remote => "Mods.TheArchitectsBlueprintMod.UI.Browser.TabRemote",
+                BrowserTab.Manifest => "Mods.TheArchitectsBlueprintMod.UI.Browser.TabManifest",
+                _ => "Mods.TheArchitectsBlueprintMod.UI.Browser.TabLocal"
+            });
+
+        /// <summary>Reloads the current tab from disk or live world state.</summary>
+        private void ReloadCurrentTab()
         {
-            _browser.ReloadEntries();
-            RebuildEntryElements();
+            // --- Local rediscovers files; Active and Manifest rebuild from live state.
+            if (_tab == BrowserTab.Local)
+                _browser.ReloadEntries();
+            if (_tab == BrowserTab.Manifest)
+                RequestManifest();
+
+            RebuildCurrentTab();
             SetStatus(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserStatusRefreshed"));
         }
 
-        private void RebuildEntryElements()
+        /// <summary>Rebuilds the payload body for the current tab.</summary>
+        private void RebuildCurrentTab()
         {
-            DisposeGridThumbnails();
-            _entryElements.Clear();
-            _entryGrid.Clear();
+            // --- Dispatch to the matching list builder.
+            if (_tab == BrowserTab.Active)
+                RebuildActiveList();
+            else if (_tab == BrowserTab.Local)
+                RebuildLocalList();
+            else if (_tab == BrowserTab.Remote)
+                RebuildRemoteList();
+            else
+                RebuildManifestList();
+        }
+
+        /// <summary>Rebuilds the Active list only when the row contents change.</summary>
+        private void RebuildActiveListIfChanged()
+        {
+            // --- Compare a compact signature so the scrollbar stays put between paste ticks.
+            string signature = BuildActiveSignature();
+            if (signature == _activeSignature)
+                return;
+
+            _activeSignature = signature;
+            RebuildActiveList(setStatus: false);
+        }
+
+        /// <summary>Rebuilds the Active blueprint list in stack order.</summary>
+        private void RebuildActiveList(bool setStatus = true)
+        {
+            // --- Append the selection, then every projection, without sorting.
+            DisposeRowThumbnails();
+            _entryList.Clear();
+
+            BlueprintSystem blueprints = ModContent.GetInstance<BlueprintSystem>();
+            Selection? selection = blueprints.GetTopmostSelection();
+            int shown = 0;
+            if (selection is { IsDefined: true }
+                && (MatchesSearch("Selection") || MatchesSearch("Open selection") || MatchesSearch("No payload")))
+            {
+                AppendActiveRow(selection, "Selection", "Open selection", "No payload");
+                shown++;
+            }
+
+            int index = 1;
+            foreach (Projection projection in blueprints.GetProjections())
+            {
+                string name = $"Projection {index}";
+                index++;
+                string payload = projection.HasPayload
+                    ? $"{projection.PayloadSize.X}x{projection.PayloadSize.Y}"
+                    : "No payload";
+                if (!MatchesSearch(name) && !MatchesSearch("Projection") && !MatchesSearch(payload))
+                    continue;
+
+                AppendActiveRow(projection, name, "Projection", payload);
+                shown++;
+            }
+
+            FinishListRebuild(shown, Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.NoActiveEntries"));
+            if (setStatus)
+                SetStatus(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.ActiveStatus"));
+        }
+
+        /// <summary>Builds a change signature for the Active list.</summary>
+        private string BuildActiveSignature()
+        {
+            // --- Include focus, search, and each blueprint paste percent.
+            var builder = new System.Text.StringBuilder();
+            builder.Append(_searchText);
+            builder.Append('|');
+            Blueprint? focusedBlueprint = GetInternallyFocusedBlueprint();
+            builder.Append(focusedBlueprint is null ? 0 : focusedBlueprint.GetHashCode());
+            builder.Append('|');
+            BlueprintSystem blueprints = ModContent.GetInstance<BlueprintSystem>();
+            if (blueprints.GetTopmostSelection() is { IsDefined: true })
+                builder.Append("|sel");
+            foreach (Projection projection in blueprints.GetProjections())
+            {
+                BrowserPasteStatus status = BrowserPasteStatusQuery.ForProjection(projection);
+                builder.Append('|');
+                builder.Append(projection.OverlayInstanceKey);
+                builder.Append(':');
+                builder.Append((int)status.State);
+                builder.Append(':');
+                builder.Append(status.Percent);
+            }
+
+            return builder.ToString();
+        }
+
+        /// <summary>Appends one Active row for a selection or projection.</summary>
+        private void AppendActiveRow(Blueprint blueprint, string name, string kind, string payload)
+        {
+            // --- Resolve paste state for projections; selections stay idle.
+            BrowserPasteStatus status = blueprint is Projection projection
+                ? BrowserPasteStatusQuery.ForProjection(projection)
+                : new BrowserPasteStatus(BrowserPasteState.Idle, 0, null);
+            bool focused = ReferenceEquals(GetInternallyFocusedBlueprint(), blueprint);
+            bool showBar = status.State is BrowserPasteState.Pasting or BrowserPasteState.Interrupted;
+            string stateLabel = showBar
+                ? (status.State == BrowserPasteState.Interrupted
+                    ? Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.InterruptedLabel")
+                    : Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.PastingLabel"))
+                : focused
+                    ? Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.Focused")
+                    : FormatPasteState(status);
+            if (status.State == BrowserPasteState.Error && !string.IsNullOrWhiteSpace(status.Error))
+                stateLabel = status.Error;
+
+            var row = new BrowserActiveRow(
+                $"{name} · {kind}",
+                payload,
+                stateLabel,
+                status,
+                focused,
+                () => OnActiveSelected(blueprint));
+            _entryList.Add(row);
+        }
+
+        /// <summary>Formats the idle, pasting, or interrupted label for an Active row.</summary>
+        private static string FormatPasteState(BrowserPasteStatus status)
+        {
+            // --- Map the paste enum onto localized Active-state labels.
+            return status.State switch
+            {
+                BrowserPasteState.Pasting => Language.GetTextValue(
+                    "Mods.TheArchitectsBlueprintMod.UI.Browser.Pasting",
+                    status.Percent),
+                BrowserPasteState.Interrupted => Language.GetTextValue(
+                    "Mods.TheArchitectsBlueprintMod.UI.Browser.Interrupted",
+                    status.Percent),
+                BrowserPasteState.Error => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.Error"),
+                _ => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.Idle")
+            };
+        }
+
+        /// <summary>Rebuilds the Local payload catalog as named rows.</summary>
+        private void RebuildLocalList()
+        {
+            // --- Create one row per filtered catalog entry and load its thumbnail.
+            DisposeRowThumbnails();
+            _entryList.Clear();
             for (int i = 0; i < _browser.EntryCount; i++)
             {
                 PayloadImportListEntry entry = _browser.Entries[i];
-                var element = new PayloadFileEntry(owner: this, entry: entry);
-                _entryElements.Add(element);
-                _entryGrid.Add(element);
+                string size = entry.Width > 0 && entry.Height > 0 ? $"{entry.Width}x{entry.Height}" : "—";
+                string status = entry.IsValid
+                    ? (entry.IsLegacy ? "Legacy" : "Ready")
+                    : "Invalid";
+                var row = new BrowserCatalogRow(
+                    entry.DisplayName,
+                    $"{size} · {entry.PlayerName} · {status}",
+                    () => OnEntrySelected(entry));
+                row.SetSelected(_browser.IsEntryPreviewed(entry.FullPath));
+                byte[]? thumbnailPng = entry.ThumbnailPng is { Length: > 0 }
+                    ? entry.ThumbnailPng
+                    : PayloadImportListEntry.TryLoadThumbnail(entry.FullPath);
+                if (thumbnailPng is { Length: > 0 })
+                {
+                    Texture2D? texture = PayloadTagIO.TryDecodeThumbnailPng(thumbnailPng);
+                    if (texture != null)
+                    {
+                        row.SetThumbnail(texture);
+                        _rowThumbnails.Add(texture);
+                    }
+                }
+
+                _entryList.Add(row);
             }
 
-            _entryGrid.Recalculate();
+            FinishListRebuild(
+                _browser.EntryCount,
+                Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.NoPayloadEntries"));
+        }
 
-            float viewHeight = _entryScrollHost.GetInnerDimensions().Height;
-            float gridHeight = _entryGrid.GetTotalHeight();
-            _scrollbar.SetView(viewHeight, Math.Max(viewHeight, gridHeight));
+        /// <summary>Shows the reserved Remote tab with an empty catalog.</summary>
+        private void RebuildRemoteList()
+        {
+            // --- Remote import arrives later; keep the same empty-list chrome.
+            DisposeRowThumbnails();
+            _entryList.Clear();
+            FinishListRebuild(0, Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.RemoteLater"));
+            SetStatus(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.RemoteLater"));
+        }
 
-            _emptyEntriesLabel.SetText(
-                _browser.EntryCount == 0
-                    ? Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.NoPayloadEntries")
-                    : string.Empty,
-                0.85f,
-                false);
+        /// <summary>Rebuilds the Manifest checklist for the current page.</summary>
+        private void RebuildManifestList()
+        {
+            // --- Draw the current 20-entry page from the cached manifest.
+            DisposeRowThumbnails();
+            _entryList.Clear();
+            _lastManifestRevision = BrowserManifestSession.Revision;
+            IReadOnlyList<ManifestEntry> page = BrowserManifestSession.CurrentPageEntries();
+            int shown = 0;
+            for (int i = 0; i < page.Count; i++)
+            {
+                _entryList.Add(new BrowserManifestRow(page[i], BrowserManifestSession.PlayerName));
+                shown++;
+            }
 
-            RefreshEntrySelectionVisuals();
+            FinishListRebuild(shown, Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Manifest.Empty"));
+            _pageLabel.SetText($"{BrowserManifestSession.Page + 1}/{BrowserManifestSession.PageCount}", 0.8f, false);
+        }
+
+        /// <summary>Updates the empty label and scrollbar after a list rebuild.</summary>
+        private void FinishListRebuild(int shown, string emptyText)
+        {
+            // --- Recalculate the list, then keep the scrollbar view in range.
+            _entryList.Recalculate();
+            float viewHeight = _payloadHost.GetInnerDimensions().Height;
+            float listHeight = _entryList.GetTotalHeight();
+            _entryScrollbar.SetView(viewHeight, Math.Max(viewHeight, listHeight));
+            _emptyEntriesLabel.SetText(shown == 0 ? emptyText : string.Empty, 0.85f, false);
+        }
+
+        /// <summary>Rebuilds the payload footer actions for the current tab.</summary>
+        private void RebuildFooter()
+        {
+            // --- Active shows Remove; Manifest shows paging and print/copy; Local and Remote stay empty.
+            _footerHost.RemoveAllChildren();
+            var row = TmodLayout.CreateHorizontalStack(spacing: 4f);
+            TmodLayout.FillParent(row);
+            _footerHost.Append(row);
+
+            if (_tab == BrowserTab.Active)
+            {
+                row.Append(_removeButton);
+                return;
+            }
+
+            if (_tab != BrowserTab.Manifest)
+                return;
+
+            row.Append(_prevPageButton);
+            row.Append(_pageLabel);
+            row.Append(_nextPageButton);
+            row.Append(_printButton);
+            row.Append(_copyButton);
         }
 
         private void RefreshPayloadSection(bool force)
         {
+            _browser.RefreshActiveProjection();
             if (!force && _lastPanelRevision == _browser.PanelRevision)
+            {
+                RefreshProjectionFrameChrome();
                 return;
+            }
 
             _lastPanelRevision = _browser.PanelRevision;
 
@@ -564,17 +860,18 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             {
                 _activeProjection = null;
                 ApplyPayloadPanel(PayloadBrowser.EmptyPanelState);
+                RefreshProjectionFrameChrome();
                 return;
             }
 
             _browser.TryGetActiveProjection(out Projection? projection);
             _activeProjection = projection;
             ApplyPayloadPanel(panel);
+            RefreshProjectionFrameChrome();
         }
 
         private void ApplyPayloadPanel(PayloadBrowserPanelState panel)
         {
-            // Adopt catalog entry names when a preview is active; keep user export name otherwise.
             if (!_projectNameEditing && _browser.HasPendingPreview)
                 _committedProjectName = panel.ProjectName;
 
@@ -592,14 +889,22 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             {
                 _payloadThumbnail = PayloadPreview.MakeThumbnail(
                     projection.Payload,
-                    (int)Theme.BrowserPayloadThumbnailSize);
+                    (int)(Theme.BrowserPayloadPanelWidth - Theme.BrowserPayloadInset * 2f - Theme.BrowserScrollbarWidth));
             }
 
-            _projectNameRow = PayloadPreviewLayouts.Rebuild(
-                _previewList,
-                panel,
-                CreatePreviewContext(),
-                _projectNameRow);
+            _payloadPreview?.SetThumbnail(_payloadThumbnail);
+            _projectNameRow?.ApplyState(_committedProjectName, CreatePreviewContext());
+            PayloadPreviewLayouts.RebuildGrouped(_previewList, panel, panel.HasProjection ? _payloadPreview : null);
+            _previewList.Recalculate();
+        }
+
+        /// <summary>Tints the Projection frame cyan while an unapplied payload preview is active.</summary>
+        private void RefreshProjectionFrameChrome()
+        {
+            // --- Match the world outline: cyan only for a pending preview.
+            _projectionPanel.BorderColor = _browser.HasPendingPreview
+                ? Theme.PrimaryAccent
+                : Theme.InfoPageBorder;
         }
 
         private PayloadPreviewBuildContext CreatePreviewContext() =>
@@ -607,7 +912,6 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             {
                 DisplayProjectName = _committedProjectName,
                 ProjectNameEditing = _projectNameEditing,
-                ThumbnailTexture = _payloadThumbnail,
                 ToggleProjectNameEdit = ToggleProjectNameEdit
             };
 
@@ -615,7 +919,6 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
         {
             if (_projectNameEditing)
             {
-                // Commit typed text into the sticky export name, then restore the label.
                 _projectNameRow?.CommitEditing();
                 string committed = _projectNameRow?.GetCommittedName() ?? string.Empty;
                 if (!string.IsNullOrWhiteSpace(committed))
@@ -638,6 +941,14 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             return _committedProjectName;
         }
 
+        /// <summary>Resolves the current blueprint and requests the Manifest for that projection.</summary>
+        private void RequestManifest()
+        {
+            // --- Convert a selection when needed, then load the manifest for the bound projection.
+            _browser.TryResolveProjection(out Projection? projection, out _);
+            BrowserManifestSession.Request(projection);
+        }
+
         private void OnCancelPreview()
         {
             if (!_browser.CanCancelPreview)
@@ -645,7 +956,7 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
 
             _browser.CancelPreview();
             RefreshPayloadSection(force: true);
-            RefreshEntrySelectionVisuals();
+            RebuildCurrentTab();
             SetStatus(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserStatusReverted"));
         }
 
@@ -665,8 +976,61 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             }
 
             RefreshPayloadSection(force: true);
-            RefreshEntrySelectionVisuals();
+            RebuildLocalList();
             SetStatus(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserStatusPreviewReady"));
+        }
+
+        /// <summary>Loads an Active blueprint payload onto the selected projection.</summary>
+        private void OnActiveSelected(Blueprint blueprint)
+        {
+            // --- Preview that blueprint onto the selected projection without changing internal focus.
+            if (!_browser.TryLoadBlueprint(blueprint, out string? error))
+            {
+                SetStatus(string.IsNullOrWhiteSpace(error)
+                    ? Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserStatusPreviewFailed")
+                    : error);
+                RebuildActiveList();
+                return;
+            }
+
+            RefreshPayloadSection(force: true);
+            _activeSignature = string.Empty;
+            RebuildActiveList();
+            SetStatus(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserStatusPreviewReady"));
+        }
+
+        /// <summary>Removes the internally focused Active blueprint when it is not paste-locked.</summary>
+        private void OnRemoveActive()
+        {
+            // --- Clear the toolbox-focused selection, or remove the focused unlocked projection.
+            Blueprint? focused = GetInternallyFocusedBlueprint();
+            if (focused is Selection)
+            {
+                Player player = Main.LocalPlayer;
+                if (player is { active: true })
+                    ModContent.GetInstance<SelectionSystem>().ClearSelection(player);
+                RebuildActiveList();
+                return;
+            }
+
+            if (focused is not Projection projection)
+                return;
+
+            if (!ModContent.GetInstance<ProjectionSystem>().RemoveProjection(projection))
+            {
+                SetStatus(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.RemoveFailed"));
+                return;
+            }
+
+            RebuildActiveList();
+            RefreshPayloadSection(force: true);
+        }
+
+        /// <summary>Returns the blueprint that currently owns toolbox controls.</summary>
+        private static Blueprint? GetInternallyFocusedBlueprint()
+        {
+            // --- Read the same frontmost defined selection or projection the toolbox uses.
+            return ModContent.GetInstance<BlueprintSystem>().GetTopmostDefinedSelectionOrProjection();
         }
 
         private void OnImportCommit()
@@ -683,7 +1047,7 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
 
             Main.NewText("Import applied to projection.", Color.LightGreen);
             RefreshPayloadSection(force: true);
-            RefreshEntrySelectionVisuals();
+            RebuildCurrentTab();
             SetStatus(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserStatusApplied"));
         }
 
@@ -705,87 +1069,63 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             _committedProjectName = PayloadBrowser.BuildDefaultProjectName();
             if (_searchField.IsWritingText)
                 _searchField.ToggleTakingText();
-            RebuildEntryElements();
+            RebuildCurrentTab();
             RefreshPayloadSection(force: true);
             SetStatus(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.BrowserStatusExported"));
         }
 
-        /// <summary>Updates the in-window status line.</summary>
+        /// <summary>Prints the current Manifest page to chat.</summary>
+        private void OnPrintManifest()
+        {
+            // --- Print only the visible page of up to 20 entries.
+            BrowserManifestSession.PrintCurrentPage();
+            SetStatus(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.PrintedPage"));
+        }
+
+        /// <summary>Copies the whole manifest to the operating-system clipboard.</summary>
+        private void OnCopyManifest()
+        {
+            // --- Write the plain-text dump through the platform clipboard.
+            try
+            {
+                ReLogic.OS.Platform.Get<ReLogic.OS.IClipboard>().Value = BrowserManifestSession.FormatClipboardText();
+                SetStatus(Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Browser.CopiedManifest"));
+            }
+            catch (Exception ex)
+            {
+                SetStatus(ex.Message);
+            }
+        }
+
+        private void OnPrevManifestPage()
+        {
+            BrowserManifestSession.SetPage(BrowserManifestSession.Page - 1);
+            RebuildManifestList();
+            RebuildFooter();
+        }
+
+        private void OnNextManifestPage()
+        {
+            BrowserManifestSession.SetPage(BrowserManifestSession.Page + 1);
+            RebuildManifestList();
+            RebuildFooter();
+        }
+
+        /// <summary>True when the current search text matches the given label.</summary>
+        private bool MatchesSearch(string? label)
+        {
+            // --- Empty search shows every row.
+            if (string.IsNullOrWhiteSpace(_searchText))
+                return true;
+
+            return !string.IsNullOrWhiteSpace(label)
+                && label.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
         private void SetStatus(string message)
         {
-            // --- Replace the secondary status label text.
             _statusLabel.SetText(message ?? string.Empty, 0.75f, false);
         }
 
-        internal void TrackGridThumbnail(Texture2D texture) => _gridThumbnails.Add(texture);
-
-        private readonly record struct TextureSize(float Width, float Height);
-
-        /// <summary>Measures a UI texture asset, falling back to toolbar button size.</summary>
-        private static TextureSize MeasureTextureSize(string path)
-        {
-            // --- Read the loaded texture dimensions for layout math.
-            Texture2D? texture = TmodUIAssets.RequestTexture(path).Value;
-            if (texture == null)
-                return new TextureSize(Theme.BrowserToolbarButtonSize, Theme.BrowserToolbarButtonSize);
-
-            return new TextureSize(texture.Width, texture.Height);
-        }
-
-        private sealed class PayloadFileEntry : UIElement
-        {
-            private readonly TmodPayloadBrowserWidget _owner;
-            private readonly PayloadImportListEntry _entry;
-            private readonly PayloadEntryCell _cell;
-            private bool _thumbnailLoaded;
-
-            public PayloadFileEntry(TmodPayloadBrowserWidget owner, PayloadImportListEntry entry)
-            {
-                _owner = owner;
-                _entry = entry;
-                OverflowHidden = true;
-
-                Width.Set(Theme.BrowserCompactCellSize, 0f);
-                Height.Set(Theme.BrowserCompactCellSize, 0f);
-
-                _cell = new PayloadEntryCell(
-                    () => PayloadBrowser.BuildEntryHoverText(_entry),
-                    () => _owner.OnEntrySelected(_entry));
-                bool hasMissingMods = entry.ModsLoaded is { Count: > 0 }
-                    && PayloadCompatibility.ComputeMissingMods(entry.ModsLoaded).Count > 0;
-                _cell.SetStatus(entry.IsValid, entry.IsLegacy, hasMissingMods);
-                Append(_cell);
-            }
-
-            /// <summary>Refreshes the selection glow from the browser preview path.</summary>
-            public void RefreshSelection(PayloadBrowser browser)
-            {
-                // --- Mark this cell selected when its path matches the pending preview.
-                _cell.SetSelected(browser.IsEntryPreviewed(_entry.FullPath));
-            }
-
-            public override void Update(GameTime gameTime)
-            {
-                base.Update(gameTime);
-                TryLoadThumbnail();
-            }
-
-            private void TryLoadThumbnail()
-            {
-                if (_thumbnailLoaded || !_entry.IsValid)
-                    return;
-
-                _thumbnailLoaded = true;
-                if (_entry.ThumbnailPng is not { Length: > 0 })
-                    return;
-
-                Texture2D? texture = PayloadTagIO.TryDecodeThumbnailPng(_entry.ThumbnailPng);
-                if (texture == null)
-                    return;
-
-                _cell.SetTexture(texture);
-                _owner.TrackGridThumbnail(texture);
-            }
-        }
     }
 }

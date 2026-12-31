@@ -381,7 +381,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             ArchitectSessionFixture.AimMapMouseAtTile(inside);
             if (!architect.TryGetCursorTile(player, out Point cursor) || cursor != inside)
             {
-                reporter.Fail("architect_B20", "Map cursor rejected a tile inside the pannable frame.");
+                reporter.Fail("architect_B20", $"Map cursor rejected a tile inside the pannable frame (got ({cursor.X},{cursor.Y})).");
                 yield break;
             }
 

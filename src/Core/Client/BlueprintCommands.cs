@@ -48,14 +48,21 @@ namespace TheArchitectsBlueprintMod.Core
             return projection is not null;
         }
 
-        /// <summary>Opens the payload browser for the frontmost blueprint, or closes it when that window is already open.</summary>
-        public static void OpenPayloadBrowser()
+        /// <summary>Opens the browser on the requested tab, or closes it when that tab is already showing.</summary>
+        public static void OpenBrowser(BrowserTab tab)
         {
-            // --- An open window closes and stays closed. A missing projection warns instead of opening.
+            // --- Toggle the matching tab, switch an open window, or open a new session.
 
-            if (TmodGUI.GetActiveWidget() is TmodPayloadBrowserWidget)
+            if (TmodGUI.GetActiveWidget() is TmodPayloadBrowserWidget browser)
             {
-                TmodGUI.Close();
+                if (browser.CurrentTab == tab)
+                {
+                    TmodGUI.Close();
+                    return;
+                }
+
+                SoundEngine.PlaySound(SoundID.MenuTick);
+                browser.ShowTab(tab);
                 return;
             }
 
@@ -73,7 +80,14 @@ namespace TheArchitectsBlueprintMod.Core
             }
 
             SoundEngine.PlaySound(SoundID.MenuTick);
-            TmodPayloadBrowserWidget.Open(projection);
+            TmodPayloadBrowserWidget.Open(projection, tab);
+        }
+
+        /// <summary>True when the payload browser is open on the requested tab.</summary>
+        public static bool IsBrowserTabOpen(BrowserTab tab)
+        {
+            // --- Read the open widget tab when the browser is the active window.
+            return TmodGUI.GetActiveWidget() is TmodPayloadBrowserWidget browser && browser.CurrentTab == tab;
         }
 
         /// <summary>Opens Architect settings, or closes that window when it is already open.</summary>
@@ -84,18 +98,6 @@ namespace TheArchitectsBlueprintMod.Core
             Main.mapFullscreen = false;
             SoundEngine.PlaySound(SoundID.MenuTick);
             TmodArchitectSettingsWidget.Open();
-        }
-
-        /// <summary>Prints the paste manifest for the frontmost blueprint into chat.</summary>
-        public static void PrintManifest()
-        {
-            // --- Resolve a projection, then print its material demand list.
-
-            if (!TryEnsureProjection(out Projection? projection) || projection is null)
-                return;
-
-            SoundEngine.PlaySound(SoundID.MenuTick);
-            ManifestPrinter.Print(projection);
         }
 
         /// <summary>Toggles cut-from-source on the frontmost projection, capturing from a selection when needed.</summary>

@@ -11,18 +11,56 @@ UI: {
 	ExportReadableJsonHoverOn: Export readable .json
 	ExportFormatCompactTab: Compact .tab
 	ExportFormatReadableJson: Readable .json
-	OpenPayloadBrowser: Open payload browser
-	PrintManifest: Print item manifest
+	OpenBrowserActive: Open Active
+	OpenBrowserLocal: Open Local
+	OpenBrowserRemote: Open Remote
+	OpenBrowserManifest: Open Manifest
 	ToggleCut: Toggle cut from source
 	OpenArchitectSettings: Architect Mode settings
-	BrowserRevert: Revert
+	BrowserClear: Clear
 	BrowserApply: Apply
 	BrowserExport: Export
-	BrowserRevertHover: Revert the pending import preview
+	BrowserClearHover: Clear the pending import preview
 	BrowserApplyHover: Apply the previewed payload to the projection
 	BrowserExportHover: Export the active projection payload
 	BrowserStatusRefreshed: Entries refreshed.
-	BrowserStatusPreviewReady: Preview ready — Apply to keep, Revert to discard.
+	BrowserStatusPreviewReady: Preview ready — Apply to keep, Clear to discard.
+
+	Browser: {
+		TabActive: Active
+		TabLocal: Local
+		TabRemote: Remote
+		TabManifest: Manifest
+		Remove: Remove
+		RemoveFailed: Remove failed. The projection is locked.
+		PrintToChat: Print To Chat
+		CopyToClipboard: Copy To Clipboard
+		PrintedPage: Printed the current page to chat.
+		CopiedManifest: Copied the whole manifest to the clipboard.
+		ChestStorage: Chest
+		GroupPayload: Payload
+		GroupFile: File
+		GroupCompatibility: Compatibility
+		FieldName: Name
+		FieldSize: Size
+		FieldAuthor: Author
+		FieldPlayer: Player
+		FieldModified: Modified
+		FieldMod: Mod
+		FieldTerraria: Terraria
+		FieldMods: Mods
+		Focused: Focused
+		Idle: Idle
+		Pasting: Pasting {0}%
+		PastingLabel: Pasting
+		Interrupted: Interrupted {0}%
+		InterruptedLabel: Interrupted
+		Error: Error
+		ActiveStatus: Click a blueprint to load it onto the selected projection.
+		NoActiveEntries: No active blueprints.
+		RemoteLater: Remote catalog arrives in a later update.
+	}
+
 	BrowserStatusPreviewFailed: Preview failed.
 	BrowserStatusReverted: Preview reverted.
 	BrowserStatusApplied: Import applied to projection.
@@ -122,6 +160,9 @@ UI: {
 		RejectedPrefix: Paste rejected: {0}
 		BlockedArea: Paste blocked: projection exceeds area limits.
 		BlockedVolume: Paste blocked: projection exceeds tile volume limit.
+		WaitingForMana: Paste waiting for mana.
+		ClearSkipped: Paste skipped a clear that could not finish.
+		ClearSkippedReason: Paste skipped a clear that could not finish ({0}).
 		OutOfWorldTiles: Paste blocked: projection targets tiles outside the world.
 		UnrevealedTiles: Paste blocked: projection targets unexplored map tiles.
 		OutOfRange: Paste blocked: projection is beyond player reach.
@@ -824,6 +865,11 @@ Configs: {
 					Label: Tick delay (ms)
 					Tooltip: Delay after each clear tick in milliseconds. Server / host. Default 100.
 				}
+
+				ManaPerTile: {
+					Label: Mana per tile
+					Tooltip: Mana spent for each successfully cleared tile. Cut uses this same Clear rate. 0 disables Clear and Cut mana. Server / host. Default 1.
+				}
 			}
 
 			Cut: {
@@ -936,6 +982,11 @@ Configs: {
 				TickDelayMs: {
 					Label: Tick delay (ms)
 					Tooltip: Delay after each place tick in milliseconds. Server / host. Default 100.
+				}
+
+				ManaPerTile: {
+					Label: Mana per tile
+					Tooltip: Mana spent for each successfully placed tile. 0 disables Place mana. Server / host. Default 1.
 				}
 			}
 
@@ -1572,6 +1623,11 @@ Configs: {
 			Tooltip: Delay after each place tick in milliseconds. Default 100.
 		}
 
+		ManaPerTile: {
+			Label: Mana per tile
+			Tooltip: Mana spent for each successfully placed tile. 0 disables Place mana. Default 1.
+		}
+
 		Strategy: {
 			Label: Strategy
 			Tooltip: Host Place RequireItems, retry, and style defaults.
@@ -1604,6 +1660,11 @@ Configs: {
 		TickSpeed: {
 			Label: Tick speed
 			Tooltip: Delay after each clear tick in milliseconds. Default 100.
+		}
+
+		ManaPerTile: {
+			Label: Mana per tile
+			Tooltip: Mana spent for each successfully cleared tile. Cut uses this same Clear rate. 0 disables Clear and Cut mana. Default 1.
 		}
 
 		Strategy: {

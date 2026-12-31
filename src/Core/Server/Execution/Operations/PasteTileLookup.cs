@@ -29,6 +29,9 @@ namespace TheArchitectsBlueprintMod.Core
         Point relative,
         Point world)
     {
+        /// <summary>Shared air tile for empty payload cells so Identify does not allocate per hole.</summary>
+        private static readonly Tile EmptyPayloadTile = new();
+
         /// <summary>Payload cell from the projection: not a real tile, just a data structure.</summary>
         public readonly PayloadCell PayloadCell = payloadCell;
         /// <summary>What is required to place <see cref="Target"/> (items, wiring, etc.) for the active layer.</summary>
@@ -41,8 +44,8 @@ namespace TheArchitectsBlueprintMod.Core
         public readonly Point Relative = relative;
         /// <summary>World grid coordinates of the target tile (<see cref="Target"/>).</summary>
         public readonly Point World = world;
-        /// <summary>Materializes <see cref="PayloadCell"/> as a scratch <see cref="Tile"/> (allocates/overwrites tModLoader’s <see cref="PayloadCell.ToTile"/> buffer). Prefer <see cref="PayloadCell"/> at call sites.</summary>
-        public readonly Tile PayloadTile => PayloadCell.ToTile();
+        /// <summary>Payload intent materialized once at lookup build so Identify does not call <see cref="PayloadCell.ToTile"/> per layer.</summary>
+        public readonly Tile PayloadTile = payloadCell.IsEmpty ? EmptyPayloadTile : payloadCell.ToTile();
         /// <summary>Shorthand for <see cref="Relative"/>.X (not world; use <see cref="World"/> for <see cref="Main.tile"/>).</summary>
         public int X => Relative.X;
         /// <summary>Shorthand for <see cref="Relative"/>.Y (not world; use <see cref="World"/> for <see cref="Main.tile"/>).</summary>

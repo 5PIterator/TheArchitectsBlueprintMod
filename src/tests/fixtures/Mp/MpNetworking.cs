@@ -583,8 +583,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 && (!IsCellAllowedForPlayer(player, source, out error) || !IsCellAllowedForPlayer(player, target, out error)))
                 return false;
 
-            ClearTileAuthoritative(source);
-            ClearTileAuthoritative(target);
+            TestChamberSystem.Instance.ClearCell(source.X, source.Y);
+            TestChamberSystem.Instance.ClearCell(target.X, target.Y);
 
             if (placeStoneAtSource)
             {
@@ -685,8 +685,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             if (clearChest && !IsChestFootprintAllowedForPlayer(player, chestOrigin, out error))
                 return false;
 
-            ClearTileAuthoritative(source);
-            ClearTileAuthoritative(target);
+            TestChamberSystem.Instance.ClearCell(source.X, source.Y);
+            TestChamberSystem.Instance.ClearCell(target.X, target.Y);
             SyncTile(source);
             SyncTile(target);
 
@@ -945,8 +945,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
         private static void ClearTileAuthoritative(Point tile)
         {
-            if (WorldGen.InWorld(tile.X, tile.Y))
-                WorldGen.KillTile(tile.X, tile.Y, fail: false, effectOnly: false, noItem: true);
+            TestChamberSystem.Instance.ClearCell(tile.X, tile.Y);
         }
 
         private static void SyncTile(Point tile)

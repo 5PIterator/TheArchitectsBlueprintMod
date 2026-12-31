@@ -30,6 +30,13 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return Path.Combine(GetTestsDirectory(), "testResult.log");
         }
 
+        /// <summary>Returns the machine-readable launch summary path under the tests dump directory.</summary>
+        public static string GetSummaryPath()
+        {
+            // --- One file per save folder, replaced when a -tabtest run finishes or fails closed.
+            return Path.Combine(GetTestsDirectory(), "testResult.summary.json");
+        }
+
         /// <summary>Returns the bug-report directory, creating it when missing.</summary>
         public static string GetBugsDirectory()
         {

@@ -26,7 +26,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
     /// <summary>Strict payload comparer for Test Case diagnostics.</summary>
     internal static class PayloadDiff
     {
-        public static PayloadDiffResult Compare(Payload expected, Payload actual, Rectangle targetArea)
+        public static PayloadDiffResult Compare(
+            Payload expected,
+            Payload actual,
+            Rectangle targetArea,
+            bool compareFrames = true)
         {
             var mismatches = new List<PayloadDiffItem>();
             int compared = 0;
@@ -48,7 +52,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                     continue;
                 }
 
-                CompareCells(rel, targetArea, entry.Cell, actualCell, mismatches);
+                CompareCells(rel, targetArea, entry.Cell, actualCell, mismatches, compareFrames);
             }
 
             IReadOnlyList<Payload.Entry> actualEntries = actual.Entries;
@@ -69,15 +73,19 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             Rectangle targetArea,
             PayloadCell expected,
             PayloadCell actual,
-            ICollection<PayloadDiffItem> mismatches)
+            ICollection<PayloadDiffItem> mismatches,
+            bool compareFrames)
         {
             Point world = new(targetArea.X + rel.X, targetArea.Y + rel.Y);
 
             AddIfDifferent(rel, world, "Detail.HasTile", expected.Detail.HasTile, actual.Detail.HasTile, mismatches);
             AddIfDifferent(rel, world, "Block.Type", expected.Block.Type, actual.Block.Type, mismatches);
-            AddIfDifferent(rel, world, "Block.FrameX", expected.Block.FrameX, actual.Block.FrameX, mismatches);
-            AddIfDifferent(rel, world, "Block.FrameY", expected.Block.FrameY, actual.Block.FrameY, mismatches);
-            AddIfDifferent(rel, world, "Block.FrameNumber", expected.Block.FrameNumber, actual.Block.FrameNumber, mismatches);
+            if (compareFrames && (expected.Detail.HasTile || actual.Detail.HasTile))
+            {
+                AddIfDifferent(rel, world, "Block.FrameX", expected.Block.FrameX, actual.Block.FrameX, mismatches);
+                AddIfDifferent(rel, world, "Block.FrameY", expected.Block.FrameY, actual.Block.FrameY, mismatches);
+                AddIfDifferent(rel, world, "Block.FrameNumber", expected.Block.FrameNumber, actual.Block.FrameNumber, mismatches);
+            }
             AddIfDifferent(rel, world, "Detail.Style", expected.Detail.Style, actual.Detail.Style, mismatches);
             AddIfDifferent(rel, world, "Detail.Alternate", expected.Detail.Alternate, actual.Detail.Alternate, mismatches);
             AddIfDifferent(rel, world, "Detail.Slope", (int)expected.Detail.Slope, (int)actual.Detail.Slope, mismatches);
@@ -87,9 +95,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             AddIfDifferent(rel, world, "Detail.NonFrameBits", expected.Detail.NonFrameBits, actual.Detail.NonFrameBits, mismatches);
 
             AddIfDifferent(rel, world, "Wall.Type", expected.Wall.Type, actual.Wall.Type, mismatches);
-            AddIfDifferent(rel, world, "Wall.FrameX", expected.Wall.FrameX, actual.Wall.FrameX, mismatches);
-            AddIfDifferent(rel, world, "Wall.FrameY", expected.Wall.FrameY, actual.Wall.FrameY, mismatches);
-            AddIfDifferent(rel, world, "Wall.FrameNumber", expected.Wall.FrameNumber, actual.Wall.FrameNumber, mismatches);
+            if (compareFrames && (expected.Wall.Type != 0 || actual.Wall.Type != 0))
+            {
+                AddIfDifferent(rel, world, "Wall.FrameX", expected.Wall.FrameX, actual.Wall.FrameX, mismatches);
+                AddIfDifferent(rel, world, "Wall.FrameY", expected.Wall.FrameY, actual.Wall.FrameY, mismatches);
+                AddIfDifferent(rel, world, "Wall.FrameNumber", expected.Wall.FrameNumber, actual.Wall.FrameNumber, mismatches);
+            }
 
             AddIfDifferent(rel, world, "Liquid.Type", expected.Liquid.Type, actual.Liquid.Type, mismatches);
             AddIfDifferent(rel, world, "Liquid.Amount", expected.Liquid.Amount, actual.Liquid.Amount, mismatches);

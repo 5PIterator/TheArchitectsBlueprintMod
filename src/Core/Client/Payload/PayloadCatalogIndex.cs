@@ -116,12 +116,11 @@ namespace TheArchitectsBlueprintMod.Core
             public IReadOnlyList<string>? ModsLoaded { get; init; }
             public bool IsLegacy { get; init; }
             public string? ErrorSummary { get; init; }
-            public byte[]? ThumbnailPng { get; init; }
 
             /// <summary>Copies a list entry into a cache row.</summary>
             public static Row From(string fileName, long length, long writeUtc, PayloadImportListEntry entry)
             {
-                // --- Keep the identity fields and the thumbnail; the modified line is recomputed on read.
+                // --- Keep the identity fields; the modified line is recomputed on read.
                 return new Row
                 {
                     FileName = fileName,
@@ -138,7 +137,6 @@ namespace TheArchitectsBlueprintMod.Core
                     ModsLoaded = entry.ModsLoaded,
                     IsLegacy = entry.IsLegacy,
                     ErrorSummary = entry.ErrorSummary,
-                    ThumbnailPng = entry.ThumbnailPng,
                 };
             }
 
@@ -174,23 +172,6 @@ namespace TheArchitectsBlueprintMod.Core
                         mods = list;
                 }
 
-                byte[]? thumbnail = null;
-                if (obj["thumbnail"] is { Type: JTokenType.String } thumbToken)
-                {
-                    string? encoded = thumbToken.Value<string>();
-                    if (!string.IsNullOrEmpty(encoded))
-                    {
-                        try
-                        {
-                            thumbnail = Convert.FromBase64String(encoded);
-                        }
-                        catch (FormatException)
-                        {
-                            thumbnail = null;
-                        }
-                    }
-                }
-
                 row = new Row
                 {
                     FileName = fileName,
@@ -207,7 +188,6 @@ namespace TheArchitectsBlueprintMod.Core
                     ModsLoaded = mods,
                     IsLegacy = obj["legacy"] is { Type: JTokenType.Boolean } legacy && legacy.Value<bool>(),
                     ErrorSummary = StringOrNull(obj, "error"),
-                    ThumbnailPng = thumbnail,
                 };
                 return true;
             }
@@ -229,14 +209,13 @@ namespace TheArchitectsBlueprintMod.Core
                     TerrariaVersion,
                     ModsLoaded,
                     IsLegacy,
-                    ErrorSummary,
-                    ThumbnailPng);
+                    ErrorSummary);
             }
 
             /// <summary>Writes one cache row.</summary>
             public JObject ToJson()
             {
-                // --- Store the thumbnail as base64 and omit it when the file has none.
+                // --- Store list metadata only. Thumbnails load when a visible row needs them.
                 var obj = new JObject
                 {
                     ["file"] = FileName,
@@ -265,8 +244,6 @@ namespace TheArchitectsBlueprintMod.Core
                     obj["modsLoaded"] = mods;
                 }
 
-                if (ThumbnailPng is { Length: > 0 })
-                    obj["thumbnail"] = Convert.ToBase64String(ThumbnailPng);
                 return obj;
             }
 

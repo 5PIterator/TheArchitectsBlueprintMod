@@ -259,6 +259,68 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         }
 
         /// <summary>
+        /// Stocks the player from payload demand using the player's own stacks, without paste-reach filtering.
+        /// </summary>
+        public static bool GivePlayerDemand(
+            Player player,
+            Projection projection,
+            ITestCaseReporter? reporter = null,
+            string? caseTag = null)
+        {
+            // --- Count demand from the payload, give the shortfall into the player inventory, then confirm the bags hold it.
+
+            ArgumentNullException.ThrowIfNull(player);
+            ArgumentNullException.ThrowIfNull(projection);
+
+            if (!TryBuildRequiredItemLines(projection, out List<(int ItemId, int Count)> lines, out string? buildError))
+            {
+                reporter?.Fail(caseTag ?? "inventory", buildError ?? "Cannot give player demand: projection has no payload.");
+                return false;
+            }
+
+            int linesGiven = 0;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                (int itemId, int count) = lines[i];
+                int held = CountItem(player, itemId);
+                int need = Math.Max(0, count - held);
+                if (need <= 0)
+                    continue;
+
+                int given = GiveItem(player, itemId, need);
+                if (given < need)
+                {
+                    reporter?.Fail(
+                        caseTag ?? "inventory",
+                        $"Could not give {need} of item {itemId} (gave {given}; inventory full?).");
+                    return false;
+                }
+
+                linesGiven++;
+            }
+
+            var missing = new List<string>();
+            for (int i = 0; i < lines.Count; i++)
+            {
+                (int itemId, int count) = lines[i];
+                int held = CountItem(player, itemId);
+                if (held < count)
+                    missing.Add($"item {itemId} x{count - held}");
+            }
+
+            if (missing.Count > 0)
+            {
+                reporter?.Fail(
+                    caseTag ?? "inventory",
+                    "Player still missing after give: " + string.Join(", ", missing));
+                return false;
+            }
+
+            reporter?.Info($"{caseTag ?? "inventory"}: stocked player demand for {linesGiven} item line(s).");
+            return true;
+        }
+
+        /// <summary>
         /// Builds the projection paste manifest and gives every missing consumable (and tool) so the paste can succeed.
         /// Fails before mutating when the main inventory lacks space.
         /// </summary>

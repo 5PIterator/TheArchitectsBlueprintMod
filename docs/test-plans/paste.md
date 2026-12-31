@@ -3,7 +3,7 @@
 ## Scope
 
 - **Feature slug:** `paste` (Cases: `src/tests/world/paste/`)
-- **In scope:** Copy → stock materials → paste → world cell match; cut paste; refuse place without materials; refuse place out of inventory reach; compact layer-sample paste; plan/Identify timing tripwire; refuse give when inventory is full.
+- **In scope:** Copy → stock materials → paste → world cell match; cut paste; refuse place without materials; refuse place out of inventory reach; compact layer-sample paste; plan/Identify timing tripwire; refuse give when inventory is full; chamber in-range and out-of-range seats.
 - **Out of scope:** Multiplayer authority (see [paste-mp.md](paste-mp.md)); classifier ownership (see [layer.md](layer.md)).
 - **Environment:** SP or multiplayer client (listen host / remote joiner), CHM origin. Stone cases stack source and target chambers with a bottom platform and seat the player on it. `paste_N04` seats further down than the reach inflate. The layer-sample case stacks a small payload chamber with a bottom platform.
 
@@ -30,13 +30,15 @@ ChamberOrigin → DefaultPaste (PasteConfigFixture)
        └→ (planperf stone Build sample)
   → Layer-sample chamber (Bottom platform) → ProjectionCopied → MaterialsGiven → PasteExecuted → Teardown
        ← TabPasteFixture.RunWithPayload (paste_P04)
-  → TABModularTest chamber → ProjectionCopied → (Build + Identify timing only)  (paste_F05)
+  → TABModularTest projection → (Build + Identify + Manifest timing only)  (paste_F05)
+  → SS_MassiveModded projection → (same stage timing, no world paste)  (paste_O13)
+  → 2x2 chest chambers → stock / paste / slot assert  (paste_P13, paste_P14, paste_N14, paste_O15)
 ```
 
 | Fixture | Purpose | Prerequisites | Side effects / teardown |
 |---------|---------|---------------|-------------------------|
 | `DefaultPaste` | Pins all ClientPasteConfig + PastingConfig (reach/map safeguards off; no place retries) | ChamberOrigin | restores prior ModConfigs |
-| `ChamberStack` in range | Source and target 1×1 chambers, bottom platform, player on that platform | ChamberOrigin | teleport restore + tile restore |
+| `ChamberStack` in range | Source and target 1×1 chambers, bottom platform, player on that platform; apply clears subject tiles, walls, and frames | ChamberOrigin | teleport restore + tile restore |
 | `ChamberStack` out of range | Same chambers; player more than the reach inflate below the platform | ChamberOrigin | teleport restore + tile restore |
 | `Payload chamber` | Subject the size of the payload, bottom platform, player on that platform | ChamberOrigin + payload area | teleport restore + tile restore |
 | `ProjectionMoved` | 1×1 stone source chamber moved onto the target chamber (authority setup) | ChamberOrigin | `ClearWorldCells`; Cleanup projection |
@@ -75,8 +77,8 @@ ChamberOrigin → DefaultPaste (PasteConfigFixture)
 
 - **Type:** Negative
 - **Trigger:** `/tab.test run paste_N04`
-- **Fixture join:** `DefaultPaste` → `OutOfRange` → `ProjectionMoved` → `MaterialsGiven`
-- **Steps:** Give items while out of reach → paste → assert target air and stone stacks unchanged.
+- **Fixture join:** `DefaultPaste` → `InRange` → `ProjectionMoved` → `MaterialsGiven` → `OutOfRange`
+- **Steps:** Seat in range → give items from player demand → seat out of reach → paste → assert target air and stone stacks unchanged.
 - **Expected Report:** Pass when player inventory is omitted from paste sources.
 
 ### paste_P04 — Pastes a compact layer-sample payload and diffs the target
@@ -85,18 +87,18 @@ ChamberOrigin → DefaultPaste (PasteConfigFixture)
 - **Trigger:** `/tab.test run paste_P04`
 - **Fixture join:** `DefaultPaste` → layer-sample chamber (`PayloadCellFixture.TryCreateLayerSamplePayload`)
 - **Steps:** TabPasteFixture.RunWithPayload → give materials → paste → world diff.
-- **Expected Report:** Pass when world matches payload.
-- **Notes:** Five cells (block, wall, paint, wire, one liquid). Full `TABModularTest.tab` stays on `paste_F05` (timing only).
+- **Expected Report:** Pass when world matches the layer-sample facets.
+- **Notes:** Five cells (block, wall, paint, wire, one liquid). The synthetic sample leaves blend and wall frames at 0, so this Case diffs types, paint, wire, and liquid and skips frames. Full `TABModularTest.tab` stays on `paste_F05` (timing only).
 
 ### paste_F05 — Times PastePlanningLookup.Build and Identify on TABModularTest.tab
 
 - **Category:** other (tag `paste_F05` kept)
 - **Trigger:** `/tab.test run paste_F05`
 - **Fixture join:** `DefaultPaste` → optional `ProjectionMoved` (stone sample) + `FixtureLoaded` for modular timing
-- **Steps:** Time Build on stone; load modular fixture; time Build + Identify; teardown.
-- **Expected Report:** Pass when Build stays under tripwire (2000 ms); metrics logged.
-- **Metrics:** stone Build ms, modular Build ms, Identify ms.
-- **Notes:** The stone sample uses the same source and target chambers. The modular sample uses a payload chamber and does not seat the player or stock inventory.
+- **Steps:** Time Build on stone; load modular fixture; time Build, Identify Payload, Identify Target, and Manifest; teardown.
+- **Expected Report:** Pass when Build stays under tripwire (2000 ms); stage ms and allocations logged.
+- **Metrics:** stone Build ms, modular Build / IdentifyPayload / IdentifyTarget / Manifest ms and allocated bytes.
+- **Notes:** The stone sample uses the same source and target chambers. The modular sample creates a projection of the payload size and does not world-paste.
 
 ### paste_B06 — Place at the exact reach edge
 
@@ -121,6 +123,94 @@ ChamberOrigin → DefaultPaste (PasteConfigFixture)
 - **Steps:** Snapshot → fill main slots → GiveRequiredItems → assert false and unchanged → restore.
 - **Expected Report:** Pass when give fails without mutating inventory.
 
+### paste_P11 — An empty payload clears the occupied paste target
+
+- **Category:** positive
+- **Trigger:** `/tab.test run paste_P11`
+- **Fixture join:** `DefaultPaste` → in-range chamber → stone on the target
+- **Steps:** Occupy the target, replace the payload with empty air, paste, assert the cell is clear.
+- **Expected Report:** Pass when the empty payload clears the target.
+
+### paste_N12 — Store clear with a full inventory finishes and leaves the stone
+
+- **Category:** negative
+- **Trigger:** `/tab.test run paste_N12`
+- **Fixture join:** `DefaultPaste` → Store item drop → full main inventory
+- **Steps:** Occupy the target, fill inventory, paste empty air with Store, require completion and leftover stone.
+- **Expected Report:** Pass when the paste finishes and the stone remains.
+
+### paste_B13 — A 2x1 empty payload clears mixed stone and air
+
+- **Category:** boundary
+- **Trigger:** `/tab.test run paste_B13`
+- **Fixture join:** `DefaultPaste` → 2x1 source and target chambers
+- **Steps:** Occupy the left target cell, paste a 2x1 empty payload, assert both cells are air.
+- **Expected Report:** Pass when both cells clear.
+
+### paste_O14 — An empty payload onto air completes and stays air
+
+- **Category:** other
+- **Trigger:** `/tab.test run paste_O14`
+- **Fixture join:** `DefaultPaste` → in-range 1x1 chamber
+- **Steps:** Clear the target, paste empty air, assert completion and air.
+- **Expected Report:** Pass when the paste completes and the cell stays air.
+
+### paste_N13 — Store clear of two cells with a full inventory finishes and leaves the stones
+
+- **Category:** negative
+- **Trigger:** `/tab.test run paste_N13`
+- **Fixture join:** `DefaultPaste` → 2x1 chambers → Store → full inventory
+- **Steps:** Occupy both target cells, paste empty air with Store, require completion and both stones.
+- **Expected Report:** Pass when the paste finishes and both stones remain.
+
+### paste_O13 — Times Build, Identify, and Manifest on SS_MassiveModded.tab
+
+- **Category:** other
+- **Trigger:** `/tab.test run paste_O13`
+- **Fixture join:** `DefaultPaste` → load massive fixture → projection of that size, no world paste
+- **Steps:** Time Build, Identify Payload, Identify Target, and Manifest. Abandon if the fixture cannot parse or the area is outside the world.
+- **Expected Report:** Pass when stages are timed; Build tripwire 2000 ms.
+
+### paste_P13 — A stocked chest paste fills the destination chest
+
+- **Category:** positive
+- **Trigger:** `/tab.test run paste_P13`
+- **Fixture join:** `DefaultPaste` → 2x2 chest chambers
+- **Steps:** Stock the source chest, paste onto an empty destination chest, assert slot 0 holds Dirt Block.
+- **Expected Report:** Pass when the destination chest receives the item.
+
+### paste_P14 — An empty chest paste clears destination chest items
+
+- **Category:** positive
+- **Trigger:** `/tab.test run paste_P14`
+- **Fixture join:** `DefaultPaste` → Void + Clear EntityItems
+- **Steps:** Stock the destination chest, paste an empty chest payload, assert destination slots are empty.
+- **Expected Report:** Pass when destination chest items are cleared.
+
+### paste_N14 — Chest fill does not invent items the player does not have
+
+- **Category:** negative
+- **Trigger:** `/tab.test run paste_N14`
+- **Fixture join:** `DefaultPaste` → RequireItems → no Dirt Block in inventory
+- **Steps:** Stock the source chest, strip Dirt Block, paste, assert destination slot 0 is not Dirt Block.
+- **Expected Report:** Pass when fill does not invent the item.
+
+### paste_O15 — Place EntityItems off still writes chest contents
+
+- **Category:** other
+- **Trigger:** `/tab.test run paste_O15`
+- **Fixture join:** `DefaultPaste` → Place EntityItems false
+- **Steps:** Paste a stocked chest with fill arrows off, assert destination slot 0 holds Dirt Block.
+- **Expected Report:** Pass when the override path writes chest contents.
+
+### paste_O10 — Paste chamber seats the player in range and out of range
+
+- **Type:** Other
+- **Trigger:** `/tab.test run paste_O10`
+- **Fixture join:** stone paste stack with a bottom platform, seated in range
+- **Steps:** Assert the live tile is inside the target reach ring, the player hitbox stays out of the target subject, and the in-range seat sits beside the target subject on the bottom row → move to the out-of-range seat → assert the live tile matches that seat and sits outside the reach ring.
+- **Expected Report:** Pass when both seat contracts hold.
+
 ## Coverage matrix
 
 | Behavior | Positive | Boundary | Negative | Other |
@@ -129,7 +219,11 @@ ChamberOrigin → DefaultPaste (PasteConfigFixture)
 | Paste without materials | — | — | paste_N03 | — |
 | Paste out of reach | — | — | paste_N04, paste_N07 | — |
 | Inventory space | — | — | paste_N09 | — |
-| Plan/Identify cost | — | — | — | paste_F05 |
+| Chamber seats | — | — | — | paste_O10 |
+| Empty payload clear | paste_P11 | paste_B13 | — | paste_O14 |
+| Store clear finish | — | — | paste_N12, paste_N13 | — |
+| Chest entity paste | paste_P13, paste_P14 | — | paste_N14 | paste_O15 |
+| Plan/Identify cost | — | — | — | paste_F05, paste_O13 |
 
 ## Runbook
 

@@ -6,6 +6,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using TheArchitectsBlueprintMod.Core;
 using TheArchitectsBlueprintMod.Core.Architect;
+using TheArchitectsBlueprintMod.UI.TmodGUI.Widgets;
 using TheArchitectsBlueprintMod.UI.TmodGUI.Elements;
 using TheArchitectsBlueprintMod.Utils;
 using TheArchitectsBlueprintMod.UI.Style;
@@ -19,8 +20,8 @@ namespace TheArchitectsBlueprintMod.UI
         private const int ToolboxPaddingPx = 2;
         private const int ToolboxOffsetPx = 4;
         private const int PlayerSlotOffsetPx = 56;
-        private const int ToolboxGridRows = 1;
-        private const int ToolboxGridCols = 4;
+        private const int ToolboxGridRows = 2;
+        private const int ToolboxGridCols = 3;
         private const int ToolboxButtonCount = ToolboxGridRows * ToolboxGridCols;
         private const int SlotDeadzonePx = 48;
         private const int SideDeadzonePx = 32;
@@ -151,15 +152,21 @@ namespace TheArchitectsBlueprintMod.UI
             switch (buttonIndex)
             {
                 case 0:
-                    BlueprintCommands.OpenPayloadBrowser();
+                    BlueprintCommands.OpenBrowser(BrowserTab.Active);
                     break;
                 case 1:
-                    BlueprintCommands.PrintManifest();
+                    BlueprintCommands.OpenBrowser(BrowserTab.Local);
                     break;
                 case 2:
-                    BlueprintCommands.ToggleCut();
+                    BlueprintCommands.OpenBrowser(BrowserTab.Remote);
                     break;
                 case 3:
+                    BlueprintCommands.OpenBrowser(BrowserTab.Manifest);
+                    break;
+                case 4:
+                    BlueprintCommands.ToggleCut();
+                    break;
+                case 5:
                     BlueprintCommands.OpenArchitectSettings();
                     break;
             }
@@ -187,8 +194,16 @@ namespace TheArchitectsBlueprintMod.UI
         {
             // --- Draw the blueprint plate, then the icon. Cut keeps its ruby glyph.
 
-            bool cutSelected = buttonIndex == 2 && BlueprintCommands.IsFrontmostCutEnabled();
-            BlueprintButtonChrome.Draw(rect, hovered, cutSelected, enabled: true);
+            bool cutSelected = buttonIndex == 4 && BlueprintCommands.IsFrontmostCutEnabled();
+            bool browserSelected = buttonIndex switch
+            {
+                0 => BlueprintCommands.IsBrowserTabOpen(BrowserTab.Active),
+                1 => BlueprintCommands.IsBrowserTabOpen(BrowserTab.Local),
+                2 => BlueprintCommands.IsBrowserTabOpen(BrowserTab.Remote),
+                3 => BlueprintCommands.IsBrowserTabOpen(BrowserTab.Manifest),
+                _ => false
+            };
+            BlueprintButtonChrome.Draw(rect, hovered, cutSelected || browserSelected, enabled: true);
 
             const int iconInset = 4;
             Rectangle iconRect = new(
@@ -209,18 +224,19 @@ namespace TheArchitectsBlueprintMod.UI
         /// <summary>Loads the toolbox button icon from Architect Mode assets, falling back to vanilla search.</summary>
         private static Texture2D? TryGetButtonIcon(int buttonIndex)
         {
-            // --- Prefer Content/Icons; keep vanilla search as a fallback for the browser slot.
+            // --- Prefer Content/Icons for each toolbox slot.
 
             var architect = ModContent.GetInstance<ArchitectSystem>();
 
-            // Search may fall back to the vanilla bestiary icon; Manifest and Cut are mod assets.
+            // Tab buttons use the matching browser icons; Cut and Settings keep their existing art.
             return buttonIndex switch
             {
-                0 => architect.TryGetIconTexture(ArchitectSystem.SearchIconPath)
-                    ?? TmodUIAssets.RequestTexture(TmodUIAssets.Bestiary.ButtonSearchPath).Value,
-                1 => architect.TryGetIconTexture(ArchitectSystem.ManifestIconPath),
-                2 => architect.TryGetIconTexture(ArchitectSystem.CutIconPath),
-                3 => architect.TryGetIconTexture(ArchitectSystem.SettingsIconPath),
+                0 => architect.TryGetIconTexture(ArchitectSystem.ActiveIconPath),
+                1 => architect.TryGetIconTexture(ArchitectSystem.LocalIconPath),
+                2 => architect.TryGetIconTexture(ArchitectSystem.RemoteIconPath),
+                3 => architect.TryGetIconTexture(ArchitectSystem.ManifestIconPath),
+                4 => architect.TryGetIconTexture(ArchitectSystem.CutIconPath),
+                5 => architect.TryGetIconTexture(ArchitectSystem.SettingsIconPath),
                 _ => null
             };
         }
@@ -232,10 +248,12 @@ namespace TheArchitectsBlueprintMod.UI
 
             return buttonIndex switch
             {
-                0 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.OpenPayloadBrowser"),
-                1 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.PrintManifest"),
-                2 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ToggleCut"),
-                3 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.OpenArchitectSettings"),
+                0 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.OpenBrowserActive"),
+                1 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.OpenBrowserLocal"),
+                2 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.OpenBrowserRemote"),
+                3 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.OpenBrowserManifest"),
+                4 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ToggleCut"),
+                5 => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.OpenArchitectSettings"),
                 _ => string.Empty
             };
         }

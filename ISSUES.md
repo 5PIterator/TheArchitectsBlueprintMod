@@ -1,76 +1,52 @@
 # Known issues
 
-Architect Mode is first. Feature work is in [TODO.md](TODO.md). Planned work stays in [ROADMAP.md](ROADMAP.md).
+Open GUI defects and chrome work, in priority order. Non-GUI tasks and paste defects live in [TODO.md](TODO.md). Planned work stays in [ROADMAP.md](ROADMAP.md).
+
+## Toolbox
+- [ ] The toolbox slot should evade the immediate player location so to not obscure the player.
+- [ ] Add indicator for whether the player is close enough to accept their items.
+- [ ] Add a toolbox button to quickly copy the selected projection.
+- [ ] Make a new behavior for the blueprint borders called rails. They should serve as a vizualisation for anything utilizing them. For example, the toolbox should be connected to the rails via a line. and should additionally visualize connected inventories via the same lines.
 
 ## Architect Mode
-
 - [ ] The Architect Mode page icon does not look right.
     - The slot and the click work.
     - The icon sits poorly next to the vanilla page icons.
-- [x] The world toolbox is fixed to the projection's top-left corner.
-    - On a large structure the controls sit far from the player, often high in the air with no footing.
-    - Reaching them means traveling to that corner instead of using the toolbox near the player.
-- [x] Loading a payload into a projection flashes the whole screen black.
-
-## Paste
-
-- [ ] Planning stalls on a moderate payload.
-    - The spike is in Identify or `BuildLookup`.
-    - It shows up before the payload is huge.
-    - `paste_F05` times the spike with a 2 second tripwire and does not locate the cause.
-    - Find which stage allocates the spike, then cut that cost.
-- [ ] A stuck clear can hang.
-    - A clear that cannot take items from an inventory never gives up.
-    - There is no chat message.
-    - Skip after the first failure and say so in chat.
-- [ ] An empty payload does not clear the target.
-    - Place planning skips empty cells.
-    - Tiles already in that area stay.
-    - An empty payload should clear the area.
-- [ ] Chest, sign, and tile-entity contents have no paste arrows.
-    - Wipe and `LoadData` replace the contents in place.
-    - Clear/Store should fly items out. Place/RequireItems should fly items in (`TODO(entity-arrows)` in `EntityLayer.cs`).
-    - Add a Clear-stage setting and a Place-stage setting for filling and clearing entity items.
-    - The entity layer defaults off, so a cut can leave source chests, signs, and tile entities after the host tiles are cleared.
-- [ ] Export lists every loaded mod.
-    - `CreateExportMetadata` writes the whole session mod list.
-    - A vanilla stone export should omit unused session mods.
-    - `payload_R09` stays red until export tracks mods per tile.
-- [ ] Export has no target picker.
-    - Export always uses the topmost projection that has a payload.
-    - Import can choose an entry. Export needs that same choice.
-- [ ] Very large payloads are untested.
-    - Move, scale, and export have not been checked around 548×339.
-
-- [ ] Architect Settings still needs paste preferences.
-    - The TmodGUI settings window already hosts Hand reach, item-pickup, and step-stool toggles.
-    - Later: surface retry, clear style, and arrow speeds here (leave `ClientPasteConfig` until then).
-    - Plan only. Do not add those controls yet.
-
-## Multiplayer
-
-- [ ] Paste playtest is not signed off.
-    - Cases `paste-mp_P01` through `paste-mp_O05` are written.
-    - Dedicated server, host-and-play, and a remote client are not signed off.
-    - Topologies A, B, and C are in `docs/TESTING.md`.
 
 ## Browser
-
+- [ ] Browser Buttons are missing proper chrome. Make custom sprites for the buttons.
+- [ ] Thumbnail border chrome is stretched into the thumbnail area. Make a custom sprite for the thumbnail border chrome.
+- [ ] Remove the toolbox slots for individual browser tabs and leave only one.
 - [ ] Payload browser selected-vs-applied UX needs an overhaul.
     - Clicking an entry already highlights it and live-previews onto the projection; Revert restores the snapshot.
     - Apply commits the preview and clears the grid glow, so “selected” and “on the projection” diverge.
     - Later: make selected, previewed, and applied states distinct in the UI. Do not redesign now.
 
-## Tests
+## Later
+- [ ] Architect Settings still needs paste preferences.
+    - The TmodGUI settings window already hosts Hand reach, item-pickup, and step-stool toggles.
+    - Later: surface retry, clear style, and arrow speeds here (leave `ClientPasteConfig` until then).
+    - Plan only. Do not add those controls yet.
 
-- [ ] The test chamber system sets chambers up incorrectly.
-    - `TestChamberSystem` packs or places chamber stacks wrong, so world geometry and reach do not match what the case expects.
-    - Seen on `/tab.test all` (2026-12-17): `paste_N04` (`Manifest still missing after give: item 3 x1`) and `paste_P04` (`Paste placement errors: 4 missing items`).
-    - Treat those two reds as chamber-setup failures until packing/placement is fixed; re-run them after the fix.
-- [ ] Payload browser cases are dormant.
-    - `browser_P01` through `browser_O04` stay behind `#if false`.
-    - `PayloadBrowser.Open` scans the whole payload directory and stalls `/tab.test`.
-    - Plan: `docs/test-plans/browser.md`. Re-enable when that scan is bounded.
-- [ ] The pre-release suite is not the release gate yet.
-    - `/tab.test all` has not been run as a release-adjacent check.
-    - Plans are in `docs/test-plans/`.
+## Done
+
+### Browser
+- [x] Thumbnail should fill out available space.
+- [x] Browser should work with the Blueprint's selection system, so that the selected projection can be natively changed. Even if a the selected blueprint is a selection, the browser should simply turn it into a projection when a user action needs it. For example, User creates a selection, and opens the browser; the browser turns it into a projection. When a user creates a new selection, the projection frame is cleared, and the browser is idle. Then when the user selects an item within the browser, the browser re-checks what is the currently selected blueprint and proceeds with the action.
+- [x] Cyan outline for the Projection should signalize that there is an unapplied payload, both in the Projection Frame and in the Projection. Otherwise it should not have an outline.
+- [x] There is some strange interaction when the projection is selected, a payload is selected and then discarded. The projection moves to its original position. I would rather to keep things simple and have the browser only interact with the payload instead of the projection configuration.
+- [x] The Payload icons of the Payload Frame are incorrectly scaled within the browser items.
+- [x] The Payload thumbnail of the Projection Frame should have a frame around it.
+- [x] The Projection Frame should have the same chrome as the Bestiary.
+    - Thumbnail within the body.
+    - Even padding for elements between the edge and the scrollbar.
+    - Separators between sections.
+- [x] Remove the corner button. The browser will close via the button that opens it, and ESC.
+- [x] The Focused state, should signalize that this blueprint has the internal focus (e.g. toolbox controls are visible on it). It should not be something that the browser itself manage.
+- [x] Hide and disable filters and deffer the functionality to a later stage.
+
+### Architect Mode
+- [x] The world toolbox is fixed to the projection's top-left corner.
+    - On a large structure the controls sit far from the player, often high in the air with no footing.
+    - Reaching them means traveling to that corner instead of using the toolbox near the player.
+- [x] Loading a payload into a projection flashes the whole screen black.

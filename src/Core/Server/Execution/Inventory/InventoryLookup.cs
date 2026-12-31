@@ -690,6 +690,76 @@ namespace TheArchitectsBlueprintMod.Core{
             budget?.RollbackSpend(entry, reservation.ConsumedStack);
         }
 
+        /// <summary>True when tracked inventories can supply the requested item stack.</summary>
+        public bool HasItem(int itemId, int stack, int prefix = 0)
+        {
+            // --- Count matching type (and prefix when requested) across tracked sources.
+
+            if (itemId <= 0 || stack <= 0)
+                return true;
+
+            RebuildIfNeeded();
+            int remaining = stack;
+            if (!_itemRefsByType.TryGetValue(itemId, out List<InventoryItemRef>? refs))
+                return false;
+
+            for (int i = 0; i < refs.Count && remaining > 0; i++)
+            {
+                Item item = refs[i].Item;
+                if (item.stack <= 0)
+                    continue;
+                if (prefix > 0 && item.prefix != prefix)
+                    continue;
+                remaining -= item.stack;
+            }
+
+            return remaining <= 0;
+        }
+
+        /// <summary>Consumes an item stack from tracked inventories and reports the source origin.</summary>
+        public bool TryConsumeItem(int itemId, int stack, int prefix, Player player, out Vector2 origin, out bool fromChest, out Chest? sourceChest)
+        {
+            // --- Debit matching stacks from priority-ordered sources until the request is filled.
+
+            origin = player.Center;
+            fromChest = false;
+            sourceChest = null;
+            if (itemId <= 0 || stack <= 0)
+                return true;
+
+            if (!HasItem(itemId, stack, prefix))
+                return false;
+
+            RebuildIfNeeded();
+            int remaining = stack;
+            if (!_itemRefsByType.TryGetValue(itemId, out List<InventoryItemRef>? refs))
+                return false;
+
+            for (int i = 0; i < refs.Count && remaining > 0; i++)
+            {
+                InventoryItemRef candidate = refs[i];
+                Item item = candidate.Item;
+                if (item.stack <= 0)
+                    continue;
+                if (prefix > 0 && item.prefix != prefix)
+                    continue;
+
+                if (TryResolveInventoryOrigin(candidate.Inventory, player, out Vector2 resolved))
+                {
+                    origin = resolved;
+                    sourceChest = candidate.Inventory.Chest;
+                    fromChest = sourceChest is not null;
+                }
+
+                int take = Math.Min(remaining, item.stack);
+                for (int n = 0; n < take; n++)
+                    ConsumeReservedItem(item, candidate.Inventory, "EntityFill");
+                remaining -= take;
+            }
+
+            return remaining <= 0;
+        }
+
         /// <summary>
         /// Stores item stacks when a clear projectile reaches the destination inventory.
         /// </summary>

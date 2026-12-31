@@ -62,18 +62,14 @@ namespace TheArchitectsBlueprintMod.Core
 
         private sealed class ProjectionSnapshot
         {
-            public ProjectionSnapshot(Projection projection, Selection selection, Payload payload, bool cutSource)
+            public ProjectionSnapshot(Projection projection, Payload payload)
             {
                 Projection = projection;
-                Selection = selection;
                 Payload = payload;
-                CutSource = cutSource;
             }
 
             public Projection Projection { get; }
-            public Selection Selection { get; set; }
             public Payload Payload { get; set; }
-            public bool CutSource { get; set; }
             public bool PreviewDirty { get; set; }
         }
 
@@ -103,7 +99,8 @@ namespace TheArchitectsBlueprintMod.Core
 
         public string? PreviewedEntryPath => _previewedEntryPath;
 
-        public bool HasPendingPreview => !string.IsNullOrWhiteSpace(_previewedEntryPath);
+        public bool HasPendingPreview =>
+            !string.IsNullOrWhiteSpace(_previewedEntryPath) || IsActivePreviewDirty();
 
         public bool CanCancelPreview => HasPendingPreview;
 
@@ -149,11 +146,29 @@ namespace TheArchitectsBlueprintMod.Core
 
             if (projection is not null && CanUseProjection(projection, requirePayload: false))
                 browser.SetActiveProjection(projection);
-            else
-                browser.SyncActiveProjectionFromTopmost();
+            else if (!browser.TryResolveProjection(out _, out _))
+                browser.ClearActiveProjection();
 
             browser.ReloadEntries();
             return browser;
+        }
+
+        /// <summary>Resolves the current blueprint into a projection for a browser action.</summary>
+        public bool TryResolveProjection(out Projection? projection, out string? error)
+        {
+            // --- Read the frontmost blueprint, convert a selection when needed, then bind the frame.
+
+            error = null;
+            projection = null;
+            if (!BlueprintCommands.TryEnsureProjection(out projection) || projection is null)
+            {
+                error = "No projection selected.";
+                ClearActiveProjection();
+                return false;
+            }
+
+            SetActiveProjection(projection);
+            return true;
         }
 
         public static void Close(bool commitActivePreview = false)
@@ -183,52 +198,11 @@ namespace TheArchitectsBlueprintMod.Core
             ApplyEntryQuery();
         }
 
-        public void CycleSort()
-        {
-            _sortMode = _sortMode switch
-            {
-                PayloadSortMode.ModifiedDesc => PayloadSortMode.ModifiedAsc,
-                PayloadSortMode.ModifiedAsc => PayloadSortMode.NameAsc,
-                PayloadSortMode.NameAsc => PayloadSortMode.NameDesc,
-                PayloadSortMode.NameDesc => PayloadSortMode.SizeDesc,
-                _ => PayloadSortMode.ModifiedDesc
-            };
-            ApplyEntryQuery();
-        }
-
-        public void CycleFilter()
-        {
-            _filterMode = _filterMode switch
-            {
-                PayloadFilterMode.All => PayloadFilterMode.ValidOnly,
-                PayloadFilterMode.ValidOnly => PayloadFilterMode.InvalidOnly,
-                PayloadFilterMode.InvalidOnly => PayloadFilterMode.MissingMods,
-                PayloadFilterMode.MissingMods => PayloadFilterMode.LegacyOnly,
-                _ => PayloadFilterMode.All
-            };
-            ApplyEntryQuery();
-        }
-
         public void ReloadEntries()
         {
             _allEntries.Clear();
             _allEntries.AddRange(PayloadImportListEntry.DiscoverInDirectory(PayloadSerialization.GetPayloadDirectory()));
             ApplyEntryQuery();
-        }
-
-        public void SyncActiveProjectionFromTopmost()
-        {
-            Projection? topmost = ModContent.GetInstance<BlueprintSystem>().GetTopmostProjection();
-            if (topmost is null || !CanUseProjection(topmost, requirePayload: false))
-            {
-                ClearActiveProjection();
-                return;
-            }
-
-            if (ReferenceEquals(_activeProjection, topmost))
-                return;
-
-            SetActiveProjection(topmost);
         }
 
         public bool TryGetActiveProjection(out Projection? projection)
@@ -243,6 +217,23 @@ namespace TheArchitectsBlueprintMod.Core
             return true;
         }
 
+        /// <summary>Updates the Projection frame from the current blueprint without converting a selection.</summary>
+        public void RefreshActiveProjection()
+        {
+            // --- Show the frontmost projection, or idle when the current blueprint is a selection.
+
+            Blueprint? current = ModContent.GetInstance<BlueprintSystem>().GetTopmostDefinedSelectionOrProjection();
+            if (current is Projection projection && CanUseProjection(projection, requirePayload: false))
+            {
+                if (!ReferenceEquals(_activeProjection, projection))
+                    SetActiveProjection(projection);
+                return;
+            }
+
+            if (_activeProjection is not null)
+                ClearActiveProjection();
+        }
+
         public bool TryBuildPanelState(out PayloadBrowserPanelState state)
         {
             if (_activeProjection is not Projection projection)
@@ -252,13 +243,17 @@ namespace TheArchitectsBlueprintMod.Core
             }
 
             PayloadImportListEntry? previewEntry = FindPreviewedEntry();
+            byte[]? previewThumb = previewEntry?.ThumbnailPng;
+            if (previewThumb is not { Length: > 0 } && previewEntry is PayloadImportListEntry preview)
+                previewThumb = PayloadImportListEntry.TryLoadThumbnail(preview.FullPath);
+
             state = new PayloadBrowserPanelState(
                 HasProjection: true,
                 ProjectName: previewEntry?.DisplayName ?? BuildDefaultProjectName(),
                 AuthorName: previewEntry?.PlayerName
                     ?? (projection.HasPayload ? Main.LocalPlayer.name : PayloadMetadata.UnknownPlayer),
-                EntryThumbnailPng: previewEntry?.ThumbnailPng,
-                MakeThumbnailFromPayload: previewEntry?.ThumbnailPng is not { Length: > 0 } && projection.HasPayload,
+                EntryThumbnailPng: previewThumb,
+                MakeThumbnailFromPayload: previewThumb is not { Length: > 0 } && projection.HasPayload,
                 Metadata: BuildMetadata(projection, previewEntry));
             return true;
         }
@@ -289,28 +284,82 @@ namespace TheArchitectsBlueprintMod.Core
             if (IsEntryPreviewed(entry.FullPath))
                 return true;
 
-            if (_activeProjection is not Projection projection)
+            if (!TryResolveProjection(out Projection? projection, out error) || projection is null)
+                return false;
+
+            if (projection.IsLocked)
             {
-                error = "No active projection selected.";
+                error = "Projection is locked while a paste is running.";
                 return false;
             }
 
             if (!PayloadSerialization.TryReadPayloadFromFile(entry.FullPath, out Payload payload, out PayloadDocumentInfo docInfo, out error))
                 return false;
 
-            EnsureSnapshot(projection);
-            projection.SetPayload(payload, docInfo.ModsLoaded);
-            projection.RefreshInventories();
-            _snapshots[projection.OverlayInstanceKey].PreviewDirty = true;
+            ApplyPreviewPayload(projection, payload, docInfo.ModsLoaded);
             _previewedEntryPath = entry.FullPath;
+            SyncPayloadIoHighlight();
             BumpPanel();
             return true;
+        }
+
+        /// <summary>Previews a live selection or projection payload onto the selected projection.</summary>
+        public bool TryLoadBlueprint(Blueprint blueprint, out string? error)
+        {
+            // --- Reject missing targets, then preview either a cloned projection payload or a world copy of the selection.
+
+            error = null;
+            ArgumentNullException.ThrowIfNull(blueprint);
+
+            if (!TryResolveProjection(out Projection? projection, out error) || projection is null)
+                return false;
+
+            if (projection.IsLocked)
+            {
+                error = "Projection is locked while a paste is running.";
+                return false;
+            }
+
+            if (blueprint is Projection source)
+            {
+                if (!source.HasPayload)
+                {
+                    error = "Projection has no payload.";
+                    return false;
+                }
+
+                ApplyPreviewPayload(projection, Payload.FromClone(source.Payload), metadataModsLoaded: null);
+                _previewedEntryPath = null;
+                SyncPayloadIoHighlight();
+                BumpPanel();
+                return true;
+            }
+
+            if (blueprint is Selection selection && selection.IsDefined)
+            {
+                Payload payload = Payload.FromWorld(selection.SourceArea);
+                if (!payload.IsDefined)
+                {
+                    error = "Selection has no payload.";
+                    return false;
+                }
+
+                ApplyPreviewPayload(projection, payload, metadataModsLoaded: null);
+                _previewedEntryPath = null;
+                SyncPayloadIoHighlight();
+                BumpPanel();
+                return true;
+            }
+
+            error = "Blueprint cannot be loaded onto the selected projection.";
+            return false;
         }
 
         public void CancelPreview()
         {
             RevertActiveImportPreview();
             _previewedEntryPath = null;
+            SyncPayloadIoHighlight();
             BumpPanel();
         }
 
@@ -326,19 +375,15 @@ namespace TheArchitectsBlueprintMod.Core
                 return false;
             }
 
-            if (_activeProjection is not Projection projection)
-            {
-                error = "No active projection selected.";
+            if (!TryResolveProjection(out Projection? projection, out error) || projection is null)
                 return false;
-            }
 
             EnsureSnapshot(projection);
             ProjectionSnapshot snapshot = _snapshots[projection.OverlayInstanceKey];
-            snapshot.Selection = CopySelectionSnapshot(projection);
             snapshot.Payload = projection.HasPayload ? Payload.FromClone(projection.Payload) : Payload.Empty;
-            snapshot.CutSource = projection.CutSource;
             snapshot.PreviewDirty = false;
             _previewedEntryPath = null;
+            SyncPayloadIoHighlight();
             BumpPanel();
             return true;
         }
@@ -346,13 +391,10 @@ namespace TheArchitectsBlueprintMod.Core
         public bool Export(string projectName, out string? error)
         {
             error = null;
-            if (_activeProjection is not Projection projection)
-            {
-                error = "No active projection selected.";
+            if (!TryResolveProjection(out Projection? projection, out error) || projection is null)
                 return false;
-            }
 
-            if (!CanUseProjection(projection, requirePayload: true))
+            if (projection.IsLocked || !CanUseProjection(projection, requirePayload: true))
             {
                 error = "Projection cannot be exported in current state.";
                 return false;
@@ -542,6 +584,7 @@ namespace TheArchitectsBlueprintMod.Core
 
             if (previewEntry is PayloadImportListEntry entry)
             {
+                TryAdd(metadata, PayloadMetadataKeys.PlayerName, entry.PlayerName);
                 TryAdd(metadata, PayloadMetadataKeys.CreatedUtc, PayloadMetadata.FormatUtcDisplay(entry.CreatedUtc));
                 TryAdd(metadata, PayloadMetadataKeys.Modified, PayloadMetadata.FormatUtcDisplay(entry.ModifiedUtc));
                 TryAdd(metadata, PayloadMetadataKeys.ModVersion, entry.ModVersion);
@@ -567,6 +610,7 @@ namespace TheArchitectsBlueprintMod.Core
                     $"{projection.Payload.Width}x{projection.Payload.Height}");
             }
 
+            TryAdd(metadata, PayloadMetadataKeys.PlayerName, Main.LocalPlayer?.name);
             TryAdd(
                 metadata,
                 PayloadMetadataKeys.ModVersion,
@@ -581,6 +625,32 @@ namespace TheArchitectsBlueprintMod.Core
                 return;
 
             metadata[key] = value.Trim();
+        }
+
+        /// <summary>Writes a preview payload onto the selected projection and marks the snapshot dirty.</summary>
+        private void ApplyPreviewPayload(
+            Projection projection,
+            Payload payload,
+            IReadOnlyList<string>? metadataModsLoaded)
+        {
+            // --- Snapshot the live projection once, then apply the preview payload.
+
+            EnsureSnapshot(projection);
+            projection.SetPayload(payload, metadataModsLoaded);
+            projection.RefreshInventories();
+            _snapshots[projection.OverlayInstanceKey].PreviewDirty = true;
+        }
+
+        /// <summary>True when the selected projection currently holds an unapplied preview.</summary>
+        private bool IsActivePreviewDirty()
+        {
+            // --- Read the selected projection snapshot flag when one exists.
+
+            if (_activeProjection is not Projection projection)
+                return false;
+
+            return _snapshots.TryGetValue(projection.OverlayInstanceKey, out ProjectionSnapshot snapshot)
+                && snapshot.PreviewDirty;
         }
 
         private void RevertActiveImportPreview()
@@ -610,7 +680,7 @@ namespace TheArchitectsBlueprintMod.Core
 
             _activeProjection = projection;
             EnsureSnapshot(projection);
-            BeginPayloadIoHighlight(projection);
+            SyncPayloadIoHighlight();
             BumpPanel();
         }
 
@@ -640,45 +710,41 @@ namespace TheArchitectsBlueprintMod.Core
             if (_snapshots.ContainsKey(projection.OverlayInstanceKey))
                 return;
 
-            Selection selection = CopySelectionSnapshot(projection);
             Payload payload = projection.HasPayload ? Payload.FromClone(projection.Payload) : Payload.Empty;
-            _snapshots[projection.OverlayInstanceKey] =
-                new ProjectionSnapshot(projection, selection, payload, projection.CutSource);
+            _snapshots[projection.OverlayInstanceKey] = new ProjectionSnapshot(projection, payload);
         }
 
-        private static Selection CopySelectionSnapshot(Projection projection)
-        {
-            var selection = new Selection(projection.Owner);
-            Rectangle sourceArea = projection.SourceArea;
-            if (sourceArea.IsEmpty)
-                return selection;
-
-            selection.Define(sourceArea);
-            if (projection.SourceTiles == null)
-                return selection;
-
-            int width = Math.Min(sourceArea.Width, projection.SourceTiles.GetLength(0));
-            int height = Math.Min(sourceArea.Height, projection.SourceTiles.GetLength(1));
-            for (int y = 0; y < height; y++)
-            {
-                for (int x = 0; x < width; x++)
-                    selection.SourceTiles[x, y].Included = projection.SourceTiles[x, y].Included;
-            }
-
-            return selection;
-        }
-
+        /// <summary>Restores the snapshot payload without moving the projection or changing cut.</summary>
         private static void RestoreSnapshot(ProjectionSnapshot snapshot)
         {
+            // --- Reapply only the stored payload at the projection's current origin.
+
             Projection projection = snapshot.Projection;
             if (Main.dedServ || Main.gameMenu || !projection.IsDefined)
                 return;
 
-            projection.AssignSelection(snapshot.Selection.Clone());
+            // Keep the live cut flag; SetPayload may clear it when the restored payload is empty.
+            bool cutSource = projection.CutSource;
             projection.SetPayload(snapshot.Payload);
-            projection.SetCut(snapshot.CutSource);
+            if (projection.HasPayload)
+                projection.SetCut(cutSource);
             projection.RefreshInventories();
             snapshot.PreviewDirty = false;
+        }
+
+        /// <summary>Shows the cyan outline only while the selected projection has an unapplied preview.</summary>
+        private void SyncPayloadIoHighlight()
+        {
+            // --- Begin the outline for a dirty preview; otherwise drop it for the active owner.
+
+            if (_activeProjection is Projection projection && HasPendingPreview)
+            {
+                BeginPayloadIoHighlight(projection);
+                return;
+            }
+
+            if (_activeProjection is Projection active)
+                EndPayloadIoHighlightForOwner(active.Owner);
         }
 
         private static void BeginPayloadIoHighlight(Projection projection)
@@ -731,7 +797,7 @@ namespace TheArchitectsBlueprintMod.Core
             if (Main.dedServ || Main.gameMenu)
                 return false;
 
-            if (!projection.IsDefined || projection.IsLocked)
+            if (!projection.IsDefined)
                 return false;
 
             if (requirePayload && !projection.HasPayload)

@@ -33,6 +33,8 @@ namespace TheArchitectsBlueprintMod.Debug
 
         private readonly List<(int X, int Y, TestChamberSystem.CellSnapshot Snapshot)> _snapshots = [];
 
+        private Point? _seatPad;
+
         private int _cursorX;
 
         private bool _disposed;
@@ -220,7 +222,7 @@ namespace TheArchitectsBlueprintMod.Debug
                     }
 
                     seatPoint = seat;
-                    Teleport(player, seat);
+                    Teleport(player, seat, inRange, reach);
                     MpCoordinator.SetAuthorityAnchor(seat);
                     seated = true;
 
@@ -243,6 +245,14 @@ namespace TheArchitectsBlueprintMod.Debug
                     {
                         LogPlacement(reporter, caseTag, seatPoint, "planned");
                         reporter.Fail(caseTag, teleportError ?? "Authority teleport failed.", TestPhase.Setup);
+                        yield break;
+                    }
+
+                    Teleport(player, seat, inRange, reach);
+                    if (!SeatMatches(player, reach, inRange, seat, out string? seatMismatch))
+                    {
+                        LogPlacement(reporter, caseTag, seatPoint, "planned");
+                        reporter.Fail(caseTag, seatMismatch ?? "Chamber seat contract failed.", TestPhase.Setup);
                         yield break;
                     }
                 }
@@ -598,10 +608,55 @@ namespace TheArchitectsBlueprintMod.Debug
             _snapshots.Clear();
         }
 
-        /// <summary>Picks a bottom support cell inside reach, or one step beyond the reach inflate.</summary>
-        private bool TryPickSeat(Rectangle? reach, bool inRange, out Point seat, out string? error)
+        /// <summary>Moves the player onto the in-range or out-of-range chamber seat and waits for the authority.</summary>
+        public IEnumerator MoveToSeat(
+            Player player,
+            ITestCaseReporter reporter,
+            string caseTag,
+            bool inRange,
+            Rectangle? reach)
         {
-            // --- The platform under the reach rectangle is the in-range stand. Out of range steps past ReachTiles.
+            // --- Pick the seat, teleport locally, then ask the authority to match that stand.
+
+            if (!TryPickSeat(reach, inRange, out Point seat, out string? seatError))
+            {
+                reporter.Fail(caseTag, seatError ?? "Chamber seat failed.", TestPhase.Setup);
+                yield break;
+            }
+
+            Teleport(player, seat, inRange, reach);
+            MpCoordinator.SetAuthorityAnchor(seat);
+
+            bool teleported = false;
+            string? teleportError = null;
+            IEnumerator teleport = MpCoordinator.RequestAuthorityTeleport(
+                player,
+                seat,
+                reporter,
+                caseTag,
+                (ok, err) =>
+                {
+                    teleported = ok;
+                    teleportError = err;
+                });
+            while (teleport.MoveNext())
+                yield return teleport.Current;
+
+            if (!teleported)
+            {
+                reporter.Fail(caseTag, teleportError ?? "Authority teleport failed.", TestPhase.Setup);
+                yield break;
+            }
+
+            Teleport(player, seat, inRange, reach);
+            if (!SeatMatches(player, reach, inRange, seat, out string? seatMismatch))
+                reporter.Fail(caseTag, seatMismatch ?? "Chamber seat contract failed.", TestPhase.Setup);
+        }
+
+        /// <summary>Picks a bottom support cell inside reach, or one step beyond the reach inflate.</summary>
+        internal bool TryPickSeat(Rectangle? reach, bool inRange, out Point seat, out string? error)
+        {
+            // --- Stand beside the paste subject when a platform allows it, so the player does not occupy the cells being pasted.
 
             seat = default;
             error = null;
@@ -616,17 +671,39 @@ namespace TheArchitectsBlueprintMod.Debug
             Rectangle search = area;
             search.Inflate(Inventory.ReachTiles, Inventory.ReachTiles);
 
+            Point? beside = null;
+            Point? underReach = null;
             Point? inside = null;
             for (int i = 0; i < bottoms.Count; i++)
             {
-                if (search.Contains(bottoms[i].X, bottoms[i].Y))
-                {
-                    inside = bottoms[i];
-                    break;
-                }
+                Point cell = bottoms[i];
+                if (!search.Contains(cell.X, cell.Y))
+                    continue;
+
+                inside ??= cell;
+                if (cell.Y == area.Bottom && (cell.X < area.Left || cell.X >= area.Right))
+                    beside ??= cell;
+                if (cell.Y == area.Bottom && cell.X >= area.Left && cell.X < area.Right)
+                    underReach ??= cell;
             }
 
-            if (inside is not Point stand)
+            Point stand;
+            if (beside is Point side)
+            {
+                stand = side;
+            }
+            else if ((underReach ?? inside) is Point underSubject)
+            {
+                stand = new Point(area.Left - 1, underSubject.Y);
+                if (!WorldGen.InWorld(stand.X, stand.Y) || !search.Contains(stand.X, stand.Y))
+                {
+                    error = $"No in-reach stand sits beside the paste subject ({area.X},{area.Y} {area.Width}x{area.Height}).";
+                    return false;
+                }
+
+                _seatPad = stand;
+            }
+            else
             {
                 error = "No bottom support cell sits inside the paste reach ring.";
                 return false;
@@ -646,6 +723,30 @@ namespace TheArchitectsBlueprintMod.Debug
             }
 
             return true;
+        }
+
+        /// <summary>True when the live player pose matches the requested in-range or out-of-range seat.</summary>
+        private bool SeatMatches(Player player, Rectangle? reach, bool inRange, Point seat, out string? error)
+        {
+            // --- In range, require reach and a hitbox clear of the subject. Out of range, keep the center on the seat tile.
+
+            error = null;
+            Rectangle area = reach ?? _chambers[0].Subject;
+            Rectangle search = area;
+            search.Inflate(Inventory.ReachTiles, Inventory.ReachTiles);
+            Point live = player.Center.ToTileCoordinates();
+            bool liveInRange = search.Contains(live.X, live.Y);
+            bool seatInRange = search.Contains(seat.X, seat.Y);
+            Rectangle subject = new(area.X * 16, area.Y * 16, area.Width * 16, area.Height * 16);
+            bool overlapsSubject = player.Hitbox.Intersects(subject);
+            if (inRange && liveInRange && seatInRange && !overlapsSubject)
+                return true;
+            if (!inRange && live == seat && !liveInRange && !seatInRange)
+                return true;
+
+            error =
+                $"Seat contract failed. requested={(inRange ? "in-range" : "out-of-range")} seat=({seat.X},{seat.Y}) player=({live.X},{live.Y}) overlap={overlapsSubject} target=({area.X},{area.Y} {area.Width}x{area.Height}).";
+            return false;
         }
 
         /// <summary>Records a placed subject and the support cells that survived the overlap rule.</summary>
@@ -783,13 +884,16 @@ namespace TheArchitectsBlueprintMod.Debug
                 }
             }
 
+            if (_seatPad is Point pad)
+                cells.Add(pad);
+
             return cells;
         }
 
-        /// <summary>Lists the tile writes for subjects that name a tile and for every kept support cell.</summary>
+        /// <summary>Lists the tile writes for every non-chest subject and kept support cell.</summary>
         private List<StampCell> CollectWrites()
         {
-            // --- Chest subjects are reserved for chest prepare. They are not stamped as ordinary tiles.
+            // --- Air subjects stamp as type 0 so leftover walls and frames cannot survive apply.
 
             var writes = new List<StampCell>();
             for (int i = 0; i < _chambers.Count; i++)
@@ -801,14 +905,23 @@ namespace TheArchitectsBlueprintMod.Debug
                     writes.Add(new StampCell(cell.X, cell.Y, chamber.SupportTile, 0, 0));
                 }
 
-                if (chamber.SubjectTile is not ushort tileType)
+                if (chamber.IsChest)
                     continue;
 
+                ushort tileType = chamber.SubjectTile ?? 0;
+                short frameX = chamber.SubjectTile is null ? (short)0 : chamber.SubjectFrameX;
+                short frameY = chamber.SubjectTile is null ? (short)0 : chamber.SubjectFrameY;
                 for (int y = chamber.Subject.Y; y < chamber.Subject.Bottom; y++)
                 {
                     for (int x = chamber.Subject.X; x < chamber.Subject.Right; x++)
-                        writes.Add(new StampCell(x, y, tileType, chamber.SubjectFrameX, chamber.SubjectFrameY));
+                        writes.Add(new StampCell(x, y, tileType, frameX, frameY));
                 }
+            }
+
+            if (_seatPad is Point pad)
+            {
+                ushort padTile = _chambers.Count > 0 ? _chambers[0].SupportTile : TileID.ObsidianBrick;
+                writes.Add(new StampCell(pad.X, pad.Y, padTile, 0, 0));
             }
 
             return writes;
@@ -914,7 +1027,7 @@ namespace TheArchitectsBlueprintMod.Debug
                 Tile tile = Main.tile[cell.X, cell.Y];
                 if (cell.TileType == 0)
                 {
-                    if (tile.HasTile)
+                    if (tile.HasTile || tile.WallType != WallID.None)
                         return false;
                     continue;
                 }
@@ -933,7 +1046,9 @@ namespace TheArchitectsBlueprintMod.Debug
             {
                 (int x, int y, TestChamberSystem.CellSnapshot snapshot) = _snapshots[i];
                 TestChamberSystem.CellSnapshot current = _chamber.SaveCell(x, y);
-                if (current.HasTile != snapshot.HasTile || current.TileType != snapshot.TileType)
+                if (current.HasTile != snapshot.HasTile
+                    || current.TileType != snapshot.TileType
+                    || current.WallType != snapshot.WallType)
                     return false;
             }
 
@@ -965,10 +1080,38 @@ namespace TheArchitectsBlueprintMod.Debug
                 NetMessage.SendTileSquare(-1, x, y, 1);
         }
 
-        /// <summary>Moves the player so their center tile is <paramref name="seat"/>.</summary>
-        private static void Teleport(Player player, Point seat)
+        /// <summary>Moves the player onto the seat, standing clear of the paste subject when in range.</summary>
+        private static void Teleport(Player player, Point seat, bool inRange, Rectangle? reach)
         {
-            Vector2 dest = new Vector2(seat.X * 16f + 8f, seat.Y * 16f + 8f) - player.Size / 2f;
+            // --- In range, stand on the platform and keep the hitbox out of the subject. Out of range, park the center on the seat tile.
+
+            Vector2 dest;
+            if (inRange)
+            {
+                // Stand with feet on the platform so PlaceTile EmptyTile does not see the player inside the work cell.
+                float x = seat.X * 16f + 8f - player.width / 2f;
+                float y = seat.Y * 16f - player.height;
+                if (reach is Rectangle area)
+                {
+                    Rectangle hit = new((int)x, (int)y, player.width, player.height);
+                    Rectangle subject = new(area.X * 16, area.Y * 16, area.Width * 16, area.Height * 16);
+                    if (hit.Intersects(subject))
+                    {
+                        // Slide fully beside the subject when the seat sits on its left or right edge.
+                        if (seat.X < area.Left)
+                            x = area.Left * 16f - player.width;
+                        else if (seat.X >= area.Right)
+                            x = area.Right * 16f;
+                    }
+                }
+
+                dest = new Vector2(x, y);
+            }
+            else
+            {
+                dest = new Vector2(seat.X * 16f + 8f, seat.Y * 16f + 8f) - player.Size / 2f;
+            }
+
             player.Teleport(dest, Style: 0);
             player.velocity = Vector2.Zero;
         }

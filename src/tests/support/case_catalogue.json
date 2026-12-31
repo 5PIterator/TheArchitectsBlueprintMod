@@ -73,7 +73,7 @@
     },
     "src/tests/client/browser/test_browser.cs::TestPayloadBrowser::test_known_file_is_listed": {
       "title": "A known payload file is listed",
-      "summary": "Dormant: compiled out with #if false until PayloadBrowser.Open is bounded.",
+      "summary": "",
       "expected": "Pass. A known payload file is listed",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
@@ -87,7 +87,7 @@
     },
     "src/tests/client/browser/test_browser.cs::TestPayloadBrowser::test_empty_filter_shows_no_rows": {
       "title": "A search that matches nothing shows no rows",
-      "summary": "Dormant: compiled out with #if false until PayloadBrowser.Open is bounded.",
+      "summary": "",
       "expected": "Pass. A search that matches nothing shows no rows",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
@@ -101,7 +101,7 @@
     },
     "src/tests/client/browser/test_browser.cs::TestPayloadBrowser::test_missing_path_fails": {
       "title": "Selecting a missing payload path fails",
-      "summary": "Dormant: compiled out with #if false until PayloadBrowser.Open is bounded.",
+      "summary": "",
       "expected": "Pass. Selecting a missing payload path fails",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
@@ -115,7 +115,7 @@
     },
     "src/tests/client/browser/test_browser.cs::TestPayloadBrowser::test_close_after_failed_select": {
       "title": "Close after a failed select leaves the browser inactive",
-      "summary": "Dormant: compiled out with #if false until PayloadBrowser.Open is bounded.",
+      "summary": "",
       "expected": "Pass. Close after a failed select leaves the browser inactive",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
@@ -604,16 +604,18 @@
       "priority": "Medium"
     },
     "src/tests/world/paste/test_planning_lookup.cs::TestPlanningLookupBudget::test_build_within_tripwire": {
-      "title": "Times PastePlanningLookup.Build and Identify on TABModularTest.tab",
+      "title": "Times Build, Identify, and Manifest on TABModularTest.tab",
       "summary": "",
-      "expected": "Pass. Times PastePlanningLookup.Build and Identify on TABModularTest.tab",
+      "expected": "Pass. Build stays under the 2000 ms tripwire; stage times and allocations are logged",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "Times PastePlanningLookup.Build and Identify on TABModularTest.tab"
+        "Time stone Build",
+        "Load TABModularTest.tab",
+        "Time Build, Identify Payload, Identify Target, and Manifest"
       ],
-      "fixtures": [],
+      "fixtures": ["PasteConfigFixture", "PasteTiming"],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1533,6 +1535,239 @@
         "Cleanup"
       ],
       "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/paste/test_stone_paste.cs::TestChamberSeatContract::test_in_and_out_of_range_seats": {
+      "title": "Paste chamber seats the player in range and out of range",
+      "summary": "",
+      "expected": "Pass. Paste chamber seats the player in range and out of range",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Pack the stone paste stack and seat in range",
+        "Assert the in-range seat sits beside the target subject",
+        "Move to the out-of-range seat and assert the live tile"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/paste/test_stone_paste.cs::TestEmptyPayloadClearsTarget::test_empty_payload_clears_target": {
+      "title": "An empty payload clears the occupied paste target",
+      "summary": "",
+      "expected": "Pass. An empty payload clears the occupied paste target",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "An empty payload clears the occupied paste target"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/paste/test_stone_paste.cs::TestStoreClearFinishesWhenInventoryFull::test_store_clear_finishes_when_inventory_full": {
+      "title": "Store clear with a full inventory finishes and does not hang",
+      "summary": "",
+      "expected": "Pass. Store clear finishes and leaves the stone when inventory is full",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Occupy the target, fill inventory, paste empty air with Store, require completion and leftover stone"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/core/payload/test_modded_document.cs::TestMassivePayloadExport::test_massive_clone_and_export": {
+      "title": "Massive payload clone and export keep the source size",
+      "summary": "",
+      "expected": "Pass. Massive payload clone and export keep the source size",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Massive payload clone and export keep the source size"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/paste/test_planning_lookup.cs::TestMassivePlanningLookupBudget::test_massive_planning_stages": {
+      "title": "Times Build, Identify, and Manifest on SS_MassiveModded.tab",
+      "summary": "",
+      "expected": "Pass. Massive planning stages timed; Abandon if the fixture or world cannot hold the payload",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Load SS_MassiveModded.tab",
+        "Create a projection of that size without pasting",
+        "Time Build, Identify Payload, Identify Target, and Manifest"
+      ],
+      "fixtures": ["PasteConfigFixture", "PasteTiming"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/core/layers/test_planning_lookup.cs::TestPayloadTileCache::test_payload_tile_is_cached": {
+      "title": "Empty payload cells materialize as air and stone keeps a stable tile",
+      "summary": "",
+      "expected": "Pass. Empty cells are air; stone PayloadTile stays stone across two reads",
+      "preconditions": [
+        "A world is loaded."
+      ],
+      "steps": [
+        "Build two empty PasteTiles and one stone PasteTile",
+        "Assert empty PayloadTiles are air and stone PayloadTile stays stone"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/core/layers/test_planning_lookup.cs::TestClearIdentifySkipsPlaceChecks::test_target_identify_skips_place_checks": {
+      "title": "Target Identify reports items and placement valid with an empty inventory",
+      "summary": "",
+      "expected": "Pass. Target Identify skips place-time item and validity checks",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Stamp stone",
+        "Identify the live target with an empty inventory lookup",
+        "Assert PlacementValid and HasRequiredItems are true"
+      ],
+      "fixtures": ["PasteConfigFixture"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/core/layers/test_planning_lookup.cs::TestEmptyOriginEntityIdentify::test_empty_origin_still_claims_entity": {
+      "title": "Payload Identify claims Entity on an empty origin that has a chest sidecar",
+      "summary": "",
+      "expected": "Pass. Empty origin with a chest sidecar still identifies Entity",
+      "preconditions": [
+        "A world is loaded."
+      ],
+      "steps": [
+        "Build a 1x1 empty payload with a chest sidecar",
+        "Identify the empty origin as Payload",
+        "Assert Entity is claimed"
+      ],
+      "fixtures": ["PasteConfigFixture"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/paste/test_stone_paste.cs::TestEmptyPayloadClearsMixedRow::test_empty_payload_clears_mixed_row": {
+      "title": "A 2x1 empty payload clears mixed stone and air",
+      "summary": "",
+      "expected": "Pass. Both target cells are air after the empty paste",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Occupy the left cell of a 2x1 target",
+        "Paste a 2x1 empty payload",
+        "Assert both cells are air"
+      ],
+      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/paste/test_stone_paste.cs::TestEmptyPayloadOnAir::test_empty_payload_on_air_stays_air": {
+      "title": "An empty payload onto air completes and stays air",
+      "summary": "",
+      "expected": "Pass. Empty paste onto air completes and the target stays air",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Clear the target",
+        "Paste a 1x1 empty payload",
+        "Assert the paste completes and the cell stays air"
+      ],
+      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/paste/test_stone_paste.cs::TestStoreClearTwoCellsFinishWhenInventoryFull::test_store_clear_two_cells_finish_when_inventory_full": {
+      "title": "Store clear of two cells with a full inventory finishes and leaves the stones",
+      "summary": "",
+      "expected": "Pass. Paste finishes and both stones remain",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Occupy both cells of a 2x1 target",
+        "Fill inventory and paste empty air with Store",
+        "Assert completion and both stones remain"
+      ],
+      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/paste/test_entity_paste.cs::TestChestFillPaste::test_stocked_chest_fills_destination": {
+      "title": "A stocked chest paste fills the destination chest",
+      "summary": "",
+      "expected": "Pass. Destination chest slot 0 holds the Dirt Block",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Place a stocked source chest and an empty destination chest",
+        "Copy the source and paste onto the destination",
+        "Assert destination slot 0 holds Dirt Block"
+      ],
+      "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
+      "severity": "High",
+      "priority": "High"
+    },
+    "src/tests/world/paste/test_entity_paste.cs::TestChestClearPaste::test_empty_chest_clears_destination_items": {
+      "title": "An empty chest paste clears destination chest items",
+      "summary": "",
+      "expected": "Pass. Destination chest slots are empty after the paste",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Place an empty source chest and a stocked destination chest",
+        "Paste the empty chest payload",
+        "Assert destination chest items are empty"
+      ],
+      "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
+      "severity": "High",
+      "priority": "High"
+    },
+    "src/tests/world/paste/test_entity_paste.cs::TestChestFillRequiresItems::test_chest_fill_requires_items": {
+      "title": "Chest fill does not invent items the player does not have",
+      "summary": "",
+      "expected": "Pass. Destination chest does not receive Dirt Block",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Stock the source chest and strip Dirt Block from inventory",
+        "Paste onto an empty destination chest",
+        "Assert destination slot 0 is not Dirt Block"
+      ],
+      "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
+      "severity": "High",
+      "priority": "High"
+    },
+    "src/tests/world/paste/test_entity_paste.cs::TestChestOverridePaste::test_override_writes_chest_contents": {
+      "title": "Place EntityItems off still writes chest contents",
+      "summary": "",
+      "expected": "Pass. Destination chest slot 0 holds Dirt Block through the override path",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Turn Place EntityItems off",
+        "Paste a stocked chest onto an empty host",
+        "Assert destination slot 0 holds Dirt Block"
+      ],
+      "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
       "severity": "Medium",
       "priority": "Medium"
     }

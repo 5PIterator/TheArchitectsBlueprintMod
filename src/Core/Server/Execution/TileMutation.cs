@@ -33,6 +33,8 @@ namespace TheArchitectsBlueprintMod.Core
         SetLiquid = 19,
         ApplyTileFrame = 20,
         ApplyPayloadBlock = 21,
+        ExtractEntityItem = 22,
+        InsertEntityItem = 23,
     }
 
     /// <summary>One liquid write inside a pool-level <see cref="TileMutationKind.SetLiquid"/> mutation.</summary>

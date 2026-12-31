@@ -17,7 +17,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
     /// <summary>Command-driven Test Case execution entrypoint.</summary>
     internal static class TestCaseRunner
     {
-        public const string Usage = "/tab.test list | /tab.test all | /tab.test run <CaseTag>";
+        public const string Usage = "/tab.test list [feature] | /tab.test all | /tab.test run <CaseTag|feature|feature/Behavior>";
 
         /// <summary>Dispatches list / all / run subcommands from the chat args after the command name.</summary>
         public static void HandleCommand(CommandCaller caller, Player player, string[] args)
@@ -33,13 +33,13 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             switch (args[0])
             {
                 case "list":
-                    ListCases(reporter);
+                    ListCases(reporter, args.Length >= 2 ? args[1] : null);
                     break;
                 case "all":
                     RunAll(reporter, player);
                     break;
                 case "run" when args.Length >= 2:
-                    RunCase(reporter, player, args[1]);
+                    RunSelection(reporter, player, args[1]);
                     break;
                 default:
                     caller.Reply(Usage, Color.Orange);
@@ -47,21 +47,57 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             }
         }
 
-        /// <summary>Prints every registered Test Case id, type, and Test Scenario title.</summary>
-        public static void ListCases(ITestCaseReporter reporter)
+        /// <summary>Prints the registered cases as a feature and behavior tree.</summary>
+        public static void ListCases(ITestCaseReporter reporter, string? feature = null)
         {
-            // --- Walk the registry in registration order.
+            // --- Group by feature slug, then behavior class. An optional feature token keeps one branch.
+
             IReadOnlyList<ITestCase> cases = TestCaseRegistry.Cases;
-            reporter.Info($"Test Cases ({cases.Count}):");
-            for (int i = 0; i < cases.Count; i++)
+            if (!string.IsNullOrWhiteSpace(feature))
             {
-                ITestCase testCase = cases[i];
-                reporter.Info($"- {testCase.Id} [{testCase.Type}]: {testCase.Description}");
+                cases = [.. cases.Where(c => string.Equals(c.FeatureSlug, feature, StringComparison.OrdinalIgnoreCase))];
+                if (cases.Count == 0)
+                {
+                    reporter.Fail(feature, "Unknown feature.");
+                    return;
+                }
+            }
+
+            reporter.Info($"Test Cases ({cases.Count}):");
+            ITestCase[] ordered =
+            [
+                .. cases
+                    .OrderBy(c => c.FeatureSlug, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(c => c.BehaviorName, StringComparer.Ordinal)
+                    .ThenBy(c => c.Id, StringComparer.OrdinalIgnoreCase)
+            ];
+            string? currentFeature = null;
+            string? currentBehavior = null;
+            for (int i = 0; i < ordered.Length; i++)
+            {
+                ITestCase testCase = ordered[i];
+                if (!string.Equals(currentFeature, testCase.FeatureSlug, StringComparison.OrdinalIgnoreCase))
+                {
+                    currentFeature = testCase.FeatureSlug;
+                    currentBehavior = null;
+                    reporter.Info(currentFeature);
+                }
+
+                if (!string.Equals(currentBehavior, testCase.BehaviorName, StringComparison.Ordinal))
+                {
+                    currentBehavior = testCase.BehaviorName;
+                    reporter.Info($"  {currentBehavior}");
+                }
+
+                reporter.Info($"    - {testCase.Id} [{testCase.Type}]: {testCase.Description}");
             }
         }
 
         /// <summary>Starts an auto stepper session that runs every registered Test Case in order.</summary>
-        public static void RunAll(ITestCaseReporter reporter, Player player)
+        public static void RunAll(
+            ITestCaseReporter reporter,
+            Player player,
+            Action<TestCaseRunSummary>? onComplete = null)
         {
             // --- Run the full registry at one enumerator step per frame.
             ArgumentNullException.ThrowIfNull(reporter);
@@ -72,30 +108,112 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             var tally = new TallyingTestCaseReporter(dump);
             var session = new SessionReport(tally);
             session.Info($"Running {suite.Length} Test Case(s)...");
-            StartCaseSession(dump, player, suite, session, tally);
+            StartCaseSession(dump, player, suite, session, tally, "all", onComplete);
         }
 
-        /// <summary>Starts an auto stepper session for a single Case Tag.</summary>
-        public static void RunCase(ITestCaseReporter reporter, Player player, string caseTag)
+        /// <summary>Starts an auto stepper session for a Case Tag, feature, or feature/behavior token.</summary>
+        public static void RunSelection(
+            ITestCaseReporter reporter,
+            Player player,
+            string token,
+            Action<TestCaseRunSummary>? onComplete = null)
         {
-            // --- Resolve the Case Tag, then pump that one Case across frames.
+            // --- Exact Case Tag first, then feature/behavior, then feature slug.
+
             ArgumentNullException.ThrowIfNull(reporter);
             ArgumentNullException.ThrowIfNull(player);
-            ArgumentNullException.ThrowIfNull(caseTag);
+            ArgumentNullException.ThrowIfNull(token);
 
-            ITestCase? testCase = TestCaseRegistry.Cases.FirstOrDefault(c =>
-                string.Equals(c.Id, caseTag, StringComparison.OrdinalIgnoreCase));
-            if (testCase is null)
+            if (!TryResolveSelection(token, out IReadOnlyList<ITestCase> suite, out string? error))
             {
-                reporter.Fail(caseTag, "Unknown Case Tag.");
+                reporter.Fail(token, error ?? "Unknown Case Tag.");
+                onComplete?.Invoke(TestCaseRunSummary.LaunchFailed(token, error ?? "Unknown Case Tag."));
                 return;
             }
 
-            var dump = new FileDumpTestCaseReporter(reporter, testCase.Id);
+            string label = suite.Count == 1 ? suite[0].Id : token.Replace('/', '-');
+            var dump = new FileDumpTestCaseReporter(reporter, label);
             var tally = new TallyingTestCaseReporter(dump);
             var session = new SessionReport(tally);
-            session.Info($"Running {testCase.Id}...");
-            StartCaseSession(dump, player, [testCase], session, tally);
+            session.Info(suite.Count == 1
+                ? $"Running {suite[0].Id}..."
+                : $"Running {suite.Count} Test Case(s) for {token}...");
+            StartCaseSession(dump, player, suite, session, tally, token, onComplete);
+        }
+
+        /// <summary>True when <paramref name="token"/> is <c>all</c> or a known Case Tag, feature, or behavior.</summary>
+        public static bool TryResolveLaunchToken(string token, out string? error)
+        {
+            // --- Launch uses the same selection rules as /tab.test run, plus the all token.
+
+            error = null;
+            if (string.Equals(token, "all", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            return TryResolveSelection(token, out _, out error);
+        }
+
+        /// <summary>Resolves a run token to one case, one feature, or one behavior.</summary>
+        internal static bool TryResolveSelection(string token, out IReadOnlyList<ITestCase> suite, out string? error)
+        {
+            // --- Exact ids win so paste_P01 never collides with feature paste.
+
+            suite = [];
+            error = null;
+            IReadOnlyList<ITestCase> cases = TestCaseRegistry.Cases;
+
+            ITestCase? exact = cases.FirstOrDefault(c =>
+                string.Equals(c.Id, token, StringComparison.OrdinalIgnoreCase));
+            if (exact is not null)
+            {
+                suite = [exact];
+                return true;
+            }
+
+            int slash = token.IndexOf('/');
+            if (slash > 0 && slash < token.Length - 1)
+            {
+                string feature = token[..slash];
+                string behavior = token[(slash + 1)..];
+                ITestCase[] matched =
+                [
+                    .. cases.Where(c =>
+                        string.Equals(c.FeatureSlug, feature, StringComparison.OrdinalIgnoreCase)
+                        && BehaviorMatches(c.BehaviorName, behavior))
+                ];
+                if (matched.Length == 0)
+                {
+                    error = "Unknown feature or behavior.";
+                    return false;
+                }
+
+                suite = matched;
+                return true;
+            }
+
+            ITestCase[] featureMatches =
+            [
+                .. cases.Where(c => string.Equals(c.FeatureSlug, token, StringComparison.OrdinalIgnoreCase))
+            ];
+            if (featureMatches.Length == 0)
+            {
+                error = "Unknown Case Tag.";
+                return false;
+            }
+
+            suite = featureMatches;
+            return true;
+        }
+
+        /// <summary>True when the token names the behavior class, with or without the Test prefix.</summary>
+        private static bool BehaviorMatches(string behaviorName, string token)
+        {
+            // --- Accept TestMoveOrigin and MoveOrigin.
+            if (string.Equals(behaviorName, token, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            return behaviorName.StartsWith("Test", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(behaviorName[4..], token, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Case Tag currently pumping; cleared when the Case enumerator finishes.</summary>
@@ -107,7 +225,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             Player player,
             IReadOnlyList<ITestCase> cases,
             SessionReport session,
-            TallyingTestCaseReporter tally)
+            TallyingTestCaseReporter tally,
+            string token,
+            Action<TestCaseRunSummary>? onComplete)
         {
             // --- Discovery uses 500 steps/frame; Cases must not — paste ticks + INFO logging would freeze the client.
             DebugStepper.StartAutoSession(
@@ -116,8 +236,10 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 {
                     _activeCaseId = null;
                     PrintSummary(session, tally);
+                    TestCaseRunSummary summary = TestCaseRunSummary.FromTally(token, tally);
                     session.Dispose();
                     dump.Dispose();
+                    onComplete?.Invoke(summary);
                 },
                 onCancel: () =>
                 {
@@ -228,6 +350,39 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         {
             session.Info(
                 $"Summary: {tally.PassCount} passed, {tally.FailCount} failed, {tally.AbandonCount} abandoned, {tally.ErrorCount} errors.");
+        }
+    }
+
+    /// <summary>Counts from one finished Test Case run, plus the token that started it.</summary>
+    internal readonly record struct TestCaseRunSummary(
+        string Token,
+        int Passed,
+        int Failed,
+        int Abandoned,
+        int Errors,
+        string? Error)
+    {
+        /// <summary>True when the run finished with no Fail or Error outcomes.</summary>
+        public bool Succeeded => Failed == 0 && Errors == 0 && string.IsNullOrEmpty(Error);
+
+        /// <summary>Builds a summary from the session tally after PrintSummary.</summary>
+        public static TestCaseRunSummary FromTally(string token, TallyingTestCaseReporter tally)
+        {
+            // --- Copy the four outcome counts; a completed run has no launch error text.
+            return new TestCaseRunSummary(
+                token,
+                tally.PassCount,
+                tally.FailCount,
+                tally.AbandonCount,
+                tally.ErrorCount,
+                Error: null);
+        }
+
+        /// <summary>Builds a failed launch summary when the run never started.</summary>
+        public static TestCaseRunSummary LaunchFailed(string token, string error)
+        {
+            // --- Launch timeouts and unknown tokens report one error and no case counts.
+            return new TestCaseRunSummary(token, 0, 0, 0, 1, error);
         }
     }
 

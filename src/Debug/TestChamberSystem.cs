@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using TheArchitectsBlueprintMod.Core;
 using TheArchitectsBlueprintMod.Utils;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
@@ -379,6 +380,15 @@ namespace TheArchitectsBlueprintMod.Debug
             if (!WorldGen.InWorld(x, y))
                 return;
 
+            // Clear in place. KillTile would frame neighbors and drop furniture already stamped.
+            SuppressTileSound.Run(() =>
+            {
+                SuppressTileDrop.KillWall(x, y);
+                Main.tile[x, y].Clear(TileDataType.All);
+            });
+            if (tileType == 0)
+                return;
+
             Tile tile = Main.tile[x, y];
             tile.HasTile = true;
             tile.TileType = tileType;
@@ -459,6 +469,22 @@ namespace TheArchitectsBlueprintMod.Debug
             packet.Send(toClient: -1, ignoreClient: whoAmI);
         }
 
+        /// <summary>Empties one cell of tile, wall, frames, liquid, wires, and paint.</summary>
+        public void ClearCell(int x, int y)
+        {
+            // --- Kill multi-tiles and walls first, then wipe leftover frame and wire state.
+
+            if (!WorldGen.InWorld(x, y))
+                return;
+
+            SuppressTileSound.Run(() =>
+            {
+                SuppressTileDrop.KillTile(x, y);
+                SuppressTileDrop.KillWall(x, y);
+                Main.tile[x, y].Clear(TileDataType.All);
+            });
+        }
+
         /// <summary>Snapshot one cell (tile presence, types, wall).</summary>
         public CellSnapshot SaveCell(int x, int y)
         {
@@ -469,10 +495,9 @@ namespace TheArchitectsBlueprintMod.Debug
         /// <summary>Clear tile and wall, then place <paramref name="tileType"/> with style 0.</summary>
         public void ClearAndSetTile(int x, int y, int tileType, int style = 0)
         {
+            ClearCell(x, y);
             SuppressTileSound.Run(() =>
             {
-                SuppressTileDrop.KillTile(x, y);
-                SuppressTileDrop.KillWall(x, y);
                 WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true, plr: -1, style: style);
             });
         }
@@ -483,10 +508,9 @@ namespace TheArchitectsBlueprintMod.Debug
             if (!WorldGen.InWorld(x, y))
                 return;
 
+            ClearCell(x, y);
             SuppressTileSound.Run(() =>
             {
-                SuppressTileDrop.KillTile(x, y);
-                SuppressTileDrop.KillWall(x, y);
                 if (saved.WallType != WallID.None)
                     WorldGen.PlaceWall(x, y, (ushort)saved.WallType, mute: true);
                 if (saved.HasTile)

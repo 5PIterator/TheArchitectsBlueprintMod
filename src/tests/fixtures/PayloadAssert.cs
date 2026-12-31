@@ -16,11 +16,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             ITestCaseReporter reporter,
             Payload expected,
             Payload actual,
-            Microsoft.Xna.Framework.Rectangle targetArea)
+            Microsoft.Xna.Framework.Rectangle targetArea,
+            bool compareFrames = true)
         {
             // --- Diff every facet and print a capped mismatch list; leave Pass to the caller.
 
-            PayloadDiffResult diff = PayloadDiff.Compare(expected, actual, targetArea);
+            PayloadDiffResult diff = PayloadDiff.Compare(expected, actual, targetArea, compareFrames);
             reporter.Info(
                 $"{caseTag}: compared={diff.ComparedCells}, missing={diff.MissingCells}, unexpected={diff.UnexpectedCells}, fieldMismatch={diff.Mismatches.Count}.");
 

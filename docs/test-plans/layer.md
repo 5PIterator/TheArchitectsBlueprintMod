@@ -95,6 +95,27 @@ RequireInteractionMapLoadable → MapFixturePaths → InteractionMapPathFixture
 - **Category:** other
 - **Trigger:** `/tab.test run layer_O06`
 
+### layer_P07 — Empty payload cells materialize as air and stone keeps a stable tile
+
+- **Category:** positive
+- **Trigger:** `/tab.test run layer_P07`
+- **Steps:** Build two empty PasteTiles and one stone PasteTile; assert empty tiles are air and stone stays stone across two reads.
+- **Expected Report:** Pass when PayloadTile materialization is stable.
+
+### layer_B08 — Target Identify reports items and placement valid with an empty inventory
+
+- **Category:** boundary
+- **Trigger:** `/tab.test run layer_B08`
+- **Steps:** Stamp stone, Identify as Target with an empty inventory lookup, assert PlacementValid and HasRequiredItems.
+- **Expected Report:** Pass when clear Identify skips place-time checks.
+
+### layer_N09 — Payload Identify claims Entity on an empty origin that has a chest sidecar
+
+- **Category:** negative
+- **Trigger:** `/tab.test run layer_N09`
+- **Steps:** Build a 1x1 empty payload with a chest sidecar, Identify as Payload, assert Entity is claimed.
+- **Expected Report:** Pass when the empty origin still identifies Entity.
+
 ## Coverage matrix
 
 | Behavior | Positive | Boundary | Negative | Other |
@@ -104,6 +125,9 @@ RequireInteractionMapLoadable → MapFixturePaths → InteractionMapPathFixture
 | Strict `.itr` zero-count | layer_R02, layer_R03 | layer_B04 | layer_N05 | — |
 | Pinned VanillaMap | layer_R02 | — | — | — |
 | Pinned ModdedMap (Calamity) | layer_R03 | — | — | — |
+| PayloadTile cache | layer_P07 | — | — | — |
+| Clear Identify skip | — | layer_B08 | — | — |
+| Empty-origin Entity | — | — | layer_N09 | — |
 
 ## Runbook
 

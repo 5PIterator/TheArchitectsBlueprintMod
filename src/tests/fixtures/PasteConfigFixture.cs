@@ -77,6 +77,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             if (client.Place.Strategy.RetryOnMissingItems != expectRetry)
                 return $"Place retries expected {expectRetry}.";
 
+            if (server.Phases.Clear.ManaPerTile != 0)
+                return "Clear mana per tile was not pinned to 0.";
+            if (server.Phases.Place.ManaPerTile != 0)
+                return "Place mana per tile was not pinned to 0.";
+
             if (profile == PasteConfigProfile.ReachClamped)
             {
                 if (!client.Safeguards.LimitCopyAndPasteToPlayerReach)
@@ -121,7 +126,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             clear.TickSize = 100;
             clear.TickSpeed = 0;
             clear.Strategy.ItemDrop = ClearItemDropStyle.Void;
+            clear.Strategy.EntityItems = true;
             clear.AllowClientPreferences = true;
+            clear.ManaPerTile = 0;
 
             CutPhaseConfig cut = server.Phases.Cut;
             cut.Active = true;
@@ -137,7 +144,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             place.Strategy.RetryOnMissingItems = retryOnMissingItems;
             place.Strategy.RetryOnInvalidPlacement = false;
             place.Strategy.Style = PlaceStyle.Place;
+            place.Strategy.EntityItems = true;
             place.AllowClientPreferences = true;
+            place.ManaPerTile = 0;
 
             SweepPhaseConfig sweep = server.Phases.Sweep;
             sweep.Active = false;
@@ -242,7 +251,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 server.Phases.Clear.TickSize,
                 server.Phases.Clear.TickSpeed,
                 server.Phases.Clear.Strategy.ItemDrop,
+                server.Phases.Clear.Strategy.EntityItems,
                 server.Phases.Clear.AllowClientPreferences,
+                server.Phases.Clear.ManaPerTile,
                 server.Phases.Cut.Active,
                 server.Phases.Cut.TickSize,
                 server.Phases.Cut.TickSpeed,
@@ -254,7 +265,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 server.Phases.Place.Strategy.RetryOnMissingItems,
                 server.Phases.Place.Strategy.RetryOnInvalidPlacement,
                 server.Phases.Place.Strategy.Style,
+                server.Phases.Place.Strategy.EntityItems,
                 server.Phases.Place.AllowClientPreferences,
+                server.Phases.Place.ManaPerTile,
                 server.Phases.Sweep.Active,
                 server.Phases.Sweep.TickSize,
                 server.Phases.Sweep.TickSpeed,
@@ -299,7 +312,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             server.Phases.Clear.TickSize = s.ClearTickSize;
             server.Phases.Clear.TickSpeed = s.ClearTickSpeed;
             server.Phases.Clear.Strategy.ItemDrop = s.ClearItemDrop;
+            server.Phases.Clear.Strategy.EntityItems = s.ClearEntityItems;
             server.Phases.Clear.AllowClientPreferences = s.ClearAllowClientPreferences;
+            server.Phases.Clear.ManaPerTile = s.ClearManaPerTile;
 
             server.Phases.Cut.Active = s.CutActive;
             server.Phases.Cut.TickSize = s.CutTickSize;
@@ -313,7 +328,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             server.Phases.Place.Strategy.RetryOnMissingItems = s.PlaceRetryOnMissingItems;
             server.Phases.Place.Strategy.RetryOnInvalidPlacement = s.PlaceRetryOnInvalidPlacement;
             server.Phases.Place.Strategy.Style = s.PlaceStyle;
+            server.Phases.Place.Strategy.EntityItems = s.PlaceEntityItems;
             server.Phases.Place.AllowClientPreferences = s.PlaceAllowClientPreferences;
+            server.Phases.Place.ManaPerTile = s.PlaceManaPerTile;
 
             server.Phases.Sweep.Active = s.SweepActive;
             server.Phases.Sweep.TickSize = s.SweepTickSize;
@@ -375,7 +392,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             int ClearTickSize,
             int ClearTickSpeed,
             ClearItemDropStyle ClearItemDrop,
+            bool ClearEntityItems,
             bool ClearAllowClientPreferences,
+            int ClearManaPerTile,
             bool CutActive,
             int CutTickSize,
             int CutTickSpeed,
@@ -387,7 +406,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             bool PlaceRetryOnMissingItems,
             bool PlaceRetryOnInvalidPlacement,
             PlaceStyle PlaceStyle,
+            bool PlaceEntityItems,
             bool PlaceAllowClientPreferences,
+            int PlaceManaPerTile,
             bool SweepActive,
             int SweepTickSize,
             int SweepTickSpeed,

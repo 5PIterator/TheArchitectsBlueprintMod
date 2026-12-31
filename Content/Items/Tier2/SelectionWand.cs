@@ -125,7 +125,7 @@ namespace TheArchitectsBlueprintMod.Content.Items
 		{
 			CreateRecipe()
 				.AddIngredient<PinStick>(1)
-				.AddIngredient(ItemID.Sapphire, 1)
+				.AddIngredient(ItemID.Obsidian, 1)
 				.AddIngredient(ItemID.WandofFrosting, 1)
 				.AddIngredient(ItemID.Wood, 25)
 				//.AddIngredient(5710, 25) // Feywood (not in 1.4.9 ItemID)

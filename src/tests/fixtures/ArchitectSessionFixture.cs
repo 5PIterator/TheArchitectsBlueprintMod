@@ -5,6 +5,7 @@ using System;
 using System.Collections;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.GameInput;
 using Terraria.Graphics.Capture;
 using Terraria.ModLoader;
 using TheArchitectsBlueprintMod.Core.Architect;
@@ -106,13 +107,16 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             PumpUpdateUi();
         }
 
-        /// <summary>Aims the UI mouse at the screen point for a world tile on the fullscreen map.</summary>
+        /// <summary>Aims the UI mouse at the center of a world tile on the fullscreen map.</summary>
         public static void AimMapMouseAtTile(Point tile)
         {
-            // --- Convert the tile through the same map transform the session uses.
-            Vector2 screen = ArchitectMapTransform.TileToScreen(tile);
+            // --- UI zoom owns map hit-tests. Cache the aimed mouse so SetZoom_UI keeps it.
+
+            PlayerInput.SetZoom_UI();
+            Vector2 screen = ArchitectMapTransform.TileToScreen(new Vector2(tile.X + 0.5f, tile.Y + 0.5f));
             Main.mouseX = (int)screen.X;
             Main.mouseY = (int)screen.Y;
+            PlayerInput.CacheMousePositionForZoom();
         }
 
         /// <summary>Click, hold, and release the left mouse through UpdateUI at the current cursor.</summary>

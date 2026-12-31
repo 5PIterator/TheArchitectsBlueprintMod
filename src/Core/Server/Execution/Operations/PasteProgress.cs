@@ -155,9 +155,6 @@ internal readonly struct PasteProgress
         if (res.Success)
             return taskCompletes ? PasteProgressOutcome.Ok : PasteProgressOutcome.InProgress;
 
-        if (res.FailReason == LayerFailReason.InsufficientPickaxePower)
-            return PasteProgressOutcome.Failed;
-
         if (!taskCompletes)
             return PasteProgressOutcome.Retry;
 

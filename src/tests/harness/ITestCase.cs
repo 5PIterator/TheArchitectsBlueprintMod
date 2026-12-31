@@ -36,6 +36,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         /// <summary>Layer folder: core, world, client, or multiplayer.</summary>
         string Layer { get; }
 
+        /// <summary>Feature slug used by /tab.test run and list, e.g. projection or paste-mp.</summary>
+        string FeatureSlug { get; }
+
         /// <summary>Runs the outcome. May yield across frames.</summary>
         IEnumerator Run(Player player, ITestCaseReporter reporter);
     }

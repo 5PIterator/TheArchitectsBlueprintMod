@@ -357,6 +357,19 @@ namespace TheArchitectsBlueprintMod.Core
             _lastEndedProjection = op.Execution.ClientProjection;
             _lastEndedCompleted = completed;
             _lastEndedPlacementError = op.PlacementFailureSummary;
+
+            if (op.Execution.ClientProjection is Projection projection)
+            {
+                BrowserPasteState state = BrowserPasteState.Idle;
+                if (!string.IsNullOrWhiteSpace(op.PlacementFailureSummary))
+                    state = BrowserPasteState.Error;
+                else if (!completed)
+                    state = BrowserPasteState.Interrupted;
+
+                BrowserPasteStatusQuery.RememberEnded(
+                    projection,
+                    new BrowserPasteStatus(state, op.ProgressPercent, op.PlacementFailureSummary));
+            }
         }
 
         /// <summary>

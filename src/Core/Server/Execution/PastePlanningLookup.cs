@@ -45,7 +45,7 @@ namespace TheArchitectsBlueprintMod.Core
                     if (execution.Payload.TryGetCell(rel, out PayloadCell payloadCell) && !payloadCell.IsEmpty)
                     {
                         cell = payloadCell;
-                        interaction = ResolveInteraction(cell.ToTile());
+                        interaction = ResolveInteraction(cell);
                     }
                     else
                     {
@@ -84,7 +84,28 @@ namespace TheArchitectsBlueprintMod.Core
                 world: default);
         }
 
-        /// <summary>Resolves the interaction category and main ID for a payload tile.</summary>
+        /// <summary>Resolves the interaction category and main ID for a payload cell.</summary>
+        public static InteractionEntry ResolveInteraction(in PayloadCell cell)
+        {
+            // --- Prefer stored placement style, then fall back to wall/liquid/default markers.
+
+            if (cell.HasTile())
+            {
+                int style = cell.ResolvePlacementStyle();
+                return InteractionMapProvider.GetFirstTileInteraction(cell.Block.Type, style)
+                    ?? InteractionEntry.Create("Tile", mainId: cell.Block.Type);
+            }
+
+            if (cell.Wall.Type != WallID.None)
+                return InteractionEntry.Create("Wall", mainId: cell.Wall.Type);
+
+            if (cell.Liquid.Amount > 0)
+                return InteractionEntry.Create("Liquid", mainId: cell.Liquid.Type);
+
+            return InteractionEntry.Create("Tile", mainId: -1);
+        }
+
+        /// <summary>Resolves the interaction category and main ID for a live or scratch tile.</summary>
         public static InteractionEntry ResolveInteraction(in Tile sourceTile)
         {
             // --- Prefer tile interaction metadata, then fall back to wall/liquid/default markers.

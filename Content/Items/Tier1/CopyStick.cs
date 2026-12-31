@@ -105,7 +105,7 @@ namespace TheArchitectsBlueprintMod.Content.Items
 		public override void AddRecipes()
 		{
 			CreateRecipe()
-				.AddIngredient(ItemID.Amethyst, 1)
+				.AddIngredient(ItemID.Sapphire, 1)
 				.AddIngredient(ItemID.Wood, 5)
 				//.AddIngredient(5710, 5) // Feywood (not in 1.4.9 ItemID)
 				.AddTile(TileID.LivingLoom)

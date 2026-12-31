@@ -16,14 +16,18 @@ namespace TheArchitectsBlueprintMod.UI.Style
         public const float ImportCardHeight = 152f;
         public const float ImportThumbnailSize = 100f;
 
-        public const float BrowserCompactCellSize = 72f;
-        public const int BrowserCompactColumns = 5;
         public const int BrowserVisibleRows = 4;
         public const float BrowserScrollbarWidth = 20f;
-        public const float BrowserControlPanelWidth = 64f;
         public const float BrowserControlButtonSize = 40f;
-        public const float BrowserPayloadPanelWidth = 260f;
-        public const float BrowserPayloadThumbnailSize = 112f;
+        public const float BrowserPayloadPanelWidth = 240f;
+        public const float BrowserPayloadThumbnailSize = 72f;
+        public const float BrowserPayloadInset = 8f;
+        public const float BrowserListRowHeight = 44f;
+        public const float BrowserListThumbSize = 32f;
+        public const float BrowserTabHeight = 28f;
+        public const float BrowserPayloadHeaderHeight = 40f;
+        public const float BrowserListPanelWidth = 460f;
+        public const float BrowserManifestRowHeight = 24f;
         public const float BrowserPayloadDividerHeight = 2f;
         public const float BrowserPayloadMetadataLineHeight = 28f;
         public const float BrowserPayloadMetadataCardMinHeight = 28f;
@@ -32,7 +36,6 @@ namespace TheArchitectsBlueprintMod.UI.Style
         public const float BrowserToolbarButtonSize = 24f;
         public const float BrowserToolbarIconSize = 16f;
         public const float BrowserToolbarDropdownWidth = 112f;
-        public const float BrowserSearchFieldWidth = 200f;
         public const float BrowserOptionsPopupAnchorLeft = -118f;
         public const float BrowserFooterHeight = 36f;
         public const float BrowserFooterButtonWidth = 96f;
@@ -50,20 +53,16 @@ namespace TheArchitectsBlueprintMod.UI.Style
         public const float FooterHeight = 48f;
         public const float TitleHeight = 24f;
 
-        public static float BrowserGridInnerWidth =>
-            BrowserCompactColumns * BrowserCompactCellSize + (BrowserCompactColumns - 1) * Spacing;
+        public static float BrowserEntryPanelWidth => BrowserListPanelWidth;
 
-        public static float BrowserEntryPanelInnerWidth => BrowserGridInnerWidth + BrowserScrollbarWidth;
-
-        public static float BrowserEntryPanelWidth => BrowserEntryPanelInnerWidth + Padding * 2f;
-
-        public static float BrowserGridViewportHeight =>
-            BrowserVisibleRows * (BrowserCompactCellSize + Spacing) - Spacing;
+        public static float BrowserListViewportHeight =>
+            BrowserVisibleRows * (BrowserListRowHeight + Spacing) - Spacing;
 
         public static float BrowserWidth =>
             BrowserEntryPanelWidth
             + BrowserPayloadPanelWidth
-            + Padding * 2f;
+            + Padding * 2f
+            + Spacing;
 
         public const float BrowserScrollbarInset = 4f;
 
@@ -83,14 +82,16 @@ namespace TheArchitectsBlueprintMod.UI.Style
         public const float AuthorRowHeight = 18f;
 
         public static float BrowserContentHeight => Math.Max(
-            BrowserGridViewportHeight,
+            BrowserListViewportHeight,
             BrowserPayloadSectionHeight);
 
         public static float BrowserHeight =>
             Padding
+            + BrowserTabHeight
+            + Spacing
+            + BrowserToolbarHeight
             + BrowserToolbarHeight
             + BrowserContentHeight
-            + Spacing
             + BrowserFooterHeight
             + BrowserStatusHeight
             + Padding;

@@ -1,12 +1,9 @@
 using System;
-using System.Collections.Generic;
 using System.Text;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
-using Terraria.ModLoader;
-using TheArchitectsBlueprintMod.Core.Server;
 using TheArchitectsBlueprintMod.Debug;
 
 namespace TheArchitectsBlueprintMod.Core
@@ -20,27 +17,16 @@ namespace TheArchitectsBlueprintMod.Core
         public static readonly Color WarningColor = new(255, 215, 0);
 
         private const int MainWidth = 35;
-        private const int BodyRowsPerPage = 12;
         private const string CellSeparator = " | ";
         internal const string ChatTagName = "tabmanifest";
 
-        private static readonly List<(string Text, Color Color)> CachedLines = [];
         private static int CachedPageCount;
+        private static Manifest? CachedManifest;
+        private static string CachedPlayerName = string.Empty;
+        private static int CachedGuiPageSize;
 
         /// <summary>Number of pages in the last received manifest (0 when empty).</summary>
         internal static int CachedTotalPages => CachedPageCount;
-
-        /// <summary>Requests an authoritative manifest print for the given projection.</summary>
-        public static void Print(Projection projection)
-        {
-            // --- Never load CompiledMaps on the client; SP builds locally, MP sends ManifestRequest.
-
-            if (Main.dedServ)
-                return;
-
-            Mod mod = ModContent.GetInstance<global::TheArchitectsBlueprintMod.TheArchitectsBlueprintMod>()!;
-            PasteManifestNetworking.RequestPrint(mod, projection);
-        }
 
         /// <summary>Writes one manifest line to local chat and queues it for the batched mod info log.</summary>
         public static void EmitLocal(string message, Color color)
@@ -56,113 +42,76 @@ namespace TheArchitectsBlueprintMod.Core
                 echoToChat: false);
         }
 
-        /// <summary>Stores formatted lines, logs them all, and prints page 1 to chat.</summary>
-        public static void ReceiveAndPrintFirstPage(IReadOnlyList<(string Text, Color Color)> lines)
-        {
-            // --- Cache for clickable next-page tags; file log always gets the full dump.
-
-            CachedLines.Clear();
-            for (int i = 0; i < lines.Count; i++)
-            {
-                (string text, Color color) = lines[i];
-                CachedLines.Add((text, color));
-                TABLog.Info(
-                    text,
-                    TABLog.ManifestCategory,
-                    chatColor: color,
-                    ownerPlayer: null,
-                    echoToChat: false);
-            }
-
-            TABLog.Flush();
-            CachedPageCount = CountPages(CachedLines.Count);
-            PrintPage(1);
-        }
-
-        /// <summary>Prints one cached manifest page as a single multiline chat message.</summary>
+        /// <summary>Prints one cached Manifest GUI page from a chat paging tag.</summary>
         public static void PrintPage(int page)
         {
-            // --- Join body rows with color tags; append a next-page link when more pages remain.
-
-            if (CachedLines.Count == 0)
+            // --- Reuse the last printed GUI page cache.
+            if (CachedManifest is not Manifest cached || CachedGuiPageSize <= 0)
                 return;
 
-            int pageCount = Math.Max(1, CachedPageCount);
-            page = Math.Clamp(page, 1, pageCount);
-
-            int start;
-            int end;
-            GetPageRange(CachedLines.Count, page, out start, out end);
-
-            var builder = new StringBuilder(512);
-            for (int i = start; i < end; i++)
-            {
-                if (builder.Length > 0)
-                    builder.Append('\n');
-                (string text, Color color) = CachedLines[i];
-                builder.Append(WrapWithColorTag(text, color));
-            }
-
-            if (page < pageCount)
-            {
-                builder.Append('\n');
-                builder.Append('[').Append(ChatTagName).Append(':').Append(page + 1).Append(']');
-            }
-            else if (pageCount > 1)
-            {
-                builder.Append('\n');
-                builder.Append(WrapWithColorTag(
-                    Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Manifest.PageEnd", page, pageCount),
-                    HeaderColor));
-            }
-
-            Main.NewText(builder.ToString());
+            PrintGuiPage(cached, CachedPlayerName, page - 1, CachedGuiPageSize);
         }
 
-        /// <summary>Invokes <paramref name="emit"/> for each formatted manifest chat line in print order.</summary>
-        public static void EnumerateLines(Manifest manifest, string playerName, Action<string, Color> emit)
+        /// <summary>Prints one Manifest GUI page of up to <paramref name="pageSize"/> entries to chat.</summary>
+        public static void PrintGuiPage(Manifest manifest, string playerName, int page, int pageSize)
         {
-            // --- Same row order as the former local PrintManifest path.
+            // --- Format the visible page only, then send it as one chat message.
 
-            emit(
+            if (manifest is null)
+                return;
+
+            CachedManifest = manifest;
+            CachedPlayerName = playerName ?? string.Empty;
+            CachedGuiPageSize = Math.Max(1, pageSize);
+
+            int safeSize = CachedGuiPageSize;
+            int pageCount = Math.Max(1, (manifest.Entries.Count + safeSize - 1) / safeSize);
+            CachedPageCount = pageCount;
+            int safePage = Math.Clamp(page, 0, pageCount - 1);
+            int start = safePage * safeSize;
+            int end = Math.Min(manifest.Entries.Count, start + safeSize);
+
+            var builder = new StringBuilder(512);
+            builder.Append(WrapWithColorTag(
                 Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Manifest.Header"),
-                HeaderColor);
+                HeaderColor));
 
             if (manifest.IsEmpty)
             {
-                emit(
+                builder.Append('\n');
+                builder.Append(WrapWithColorTag(
                     Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Manifest.Empty"),
-                    OkColor);
+                    OkColor));
+                Main.NewText(builder.ToString());
                 return;
             }
 
-            emit(FormatHeaderRow(), HeaderColor);
-
-            for (int i = 0; i < manifest.Entries.Count; i++)
+            builder.Append('\n');
+            builder.Append(WrapWithColorTag(FormatHeaderRow(), HeaderColor));
+            for (int i = start; i < end; i++)
             {
                 ManifestEntry entry = manifest.Entries[i];
                 Color color = entry.MissingCount > 0 || entry.ToolMissingCount > 0
                     ? MissingColor
                     : OkColor;
-                emit(FormatEntry(entry, playerName), color);
+                builder.Append('\n');
+                builder.Append(WrapWithColorTag(FormatEntry(entry, playerName), color));
             }
 
-            if (manifest.Unresolved.Count > 0)
+            if (safePage + 1 < pageCount)
             {
-                string header = Language.GetTextValue(
-                    "Mods.TheArchitectsBlueprintMod.UI.Manifest.Unresolved",
-                    manifest.Unresolved.Count);
-                emit(header, WarningColor);
-                for (int i = 0; i < manifest.Unresolved.Count; i++)
-                    emit($"  {manifest.Unresolved[i]}", WarningColor);
+                builder.Append('\n');
+                builder.Append('[').Append(ChatTagName).Append(':').Append(safePage + 2).Append(']');
+            }
+            else if (pageCount > 1)
+            {
+                builder.Append('\n');
+                builder.Append(WrapWithColorTag(
+                    Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Manifest.PageEnd", safePage + 1, pageCount),
+                    HeaderColor));
             }
 
-            if (manifest.IsSatisfied)
-            {
-                emit(
-                    Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Manifest.Satisfied"),
-                    OkColor);
-            }
+            Main.NewText(builder.ToString());
         }
 
         /// <summary>Formats the unpadded column header row for the manifest table.</summary>
@@ -299,40 +248,6 @@ namespace TheArchitectsBlueprintMod.Core
             // --- Nested [i:id] tags parse inside the colored span.
 
             return $"[c/{color.R:X2}{color.G:X2}{color.B:X2}:{text}]";
-        }
-
-        /// <summary>Computes how many chat pages a line list needs (header lines stay on page 1).</summary>
-        private static int CountPages(int lineCount)
-        {
-            // --- Page 1 can hold a few header lines plus BodyRowsPerPage body rows.
-
-            if (lineCount <= 0)
-                return 0;
-
-            int headerLines = Math.Min(2, lineCount);
-            int bodyLines = Math.Max(0, lineCount - headerLines);
-            if (bodyLines <= BodyRowsPerPage)
-                return 1;
-
-            return 1 + (int)Math.Ceiling((bodyLines - BodyRowsPerPage) / (double)BodyRowsPerPage);
-        }
-
-        /// <summary>Resolves inclusive start and exclusive end indices for a 1-based page.</summary>
-        private static void GetPageRange(int lineCount, int page, out int start, out int end)
-        {
-            // --- Page 1 includes header rows; later pages are pure BodyRowsPerPage slices.
-
-            int headerLines = Math.Min(2, lineCount);
-            if (page <= 1)
-            {
-                start = 0;
-                end = Math.Min(lineCount, headerLines + BodyRowsPerPage);
-                return;
-            }
-
-            int bodyStart = headerLines + BodyRowsPerPage + (page - 2) * BodyRowsPerPage;
-            start = Math.Min(lineCount, bodyStart);
-            end = Math.Min(lineCount, start + BodyRowsPerPage);
         }
     }
 }

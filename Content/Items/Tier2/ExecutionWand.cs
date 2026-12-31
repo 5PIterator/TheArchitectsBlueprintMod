@@ -98,8 +98,7 @@ namespace TheArchitectsBlueprintMod.Content.Items
 		{
 			CreateRecipe()
 				.AddIngredient<PasteStick>(1)
-				.AddIngredient(ItemID.Obsidian, 1)
-				.AddIngredient(ItemID.FlaskofFire, 1)
+				.AddIngredient(ItemID.Amethyst, 1)
 				.AddIngredient(ItemID.Wood, 25)
 				//.AddIngredient(5710, 25) // Feywood (not in 1.4.9 ItemID)
 				.AddTile(TileID.LivingLoom)

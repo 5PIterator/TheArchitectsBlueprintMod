@@ -12,6 +12,8 @@ namespace TheArchitectsBlueprintMod.Core.Phases
     public readonly struct ClearPhaseStrategy
     {
         public ClearItemDropStyle ItemDrop { get; init; }
+
+        public bool EntityItems { get; init; }
     }
 
     /// <summary>Executes destination clear tasks layer-by-layer.</summary>

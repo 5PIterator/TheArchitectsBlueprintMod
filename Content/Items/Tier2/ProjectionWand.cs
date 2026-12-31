@@ -150,7 +150,7 @@ namespace TheArchitectsBlueprintMod.Content.Items
 			CreateRecipe()
 				.AddIngredient<CopyStick>(1)
 				.AddIngredient(ItemID.Ruby, 1)
-				.AddIngredient(ItemID.AcornAxe, 1) // Axe of Regrowth
+				.AddIngredient(ItemID.StaffofRegrowth, 1)
 				.AddIngredient(ItemID.Wood, 25)
 				//.AddIngredient(5710, 25) // Feywood (not in 1.4.9 ItemID)
 				.AddTile(TileID.LivingLoom)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using Microsoft.Xna.Framework;
@@ -717,6 +718,172 @@ namespace TheArchitectsBlueprintMod.Core
                 long l => (int)l,
                 _ => fallback,
             };
+        }
+
+        /// <summary>One item sitting in a live or payload entity slot.</summary>
+        internal readonly record struct EntityItemSlot(int Slot, Item Item);
+
+        /// <summary>Collects occupied live chest or TileEntity items at exact world coordinates.</summary>
+        public static bool TryCollectLiveItems(int worldX, int worldY, List<EntityItemSlot> items)
+        {
+            // --- Clone occupied slots so callers can extract without holding live Item references.
+
+            items.Clear();
+            if (TryFindChestIndexAtExact(worldX, worldY, out int chestIndex))
+            {
+                Chest chest = Main.chest[chestIndex];
+                if (chest.item is null)
+                    return true;
+
+                int limit = Math.Min(chest.item.Length, PayloadEntityLimits.MaxChestItemSlots);
+                for (int slot = 0; slot < limit; slot++)
+                {
+                    Item live = chest.item[slot];
+                    if (live is null || live.IsAir)
+                        continue;
+                    items.Add(new EntityItemSlot(slot, live.Clone()));
+                }
+
+                return true;
+            }
+
+            if (!TileEntity.ByPosition.TryGetValue(new Point16(worldX, worldY), out TileEntity? te) || te is null)
+                return false;
+
+            CollectTileEntityItems(te, items);
+            return true;
+        }
+
+        /// <summary>Collects occupied payload sidecar items for fill planning and place arrows.</summary>
+        public static void CollectPayloadItems(in PayloadEntity entity, List<EntityItemSlot> items)
+        {
+            // --- Read identity slots from chest/doll tags, then ItemIO blobs on generic TE item fields.
+
+            items.Clear();
+            if (!entity.HasData || entity.Data is null)
+                return;
+
+            TagCompound data = entity.Data;
+            if (string.Equals(entity.FullName, PayloadEntityNames.Chest, StringComparison.Ordinal)
+                || string.Equals(entity.FullName, PayloadEntityNames.DisplayDoll, StringComparison.Ordinal)
+                || string.Equals(entity.FullName, PayloadEntityNames.HatRack, StringComparison.Ordinal))
+            {
+                AppendIdentitySlots(data, "items", 0, items);
+                AppendIdentitySlots(data, "dyes", 8, items);
+                return;
+            }
+
+            if (data.ContainsKey("item") && data["item"] is TagCompound itemTag
+                && TryLoadItemIOTag(itemTag, out Item loaded))
+            {
+                items.Add(new EntityItemSlot(0, loaded));
+            }
+        }
+
+        /// <summary>Removes one live entity item and returns a clone of the extracted stack.</summary>
+        public static bool TryTakeLiveItem(int worldX, int worldY, int slot, out Item taken)
+        {
+            // --- Clear the live slot after cloning so Store arrows own the extracted stack.
+
+            taken = new Item();
+            if (TryFindChestIndexAtExact(worldX, worldY, out int chestIndex))
+            {
+                Chest chest = Main.chest[chestIndex];
+                if (chest.item is null || (uint)slot >= (uint)chest.item.Length)
+                    return false;
+
+                Item live = chest.item[slot];
+                if (live is null || live.IsAir)
+                    return false;
+
+                taken = live.Clone();
+                live.TurnToAir();
+                if (Main.netMode == NetmodeID.Server)
+                    NetMessage.SendData(MessageID.SyncChestItem, -1, -1, null, chestIndex, slot);
+                return true;
+            }
+
+            if (!TileEntity.ByPosition.TryGetValue(new Point16(worldX, worldY), out TileEntity? te) || te is null)
+                return false;
+
+            if (!TryGetTileEntitySlot(te, slot, out Item? liveItem) || liveItem is null || liveItem.IsAir)
+                return false;
+
+            taken = liveItem.Clone();
+            liveItem.TurnToAir();
+            if (Main.netMode == NetmodeID.Server)
+                NetMessage.SendData(MessageID.TileEntitySharing, -1, -1, null, te.ID, worldX, worldY);
+            return true;
+        }
+
+        /// <summary>Writes one item into a live chest or TileEntity slot.</summary>
+        public static bool TryInsertLiveItem(int worldX, int worldY, int slot, Item item)
+        {
+            // --- Replace the destination slot and sync the host table.
+
+            if (item is null || item.IsAir)
+                return false;
+
+            if (TryFindChestIndexAtExact(worldX, worldY, out int chestIndex))
+            {
+                Chest chest = Main.chest[chestIndex];
+                if (chest.item is null || (uint)slot >= (uint)chest.item.Length)
+                    return false;
+
+                chest.item[slot] = item.Clone();
+                if (Main.netMode == NetmodeID.Server)
+                    NetMessage.SendData(MessageID.SyncChestItem, -1, -1, null, chestIndex, slot);
+                return true;
+            }
+
+            if (!TileEntity.ByPosition.TryGetValue(new Point16(worldX, worldY), out TileEntity? te) || te is null)
+                return false;
+
+            if (!TryGetTileEntitySlot(te, slot, out Item? liveItem) || liveItem is null)
+                return false;
+
+            liveItem.TurnToAir();
+            liveItem.SetDefaults(item.type);
+            liveItem.stack = item.stack;
+            if (item.prefix > 0)
+                liveItem.Prefix(item.prefix);
+            if (Main.netMode == NetmodeID.Server)
+                NetMessage.SendData(MessageID.TileEntitySharing, -1, -1, null, te.ID, worldX, worldY);
+            return true;
+        }
+
+        /// <summary>Clears chest names and sign text without touching item slots.</summary>
+        public static bool TryClearEntityMetadata(string fullName, int worldX, int worldY)
+        {
+            // --- Extract arrows own item slots; names and sign text still need a wipe.
+
+            if (string.Equals(fullName, PayloadEntityNames.Chest, StringComparison.Ordinal))
+                return TryApplyChestData(worldX, worldY, new TagCompound { ["name"] = string.Empty });
+            if (string.Equals(fullName, PayloadEntityNames.Sign, StringComparison.Ordinal))
+                return TryWipeSign(worldX, worldY);
+            return true;
+        }
+
+        /// <summary>Applies sidecar name/text without writing item slots.</summary>
+        public static bool TryApplyEntityMetadata(in PayloadEntity entity, int worldX, int worldY)
+        {
+            // --- Names and sign text stay on the override path; item slots arrive later by arrow.
+
+            if (!entity.HasData || entity.Data is null)
+                return true;
+
+            if (string.Equals(entity.FullName, PayloadEntityNames.Chest, StringComparison.Ordinal))
+            {
+                var metadata = new TagCompound();
+                if (entity.Data.ContainsKey("name"))
+                    metadata["name"] = entity.Data.GetString("name");
+                return TryApplyChestData(worldX, worldY, metadata);
+            }
+
+            if (string.Equals(entity.FullName, PayloadEntityNames.Sign, StringComparison.Ordinal))
+                return TryApplySignData(worldX, worldY, entity.Data);
+
+            return true;
         }
 
         /// <summary>Clears live chest, sign, or TileEntity contents at exact world coordinates.</summary>
@@ -1527,6 +1694,146 @@ namespace TheArchitectsBlueprintMod.Core
             }
 
             wipedKnownItems = false;
+        }
+
+        /// <summary>Appends identity inventory tags as cloned items, offsetting dye slots.</summary>
+        private static void AppendIdentitySlots(
+            TagCompound data,
+            string key,
+            int slotOffset,
+            List<EntityItemSlot> items)
+        {
+            // --- Skip missing lists; unresolved identity rows stay out of the arrow queue.
+
+            if (!data.ContainsKey(key) || data[key] is not IList<TagCompound> slots)
+                return;
+
+            for (int i = 0; i < slots.Count; i++)
+            {
+                TagCompound entry = slots[i];
+                int slot = ReadSlotIndex(entry, i) + slotOffset;
+                if (!TryLoadIdentityItem(entry, out Item loaded))
+                    continue;
+                items.Add(new EntityItemSlot(slot, loaded));
+            }
+        }
+
+        /// <summary>Collects occupied vanilla TileEntity item and dye slots.</summary>
+        private static void CollectTileEntityItems(TileEntity te, List<EntityItemSlot> items)
+        {
+            // --- Public item fields first, then doll/hat-rack arrays with dye slots offset by 8.
+
+            switch (te)
+            {
+                case TEItemFrame itemFrame:
+                    AddLiveSlot(items, 0, itemFrame.item);
+                    return;
+                case TEWeaponsRack weaponsRack:
+                    AddLiveSlot(items, 0, weaponsRack.item);
+                    return;
+                case TEFoodPlatter foodPlatter:
+                    AddLiveSlot(items, 0, foodPlatter.item);
+                    return;
+                case TEDisplayDoll:
+                    CollectInventoryField(te, DisplayDollItemsField, 0, items);
+                    CollectInventoryField(te, DisplayDollDyesField, 8, items);
+                    return;
+                case TEHatRack:
+                    CollectInventoryField(
+                        te,
+                        typeof(TEHatRack).GetField("_items", BindingFlags.Instance | BindingFlags.NonPublic),
+                        0,
+                        items);
+                    CollectInventoryField(
+                        te,
+                        typeof(TEHatRack).GetField("_dyes", BindingFlags.Instance | BindingFlags.NonPublic),
+                        8,
+                        items);
+                    return;
+            }
+        }
+
+        /// <summary>Resolves a live TileEntity slot, including dye slots offset by 8.</summary>
+        private static bool TryGetTileEntitySlot(TileEntity te, int slot, out Item? item)
+        {
+            // --- Map public item fields and doll/hat-rack arrays onto the same slot numbers as collect.
+
+            item = null;
+            switch (te)
+            {
+                case TEItemFrame itemFrame:
+                    itemFrame.item ??= new Item();
+                    if (slot != 0)
+                        return false;
+                    item = itemFrame.item;
+                    return true;
+                case TEWeaponsRack weaponsRack:
+                    weaponsRack.item ??= new Item();
+                    if (slot != 0)
+                        return false;
+                    item = weaponsRack.item;
+                    return true;
+                case TEFoodPlatter foodPlatter:
+                    foodPlatter.item ??= new Item();
+                    if (slot != 0)
+                        return false;
+                    item = foodPlatter.item;
+                    return true;
+                case TEDisplayDoll:
+                    return TryGetInventoryFieldSlot(te, DisplayDollItemsField, DisplayDollDyesField, slot, out item);
+                case TEHatRack:
+                    return TryGetInventoryFieldSlot(
+                        te,
+                        typeof(TEHatRack).GetField("_items", BindingFlags.Instance | BindingFlags.NonPublic),
+                        typeof(TEHatRack).GetField("_dyes", BindingFlags.Instance | BindingFlags.NonPublic),
+                        slot,
+                        out item);
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Reads one slot from item or dye arrays.</summary>
+        private static bool TryGetInventoryFieldSlot(
+            TileEntity te,
+            FieldInfo? itemsField,
+            FieldInfo? dyesField,
+            int slot,
+            out Item? item)
+        {
+            // --- Slots 0-7 are items; 8-15 are dyes.
+
+            item = null;
+            FieldInfo? field = slot >= 8 ? dyesField : itemsField;
+            int index = slot >= 8 ? slot - 8 : slot;
+            if (field?.GetValue(te) is not Item[] items || (uint)index >= (uint)items.Length)
+                return false;
+
+            items[index] ??= new Item();
+            item = items[index];
+            return true;
+        }
+
+        /// <summary>Clones occupied slots from a reflected Item[] field.</summary>
+        private static void CollectInventoryField(TileEntity te, FieldInfo? field, int slotOffset, List<EntityItemSlot> items)
+        {
+            // --- Skip missing arrays; clone occupied slots with the dye offset applied.
+
+            if (field?.GetValue(te) is not Item[] liveItems)
+                return;
+
+            for (int i = 0; i < liveItems.Length; i++)
+                AddLiveSlot(items, slotOffset + i, liveItems[i]);
+        }
+
+        /// <summary>Adds a cloned live item when the slot is occupied.</summary>
+        private static void AddLiveSlot(List<EntityItemSlot> items, int slot, Item? live)
+        {
+            // --- Ignore air so extract queues stay sparse.
+
+            if (live is null || live.IsAir)
+                return;
+            items.Add(new EntityItemSlot(slot, live.Clone()));
         }
 
         /// <summary>Turns every item in a reflected Item[] field to air.</summary>

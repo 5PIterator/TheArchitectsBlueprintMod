@@ -46,8 +46,7 @@ namespace TheArchitectsBlueprintMod.Core.Server
                 {
                     if (op.Execution.Owner != i)
                         continue;
-                    if (op.TryBuildOverlaySnapshot(out PasteOverlaySnapshot snap))
-                        list.Add(snap);
+                    list.Add(op.BuildBrowserSnapshot());
                 }
 
                 if (list.Count == 0 && _lastSentSnapshotCountByPlayer[i] == 0)
@@ -68,7 +67,11 @@ namespace TheArchitectsBlueprintMod.Core.Server
             {
                 PasteOverlaySnapshot s = snapshots[i];
                 writer.Write(s.OverlayId);
+                writer.Write(s.CorrelationId);
                 writer.Write(s.IsPlacePhase);
+                writer.Write(s.Percent);
+                writer.Write(s.TerminalState);
+                writer.Write(s.Error ?? string.Empty);
                 WritePointArray(writer, s.Pending);
                 WritePointArray(writer, s.Clear);
                 WritePointArray(writer, s.Place);
@@ -86,7 +89,11 @@ namespace TheArchitectsBlueprintMod.Core.Server
             for (int i = 0; i < count; i++)
             {
                 int overlayId = reader.ReadInt32();
+                int correlationId = reader.ReadInt32();
                 bool isPlacePhase = reader.ReadBoolean();
+                int percent = reader.ReadInt32();
+                byte terminalState = reader.ReadByte();
+                string error = reader.ReadString();
                 Point[] pending = ReadPointArray(reader);
                 Point[] clear = ReadPointArray(reader);
                 Point[] place = ReadPointArray(reader);
@@ -94,7 +101,11 @@ namespace TheArchitectsBlueprintMod.Core.Server
                 arr[i] = new PasteOverlaySnapshot
                 {
                     OverlayId = overlayId,
+                    CorrelationId = correlationId,
                     IsPlacePhase = isPlacePhase,
+                    Percent = percent,
+                    TerminalState = terminalState,
+                    Error = error,
                     Pending = pending,
                     Clear = clear,
                     Place = place,

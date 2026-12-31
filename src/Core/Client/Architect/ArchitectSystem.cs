@@ -48,7 +48,11 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         private const string IconsRoot = "Content/Icons";
         private const string EntryIconAssetPath = "Content/Icons/ArchitectMode";
         internal const string SearchIconPath = "Content/Icons/Button_Search";
-        internal const string ManifestIconPath = "Content/Icons/Manifest";
+        internal const string ActiveIconPath = "Content/Icons/BrowserActive";
+        internal const string LocalIconPath = "Content/Icons/BrowserLocal";
+        internal const string RemoteIconPath = "Content/Icons/BrowserRemote";
+        internal const string ManifestIconPath = "Content/Icons/BrowserManifest";
+        internal const string RefreshIconPath = "Content/Icons/BrowserRefresh";
         internal const string CutIconPath = "Content/Icons/Cut";
         internal const string SettingsIconPath = "Content/Icons/settings";
 
@@ -68,7 +72,11 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         [
             EntryIconAssetPath,
             SearchIconPath,
+            ActiveIconPath,
+            LocalIconPath,
+            RemoteIconPath,
             ManifestIconPath,
+            RefreshIconPath,
             "Content/Icons/PIN",
             "Content/Icons/SET",
             "Content/Icons/Include",

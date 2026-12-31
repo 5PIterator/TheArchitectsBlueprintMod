@@ -87,6 +87,9 @@ namespace TheArchitectsBlueprintMod.Config
 
         [DefaultValue(PlaceStyle.Place)]
         public PlaceStyle Style = PlaceStyle.Place;
+
+        [DefaultValue(true)]
+        public bool EntityItems = true;
     }
 
     /// <summary>Plan-phase strategies that control how clear/place task queues are built.</summary>
@@ -101,6 +104,9 @@ namespace TheArchitectsBlueprintMod.Config
     {
         [DefaultValue(ClearItemDropStyle.Void)]
         public ClearItemDropStyle ItemDrop = ClearItemDropStyle.Void;
+
+        [DefaultValue(true)]
+        public bool EntityItems = true;
     }
 
     /// <summary>Cut-phase execution strategy.</summary>
@@ -185,6 +191,10 @@ namespace TheArchitectsBlueprintMod.Config
         [DefaultValue(true)]
         public bool AllowClientPreferences = true;
 
+        [DefaultValue(1)]
+        [Range(0, 100)]
+        public int ManaPerTile = 1;
+
         public PastePhasePolicy<ClearPhaseStrategy> ToPolicy(in ClearPhaseStrategy strategy) => new()
         {
             Active = Active,
@@ -213,6 +223,10 @@ namespace TheArchitectsBlueprintMod.Config
 
         [DefaultValue(true)]
         public bool AllowClientPreferences = true;
+
+        [DefaultValue(1)]
+        [Range(0, 100)]
+        public int ManaPerTile = 1;
 
         public PastePhasePolicy<PlacePhaseStrategy> ToPolicy(in PlacePhaseStrategy strategy) => new()
         {
@@ -272,7 +286,7 @@ namespace TheArchitectsBlueprintMod.Config
         [DefaultValue(true)] public bool Block = true;
         [DefaultValue(true)] public bool Falling = true;
         [DefaultValue(true)] public bool Frame = true;
-        [DefaultValue(false)] public bool Entity = false;
+        [DefaultValue(true)] public bool Entity = true;
         [DefaultValue(true)] public bool Custom = true;
         [DefaultValue(true)] public bool Paint = true;
         [DefaultValue(true)] public bool Wiring = true;

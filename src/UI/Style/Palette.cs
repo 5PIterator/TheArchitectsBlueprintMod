@@ -4,19 +4,19 @@ namespace TheArchitectsBlueprintMod.UI.Style
 {
     /// <summary>
     /// Single source of truth for overlay colors across all Architect's Blueprint systems.
-    /// Colors map to the gem/material theme (PIN=diamond, SET=sapphire,
-    /// CPY=aquamarine, INC=topaz, EXC=amber, CUT=ruby, PST=emerald, RST=obsidian).
+    /// Colors map to the gem/material theme (PIN=diamond, SET=obsidian,
+    /// CPY=sapphire, INC=topaz, EXC=amber, CUT=ruby, PST=emerald, RST=amethyst).
     /// </summary>
     public static class Palette
     {
         /// <summary>White — pin point A, drawn as that corner of the selection.</summary>
         public static readonly Color PinAColor = Color.White;
 
-        /// <summary>Sapphire blue — pin point B marker (SET action).</summary>
-        public static readonly Color PinBColor = new(15, 82, 186);
+        /// <summary>Obsidian gray — pin point B marker (SET action).</summary>
+        public static readonly Color PinBColor = new(80, 80, 80);
 
-        /// <summary>Aquamarine sky blue — projection/copy target border (CPY action).</summary>
-        public static readonly Color ProjectionCopyColor = new(64, 156, 255);
+        /// <summary>Sapphire blue — projection/copy target border (CPY action).</summary>
+        public static readonly Color ProjectionCopyColor = new(15, 82, 186);
 
         /// <summary>Ruby red — CUT toggle accent. The projection target keeps <see cref="ProjectionCopyColor"/>.</summary>
         public static readonly Color ProjectionCutColor = new(200, 20, 60);
@@ -42,8 +42,8 @@ namespace TheArchitectsBlueprintMod.UI.Style
         /// <summary>Amber orange — EXCLUDE rectangle gesture preview.</summary>
         public static readonly Color ExcludePreviewColor = new(255, 140, 0);
 
-        /// <summary>Obsidian gray — RESET action tint.</summary>
-        public static readonly Color ResetColor = new(80, 80, 80);
+        /// <summary>Amethyst purple — RESET action tint.</summary>
+        public static readonly Color ResetColor = new(170, 90, 220);
 
         /// <summary>Bright cyan — projection targeted by payload import/export UI.</summary>
         public static readonly Color PayloadIoHighlightColor = new(0, 220, 255);

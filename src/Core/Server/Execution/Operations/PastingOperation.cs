@@ -2,9 +2,13 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.ID;
+using Terraria.Localization;
+using Terraria.ModLoader;
 using TheArchitectsBlueprintMod.Config;
 using TheArchitectsBlueprintMod.Core.Layers;
 using TheArchitectsBlueprintMod.Core.Phases;
+using TheArchitectsBlueprintMod.Core.Server;
 using TheArchitectsBlueprintMod.Debug;
 
 namespace TheArchitectsBlueprintMod.Core
@@ -80,6 +84,8 @@ namespace TheArchitectsBlueprintMod.Core
         private int _overlayDoneTrackedLayer = -1;
 
         private readonly PasteProgressTracker _progress;
+        private bool _waitingForMana;
+        private bool _announcedClearSkip;
 
         public bool ApplySourceClear { get; }
         public PasteContext Context { get; private set; } = default!;
@@ -107,6 +113,20 @@ namespace TheArchitectsBlueprintMod.Core
 
         /// <summary>Grouped place and clear failures, or empty when every task succeeded.</summary>
         internal string PlacementFailureSummary => _progress.FailedCount == 0 ? string.Empty : _progress.FormatFailureSummary();
+
+        /// <summary>Current phase completion as a 0-100 percent for the Active browser row.</summary>
+        internal int ProgressPercent
+        {
+            get
+            {
+                // --- Use the live phase counters; a missing total stays at zero.
+                if (_progress.PhaseTotal <= 0)
+                    return 0;
+
+                int percent = (int)Math.Round(_progress.PhaseProcessed * 100d / _progress.PhaseTotal);
+                return Math.Clamp(percent, 0, 100);
+            }
+        }
 
         /// <summary>Marks this operation as naturally completed.</summary>
         internal void MarkCompleted()
@@ -258,8 +278,96 @@ namespace TheArchitectsBlueprintMod.Core
         internal void RecordTaskCompletion(
             PasteProgressOutcome outcome,
             LayerFailReason failReason = LayerFailReason.None,
-            string? detail = null) =>
+            string? detail = null)
+        {
+            // --- Count the result, then tell the owner once when a clear is skipped.
+
             _progress.RecordCompletion(outcome, failReason, detail);
+            if (outcome == PasteProgressOutcome.Failed
+                && failReason is LayerFailReason.ClearBlocked or LayerFailReason.InvalidPlacement or LayerFailReason.Unknown)
+            {
+                AnnounceClearSkip(failReason);
+            }
+        }
+
+        /// <summary>Tells the paste owner that a blocked clear was skipped.</summary>
+        private void AnnounceClearSkip(LayerFailReason failReason)
+        {
+            // --- One chat line per paste; later skips stay in the failure summary.
+
+            if (_announcedClearSkip)
+                return;
+
+            _announcedClearSkip = true;
+            string reason = failReason == LayerFailReason.ClearBlocked
+                ? Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Paste.ClearSkipped")
+                : Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Paste.ClearSkippedReason", failReason.ToString());
+            Player player = Context.Player;
+            if (Main.netMode == NetmodeID.Server)
+            {
+                Mod? mod = ModContent.GetInstance<TheArchitectsBlueprintMod>();
+                if (mod is not null)
+                    PasteNetworking.SendOwnerChatLine(mod, player.whoAmI, reason, null, Color.Orange);
+            }
+            else if (player.whoAmI == Main.myPlayer)
+            {
+                Main.NewText(reason, Color.Orange);
+            }
+        }
+
+        /// <summary>Returns whether the paste owner can pay mana for the next clear or place task.</summary>
+        internal bool TryAffordPasteMana(int tileCount, int manaPerTile)
+        {
+            // --- Zero cost always proceeds; otherwise compare owner mana to tiles times the per-tile rate.
+
+            int cost = Math.Max(0, tileCount) * Math.Max(0, manaPerTile);
+            if (cost <= 0)
+            {
+                _waitingForMana = false;
+                return true;
+            }
+
+            Player player = Context.Player;
+            if (player.statMana >= cost)
+            {
+                _waitingForMana = false;
+                return true;
+            }
+
+            // Announce the wait once, then leave the current queues unchanged.
+            if (!_waitingForMana)
+            {
+                _waitingForMana = true;
+                string message = Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.Paste.WaitingForMana");
+                if (Main.netMode == NetmodeID.Server)
+                {
+                    Mod? mod = ModContent.GetInstance<TheArchitectsBlueprintMod>();
+                    if (mod is not null)
+                        PasteNetworking.SendOwnerChatLine(mod, player.whoAmI, message, null, Color.Orange);
+                }
+                else if (player.whoAmI == Main.myPlayer)
+                {
+                    Main.NewText(message, Color.Orange);
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Deducts mana for tiles that a clear or place task successfully finished.</summary>
+        internal void SpendPasteMana(int successfulTiles, int manaPerTile)
+        {
+            // --- Skip free work, clamp remaining mana at zero, then sync the owner in multiplayer.
+
+            int cost = Math.Max(0, successfulTiles) * Math.Max(0, manaPerTile);
+            if (cost <= 0)
+                return;
+
+            Player player = Context.Player;
+            player.statMana = Math.Max(0, player.statMana - cost);
+            if (Main.netMode == NetmodeID.Server)
+                NetMessage.SendData(MessageID.PlayerMana, -1, -1, null, player.whoAmI);
+        }
 
         /// <summary>
         /// Called when this operation leaves <see cref="PastingSystem"/> (completion, cancel, or invalid projection).
@@ -518,9 +626,14 @@ namespace TheArchitectsBlueprintMod.Core
                 return true;
             }
 
-            // Vacant payload cells are cleared at destination, not placed.
+            // Vacant payload cells are cleared at destination, not placed. Seed them so Transparent clear still covers air intent.
             if (pasteTile.PayloadCell.IsEmpty)
+            {
+                _allowedPlaceRelatives!.Add(rel);
+                budget--;
+                prepUnits++;
                 return true;
+            }
 
             // Fan the tile out across every applicable place layer, recording allowed relatives for later stages.
             QueuePlaceLayersForTile(
@@ -844,16 +957,47 @@ namespace TheArchitectsBlueprintMod.Core
                 doneList.Add(p);
             }
 
-            snapshot = new PasteOverlaySnapshot
+            snapshot = BuildBrowserSnapshot(
+                isPlacePhase,
+                pendingList.Count > 0 ? pendingList.ToArray() : [],
+                _currentStepClearTiles.Count > 0 ? _currentStepClearTiles.ToArray() : [],
+                _currentStepPlaceTiles.Count > 0 ? _currentStepPlaceTiles.ToArray() : [],
+                doneList.Count > 0 ? doneList.ToArray() : []);
+            return true;
+        }
+
+        /// <summary>Builds a browser-facing paste snapshot even while planning has no overlay tiles.</summary>
+        internal PasteOverlaySnapshot BuildBrowserSnapshot()
+        {
+            // --- Prefer the live overlay snapshot; otherwise send progress with empty tile lists.
+            if (TryBuildOverlaySnapshot(out PasteOverlaySnapshot snapshot))
+                return snapshot;
+
+            return BuildBrowserSnapshot(isPlacePhase: false, [], [], [], []);
+        }
+
+        /// <summary>Packs overlay tiles plus paste percent and terminal state for clients.</summary>
+        private PasteOverlaySnapshot BuildBrowserSnapshot(
+            bool isPlacePhase,
+            Point[] pending,
+            Point[] clear,
+            Point[] place,
+            Point[] done)
+        {
+            // --- Copy the current progress counters onto the overlay snapshot.
+            return new PasteOverlaySnapshot
             {
                 OverlayId = OverlayId,
+                CorrelationId = Execution.CorrelationId,
                 IsPlacePhase = isPlacePhase,
-                Pending = pendingList.Count > 0 ? pendingList.ToArray() : [],
-                Clear = _currentStepClearTiles.Count > 0 ? _currentStepClearTiles.ToArray() : [],
-                Place = _currentStepPlaceTiles.Count > 0 ? _currentStepPlaceTiles.ToArray() : [],
-                Done = doneList.Count > 0 ? doneList.ToArray() : []
+                Percent = ProgressPercent,
+                TerminalState = (byte)TerminalState,
+                Error = PlacementFailureSummary ?? string.Empty,
+                Pending = pending,
+                Clear = clear,
+                Place = place,
+                Done = done
             };
-            return true;
         }
 
         /// <summary>Clears per-layer “done” overlay tiles when the active clear/place layer or phase changes.</summary>

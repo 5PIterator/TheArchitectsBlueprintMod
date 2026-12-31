@@ -129,7 +129,7 @@ namespace TheArchitectsBlueprintMod.Content.Items
 			CreateRecipe()
 				.AddIngredient<IncludeStick>(1)
 				.AddIngredient<ExcludeStick>(1)
-				.AddIngredient(ItemID.AmberStaff, 1)
+				.AddIngredient(ItemID.ThunderSpear, 1) // Storm Spear
 				.AddIngredient(ItemID.Wood, 25)
 				//.AddIngredient(5710, 25) // Feywood (not in 1.4.9 ItemID)
 				.AddTile(TileID.LivingLoom)

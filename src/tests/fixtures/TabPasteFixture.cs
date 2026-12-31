@@ -64,7 +64,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             Payload source,
             IReadOnlyList<string>? modsLoaded,
             string passMessage,
-            string? sourceLabel = null)
+            string? sourceLabel = null,
+            bool compareFrames = true)
         {
             // --- Validate the payload, pack a chamber, then stock/paste with inventory restore.
 
@@ -93,7 +94,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 modsLoaded,
                 area,
                 passMessage,
-                sourceLabel ?? $"{source.Width}x{source.Height}");
+                sourceLabel ?? $"{source.Width}x{source.Height}",
+                compareFrames);
             IEnumerator? run = null;
             try
             {
@@ -118,7 +120,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             IReadOnlyList<string>? modsLoaded,
             Rectangle area,
             string passMessage,
-            string sourceLabel)
+            string sourceLabel,
+            bool compareFrames)
         {
             // --- Projection on the payload chamber → SetPayload → materials → paste+diff+teardown.
 
@@ -148,7 +151,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             IEnumerator materials = InventoryHelpers.RunWithInventoryRestore(
                 player,
-                GivePasteAndTeardown(player, projection, expected, caseTag, reporter, passMessage));
+                GivePasteAndTeardown(player, projection, expected, caseTag, reporter, passMessage, compareFrames));
             while (materials.MoveNext())
                 yield return materials.Current;
         }
@@ -160,7 +163,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             Payload expected,
             string caseTag,
             ITestCaseReporter reporter,
-            string passMessage)
+            string passMessage,
+            bool compareFrames)
         {
             // --- Fail closed on space; otherwise paste and clear the projection/world cells.
 
@@ -176,7 +180,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 expected,
                 caseTag,
                 reporter,
-                passMessage);
+                passMessage,
+                compareFrames: compareFrames);
             while (run.MoveNext())
                 yield return run.Current;
         }

@@ -114,8 +114,10 @@ namespace TheArchitectsBlueprintMod.Core.Layers
                 if (pasteTile.PayloadCell.IsEmpty && identifySubject == PasteSubject.Payload)
                     continue;
 
-                bool placementValid = subLayer.PlacementValid(in pasteTile, in identifyLookup, in context);
-                bool hasRequiredItems = subLayer.HasRequiredItems(in pasteTile, in identifyLookup, in context);
+                bool placementValid = identifySubject != PasteSubject.Payload
+                    || subLayer.PlacementValid(in pasteTile, in identifyLookup, in context);
+                bool hasRequiredItems = identifySubject != PasteSubject.Payload
+                    || subLayer.HasRequiredItems(in pasteTile, in identifyLookup, in context);
                 results.Add(new LayerIdentifyResult(subLayer, identifyResult, placementValid, hasRequiredItems));
                 break;
             }

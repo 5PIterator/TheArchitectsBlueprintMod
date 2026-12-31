@@ -45,15 +45,27 @@ namespace TheArchitectsBlueprintMod.Core.Phases
         {
             int success = 0;
             int batchTotal = Math.Min(tickSize, queue.Count);
+            int manaPerTile = Operation.PasteConfig.Phases.Clear.ManaPerTile;
             for (int i = 0; i < batchTotal; i++)
             {
                 if (queue.Count == 0)
                     break;
 
+                // Hold the next clear until the owner can pay for its current tile batch.
+                ClearingTask peeked = queue.Peek();
+                int tilesBefore = peeked.Tiles.Count;
+                if (!Operation.TryAffordPasteMana(tilesBefore, manaPerTile))
+                    break;
+
                 ClearingTask task = queue.Dequeue();
                 PasteProgress progress = Operation.CreateBatchProgress(i + 1, batchTotal);
                 task.AddTilesTo(currentStepTiles, Operation.PasteConfig.Limits.Server.MaxTilesPerCategory);
-                if (task.Execute(in context, in progress, out PasteProgressOutcome outcome, out var failReason, out string? detail))
+                bool completed = task.Execute(in context, in progress, out PasteProgressOutcome outcome, out var failReason, out string? detail);
+                int successfulTiles = 0;
+                if (outcome is PasteProgressOutcome.Ok or PasteProgressOutcome.InProgress)
+                    successfulTiles = completed ? tilesBefore : Math.Max(0, tilesBefore - task.Tiles.Count);
+                Operation.SpendPasteMana(successfulTiles, manaPerTile);
+                if (completed)
                 {
                     Operation.RecordTaskCompletion(outcome, failReason, detail);
                     success++;
@@ -84,15 +96,27 @@ namespace TheArchitectsBlueprintMod.Core.Phases
         {
             int success = 0;
             int batchTotal = Math.Min(tickSize, queue.Count);
+            int manaPerTile = Operation.PasteConfig.Phases.Place.ManaPerTile;
             for (int i = 0; i < batchTotal; i++)
             {
                 if (queue.Count == 0)
                     break;
 
+                // Hold the next place until the owner can pay for its current tile batch.
+                PlacingTask peeked = queue.Peek();
+                int tilesBefore = peeked.Tiles.Count;
+                if (!Operation.TryAffordPasteMana(tilesBefore, manaPerTile))
+                    break;
+
                 PlacingTask task = queue.Dequeue();
                 PasteProgress progress = Operation.CreateBatchProgress(i + 1, batchTotal);
                 task.AddTilesTo(currentStepTiles, Operation.PasteConfig.Limits.Server.MaxTilesPerCategory);
-                if (task.Execute(in context, in progress, out PasteProgressOutcome outcome, out var failReason, out string? detail))
+                bool completed = task.Execute(in context, in progress, out PasteProgressOutcome outcome, out var failReason, out string? detail);
+                int successfulTiles = 0;
+                if (outcome is PasteProgressOutcome.Ok or PasteProgressOutcome.InProgress)
+                    successfulTiles = completed ? tilesBefore : Math.Max(0, tilesBefore - task.Tiles.Count);
+                Operation.SpendPasteMana(successfulTiles, manaPerTile);
+                if (completed)
                 {
                     Operation.RecordTaskCompletion(outcome, failReason, detail);
                     success++;

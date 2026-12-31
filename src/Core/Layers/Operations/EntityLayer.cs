@@ -19,9 +19,31 @@ namespace TheArchitectsBlueprintMod.Core.Layers
 
         /// <summary>
         /// Always false so Transparent planning still queues a content override.
-        /// Inventory-aware matching of entity contents is planned separately.
+        /// Live contents are replaced or filled at Place time.
         /// </summary>
         public override bool Match(in PasteTile tile) => false;
+
+        /// <summary>True when fill is off, Sweep is on, or inventory can supply every payload item.</summary>
+        public override bool HasRequiredItems(in PasteTile tile, in PasteTileLookup lookup, in PasteContext context)
+        {
+            // --- Fill arrows consume identity items; override paste does not.
+
+            if (!context.FillEntityItems || !context.RequireItems || context.IsSweep || context.InventoryLookup is null)
+                return true;
+            if (context.Payload is null || !context.Payload.TryGetEntity(tile.Relative, out PayloadEntity entity))
+                return true;
+
+            var items = new List<PayloadEntityHandlers.EntityItemSlot>();
+            PayloadEntityHandlers.CollectPayloadItems(in entity, items);
+            for (int i = 0; i < items.Count; i++)
+            {
+                Item item = items[i].Item;
+                if (!context.InventoryLookup.HasItem(item.type, item.stack, item.prefix))
+                    return false;
+            }
+
+            return true;
+        }
 
         /// <summary>Claims the origin cell of a payload entity (place) or a live chest/sign/TE (clear).</summary>
         public override LayerResult Identify(
@@ -62,16 +84,17 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             return context.Payload is not null && context.Payload.TryGetEntity(tile.Relative, out _);
         }
 
-        /// <summary>Wipes live entity contents without destroying the host tile.</summary>
+        /// <summary>Extracts or wipes live entity contents without destroying the host tile.</summary>
         public override LayerResult Clear(TileBatch batch, in PasteContext context)
         {
-            // --- Direct wipe (void-equivalent). Future: Store-style paste arrows extract items first.
+            // --- EntityItems extracts occupied slots through paste arrows, then wipes leftover name/text.
 
             IReadOnlyList<PasteTile> tiles = batch.Tiles;
             if (tiles.Count == 0)
                 return LayerResult.Ok();
 
             var remaining = new List<PasteTile>();
+            var liveItems = new List<PayloadEntityHandlers.EntityItemSlot>();
             string? message = null;
             for (int i = 0; i < tiles.Count; i++)
             {
@@ -81,8 +104,32 @@ namespace TheArchitectsBlueprintMod.Core.Layers
 
                 message ??= LayerLogFormat.FormatEntity(liveName);
 
-                // TODO(entity-arrows): when ItemDrop is Store, fire paste arrows that move items out of
-                // the chest/TE into player or storage inventory, then wipe leftovers.
+                if (context.ClearEntityItems
+                    && PayloadEntityHandlers.TryCollectLiveItems(tile.World.X, tile.World.Y, liveItems)
+                    && liveItems.Count > 0)
+                {
+                    bool extracted = true;
+                    for (int s = 0; s < liveItems.Count; s++)
+                    {
+                        PayloadEntityHandlers.EntityItemSlot slot = liveItems[s];
+                        if (!TileExecutor.EnqueueExtractEntityItem(tile.World.X, tile.World.Y, slot.Slot, slot.Item, in context))
+                        {
+                            extracted = false;
+                            break;
+                        }
+                    }
+
+                    if (!extracted)
+                    {
+                        remaining.Add(tile);
+                        continue;
+                    }
+
+                    // Leave item slots for extract mutations; wipe name/text now so leftovers do not survive.
+                    PayloadEntityHandlers.TryClearEntityMetadata(liveName, tile.World.X, tile.World.Y);
+                    continue;
+                }
+
                 if (!WorldEntityOps.TryClearEntity(tile.World, in context))
                     remaining.Add(tile);
             }
@@ -118,8 +165,13 @@ namespace TheArchitectsBlueprintMod.Core.Layers
 
                 message ??= LayerLogFormat.FormatEntity(entity.FullName);
 
-                // TODO(entity-arrows): when RequireItems && !IsSweep, fire paste arrows that
-                // consume inventory items and insert them into the entity instead of LoadData override.
+                if (context.FillEntityItems && !context.IsSweep)
+                {
+                    if (!TryFillEntityFromInventory(tile.World, in entity, in context))
+                        remaining.Add(tile);
+                    continue;
+                }
+
                 if (!WorldEntityOps.TryPasteEntity(tile.World, in entity, in context))
                     remaining.Add(tile);
             }
@@ -129,6 +181,39 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             if (remaining.Count < tiles.Count)
                 return LayerResult.OkWithRemaining(remaining, message, okLabel);
             return LayerResult.Fail(LayerFailReason.InvalidPlacement, message);
+        }
+
+        /// <summary>Ensures the host exists, writes name/text, then flies payload items into slots.</summary>
+        private static bool TryFillEntityFromInventory(Point world, in PayloadEntity entity, in PasteContext context)
+        {
+            // --- Host first, metadata next, then one insert arrow per occupied payload slot.
+
+            if (!PayloadEntityHandlers.TryFind(entity.FullName, world.X, world.Y)
+                && !PayloadEntityHandlers.TryEnsureHost(entity.FullName, world.X, world.Y))
+                return false;
+
+            if (!PayloadEntityHandlers.TryWipe(entity.FullName, world.X, world.Y))
+                return false;
+
+            if (!PayloadEntityHandlers.TryApplyEntityMetadata(in entity, world.X, world.Y))
+                return false;
+
+            var items = new List<PayloadEntityHandlers.EntityItemSlot>();
+            PayloadEntityHandlers.CollectPayloadItems(in entity, items);
+            bool consume = context.RequireItems;
+            for (int i = 0; i < items.Count; i++)
+            {
+                PayloadEntityHandlers.EntityItemSlot slot = items[i];
+                if (consume
+                    && context.InventoryLookup is not null
+                    && !context.InventoryLookup.HasItem(slot.Item.type, slot.Item.stack, slot.Item.prefix))
+                    return false;
+
+                if (!TileExecutor.EnqueueInsertEntityItem(world.X, world.Y, slot.Slot, slot.Item, in context, consume))
+                    return false;
+            }
+
+            return true;
         }
 
         public override void BeginPass(in PreviewDrawContext ctx) =>

@@ -30,7 +30,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 return false;
             }
 
-            WorldGen.KillTile(tile.X, tile.Y, fail: false, effectOnly: false, noItem: true);
+            TestChamberSystem.Instance.ClearCell(tile.X, tile.Y);
             bool placed = WorldGen.PlaceTile(tile.X, tile.Y, TileID.Stone, mute: true, forced: true, plr: -1, style: 0);
             if (!placed || !Main.tile[tile.X, tile.Y].HasTile || Main.tile[tile.X, tile.Y].TileType != TileID.Stone)
             {
@@ -44,8 +44,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         /// <summary>Clears a single world tile without dropping items.</summary>
         public static void ClearTile(Point tile)
         {
-            if (WorldGen.InWorld(tile.X, tile.Y))
-                WorldGen.KillTile(tile.X, tile.Y, fail: false, effectOnly: false, noItem: true);
+            TestChamberSystem.Instance.ClearCell(tile.X, tile.Y);
         }
 
         /// <summary>Fixture node ProjectionCopied: selection + projection over an area.</summary>
@@ -144,6 +143,43 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 }
 
                 run = stack.Run(player, reporter, caseTag, body, inRange, target.Subject);
+                while (run.MoveNext())
+                    yield return run.Current;
+            }
+            finally
+            {
+                if (run is null)
+                    stack.Dispose();
+                (run as IDisposable)?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Packs source and target chambers of the given size, seats the player, then runs <paramref name="body"/>.
+        /// </summary>
+        public static IEnumerator RunSizedChamber(
+            Player player,
+            IEnumerator body,
+            ITestCaseReporter reporter,
+            string caseTag,
+            int width,
+            int height)
+        {
+            // --- Same bottom platform as the 1x1 stone stack, sized to the payload under test.
+
+            if (!TestChamberSystem.Instance.HasOrigin)
+            {
+                reporter.Fail(caseTag, "Test chamber origin is not set.", TestPhase.Setup);
+                yield break;
+            }
+
+            ChamberStack stack = TestChamberSystem.Instance.BeginStack();
+            IEnumerator? run = null;
+            try
+            {
+                stack.Push(width, height, SupportSide.Bottom, supportTile: TileID.ObsidianBrick, name: "source");
+                Chamber target = stack.Push(width, height, SupportSide.Bottom, supportTile: TileID.ObsidianBrick, name: "target");
+                run = stack.Run(player, reporter, caseTag, body, seatInRange: true, reach: target.Subject);
                 while (run.MoveNext())
                     yield return run.Current;
             }
@@ -268,7 +304,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             ITestCaseReporter reporter,
             string passMessage,
             bool alsoAssertSourceCleared = false,
-            Point? sourceTile = null)
+            Point? sourceTile = null,
+            bool compareFrames = true)
         {
             // --- Yielded paste, target diff, optional source-clear check, teardown, cleanup.
 
@@ -299,7 +336,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             }
 
             Payload actual = Payload.FromWorld(projection.TargetArea);
-            if (!PayloadAssert.TryMatch(caseTag, reporter, expected, actual, projection.TargetArea))
+            if (!PayloadAssert.TryMatch(caseTag, reporter, expected, actual, projection.TargetArea, compareFrames))
             {
                 IEnumerator teardownFail = PasteHelpers.TeardownPasteArea(
                     projection, expected.Width, expected.Height, reporter, caseTag);

@@ -11,7 +11,6 @@ using TheArchitectsBlueprintMod.Debug;
 
 namespace TheArchitectsBlueprintMod.Core.TestCases.BrowserTests
 {
-#if false
     /// <summary>Payload browser list, filter, select, and close.</summary>
     [TestSubject]
     internal sealed class TestPayloadBrowser
@@ -186,6 +185,5 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.BrowserTests
             return true;
         }
     }
-#endif
 }
 #endif

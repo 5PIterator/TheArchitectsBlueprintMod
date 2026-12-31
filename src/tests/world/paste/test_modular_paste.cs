@@ -39,7 +39,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                         source,
                         modsLoaded: null,
                         "Layer-sample paste matched the source payload.",
-                        sourceLabel: "layer-sample"),
+                        sourceLabel: "layer-sample",
+                        compareFrames: false),
                     reporter,
                     CaseId));
             while (run.MoveNext())

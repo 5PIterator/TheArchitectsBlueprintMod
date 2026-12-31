@@ -20,17 +20,18 @@ TAB is a Terraria mod that allows players to copy and paste structures using the
 
 - **PIN:** Pins two points to define a new Blueprint. (White/Diamond/<>)
   - Creates a new Blueprint with each interaction.
-- **SET:** Edits bounds of an existing Blueprint (grab pins, edges, corners, inside). (.../|>)
+- **SET:** Edits bounds of an existing Blueprint (grab pins, edges, corners, inside). (Obsidian/|>)
   - If no Blueprint exists, behaves like PIN.
-- **RESET:** Clears the Blueprint bounds and tile selection mask. (.../#)
-  - Internal to blueprint tools; pairs well with a **red / ruby** accent in UI (see theme table below).
+- **RESET:** Clears the Blueprint bounds and tile selection mask. (Purple/Amethyst/#)
+  - Internal to blueprint tools.
 - **ADD:** Adds tiles to the selection of the Blueprint or Projection. (Yellow/Topaz/+)
-- **REMOVE:** Removes tiles from the selection of the Blueprint or Projection. (Purple/Amethyst/-)
-- **COPY:** Creates or moves a **Projection** of the current Blueprint payload at the cursor. (Blue/Aquamarine/C)
+- **REMOVE:** Removes tiles from the selection of the Blueprint or Projection. (Orange/Amber/-)
+- **COPY:** Creates or moves a **Projection** of the current Blueprint payload at the cursor. (Blue/Sapphire/C)
   - There is a single projection type; optional cut is not a separate “Cut Projection.”
 - **PASTE:** Starts the pasting process for a Projection under the cursor. (Green/Emerald/V)
   - Uses the player’s inventory or an inventory adjacent to the Blueprint or Projection.
   - Clears tiles in the **target** area according to paste rules, then fills from inventory. If **CUT** is on for that projection, the paste pipeline also clears the **source copy area**.
+  - Clear and Place spend mana per successful tile. Cut uses the Clear mana rate. Host settings `Phases.Clear.ManaPerTile` and `Phases.Place.ManaPerTile` default to 1; 0 disables that phase's mana. If the owner cannot pay the next tile, the paste pauses until mana regenerates.
 - **CUT** (per projection, optional): **Target UX** — toggle with an interactive control on the projection overlay. **Current build** — see Temporary implementation below.
 
 ## Action and accent colors
@@ -40,14 +41,14 @@ Source of truth: `src/UI/Style/Palette.cs`.
 | Affordance | Color | Gem / accent | Notes |
 |------------|-------|--------------|-------|
 | PIN | White | Diamond | Selection bounds; Pin Stick. |
-| SET | Sapphire | Sapphire | Pin B / bounds edit; Selection Wand. |
+| SET | Obsidian gray | Obsidian | Pin B / bounds edit; Selection Wand. |
 | INCLUDE | Yellow | Topaz | Include Stick. |
 | EXCLUDE | Amber | Amber | Exclude Stick. |
-| COPY | Sky blue | Aquamarine | Copy Stick; projection border when cut is off. |
+| COPY | Sapphire | Sapphire | Copy Stick; projection border when cut is off. |
 | PASTE | Emerald | Emerald | Paste Stick. |
-| Selection frame | Silver / white | Capture | Idle frame. SET hover lights a corner's two edges. Pins A and B are the white and blue corners. |
+| Selection frame | Silver / white | Capture | Idle frame. SET hover lights a corner's two edges. Pins A and B are the white and gray corners. |
 | CUT | Ruby | Ruby | Source-area chrome and the CUT toggle. The projection target stays the COPY color. Not a tier‑1 stick. |
-| RESET | Obsidian | Obsidian | Internal manipulator. |
+| RESET | Amethyst | Amethyst | Internal manipulator; Execution Wand tip. |
 
 ## Current items by tier (`Content/Items/`)
 

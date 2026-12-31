@@ -8,14 +8,11 @@ using Microsoft.Xna.Framework.Graphics;
 using TheArchitectsBlueprintMod.Core.Layers;
 using TheArchitectsBlueprintMod.Core.Preview;
 using Terraria;
-using Terraria.ModLoader;
 
 namespace TheArchitectsBlueprintMod.Core
 {
-    /// <summary>
-    /// Reads, writes, and parses local payload files. Browser session logic lives in <see cref="PayloadBrowser"/>.
-    /// </summary>
-    public sealed class PayloadSerialization : ModSystem
+    /// <summary>Reads, writes, and parses local payload files.</summary>
+    public static class PayloadSerialization
     {
         public const string PayloadFileExtension = PayloadMetadata.TabExtension;
         public const string ReadablePayloadFileExtension = PayloadMetadata.JsonExtension;
@@ -24,8 +21,6 @@ namespace TheArchitectsBlueprintMod.Core
         private static readonly Regex InvalidFileNameChars = new($"[{Regex.Escape(new string(Path.GetInvalidFileNameChars()))}]", RegexOptions.Compiled);
         internal static bool TryGetPayloadIoHighlight(Player player, out Projection? projection) =>
             PayloadBrowser.TryGetPayloadIoHighlight(player, out projection);
-
-        public override void OnWorldUnload() => PayloadBrowser.Close(commitActivePreview: false);
 
         public static string GetPayloadDirectory()
         {

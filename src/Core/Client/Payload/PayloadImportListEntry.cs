@@ -23,8 +23,11 @@ namespace TheArchitectsBlueprintMod.Core
         string? ErrorSummary = null,
         byte[]? ThumbnailPng = null)
     {
+        /// <summary>Lists every payload file from catalog stamps and header reads.</summary>
         internal static IReadOnlyList<PayloadImportListEntry> DiscoverInDirectory(string directory)
         {
+            // --- Reuse a matching catalog row. On a miss, read the file header and never the payload body.
+
             if (!Directory.Exists(directory))
                 return [];
 
@@ -63,11 +66,11 @@ namespace TheArchitectsBlueprintMod.Core
 
                 if (stamped && index.TryTake(fileName, length, writeUtc, path, out PayloadImportListEntry cached))
                 {
-                    entries.Add(cached);
+                    entries.Add(cached with { ThumbnailPng = null });
                     continue;
                 }
 
-                TryRead(path, out PayloadImportListEntry entry, out _);
+                TryRead(path, out PayloadImportListEntry entry, out _, includeThumbnail: false);
                 entries.Add(entry);
                 if (!stamped)
                     continue;
@@ -84,13 +87,16 @@ namespace TheArchitectsBlueprintMod.Core
             return entries;
         }
 
-        internal static bool TryRead(string fullPath, out PayloadImportListEntry entry, out string? error)
+        /// <summary>Reads list metadata from a payload file. Thumbnails stay off unless a visible row asks for them.</summary>
+        internal static bool TryRead(string fullPath, out PayloadImportListEntry entry, out string? error, bool includeThumbnail = true)
         {
+            // --- Header-only metadata. A list row never loads payload cells.
+
             string fileStem = PayloadMetadata.FileStemFromName(Path.GetFileName(fullPath));
             string modified = PayloadMetadata.FormatModifiedLine(fullPath);
 
             if (PayloadMetadata.IsJsonPath(fullPath))
-                return TryReadJson(fullPath, fileStem, modified, out entry, out error);
+                return TryReadJson(fullPath, fileStem, modified, includeThumbnail, out entry, out error);
 
             try
             {
@@ -113,7 +119,7 @@ namespace TheArchitectsBlueprintMod.Core
                     docInfo.ModVersion,
                     docInfo.TerrariaVersion,
                     docInfo.ModsLoaded,
-                    ThumbnailPng: docInfo.ThumbnailPng);
+                    ThumbnailPng: includeThumbnail ? docInfo.ThumbnailPng : null);
                 return true;
             }
             catch (Exception ex)
@@ -124,41 +130,51 @@ namespace TheArchitectsBlueprintMod.Core
             }
         }
 
+        /// <summary>Loads the thumbnail bytes for one payload file when a visible row needs them.</summary>
+        internal static byte[]? TryLoadThumbnail(string fullPath)
+        {
+            // --- Read the same header as the list row, then keep only the thumbnail.
+
+            if (string.IsNullOrWhiteSpace(fullPath) || !File.Exists(fullPath))
+                return null;
+
+            if (!TryRead(fullPath, out PayloadImportListEntry entry, out _, includeThumbnail: true))
+                return null;
+
+            return entry.ThumbnailPng is { Length: > 0 } png ? png : null;
+        }
+
         private static PayloadImportListEntry Invalid(string displayName, string fullPath, string modified, string errorSummary) =>
             new(displayName, fullPath, false, ModifiedUtc: modified, ErrorSummary: errorSummary);
 
+        /// <summary>Reads JSON list metadata from the file header and never loads the payload body.</summary>
         private static bool TryReadJson(
             string fullPath,
             string fileStem,
             string modified,
+            bool includeThumbnail,
             out PayloadImportListEntry entry,
             out string? error)
         {
+            // --- Stream the mirror header. A failed peek becomes an invalid row instead of a full-file parse.
+
             entry = default;
             error = null;
 
             try
             {
                 PayloadDocumentInfo docInfo = default;
-                bool isLegacy = false;
                 bool headerRead = false;
                 using (FileStream stream = File.OpenRead(fullPath))
                 using (var text = new StreamReader(stream, Encoding.UTF8))
                 {
                     headerRead = PayloadTagIO.TryPeekMirrorHeader(text, out docInfo, out error, out bool fallback);
-                    if (!headerRead && !fallback)
+                    if (!headerRead)
                     {
-                        entry = Invalid(fileStem, fullPath, modified, $"Invalid JSON payload | {modified}");
-                        return false;
-                    }
-                }
-
-                if (!headerRead)
-                {
-                    string json = File.ReadAllText(fullPath, Encoding.UTF8);
-                    if (!PayloadJsonImport.TryPeekDocumentInfo(json, out docInfo, out isLegacy, out error))
-                    {
-                        entry = Invalid(fileStem, fullPath, modified, $"Invalid JSON payload | {modified}");
+                        string reason = fallback
+                            ? $"JSON payload header is incomplete | {modified}"
+                            : $"Invalid JSON payload | {modified}";
+                        entry = Invalid(fileStem, fullPath, modified, reason);
                         return false;
                     }
                 }
@@ -175,8 +191,8 @@ namespace TheArchitectsBlueprintMod.Core
                     docInfo.ModVersion,
                     docInfo.TerrariaVersion,
                     docInfo.ModsLoaded,
-                    IsLegacy: isLegacy,
-                    ThumbnailPng: docInfo.ThumbnailPng);
+                    IsLegacy: false,
+                    ThumbnailPng: includeThumbnail ? docInfo.ThumbnailPng : null);
                 return entry.IsValid;
             }
             catch (Exception ex)

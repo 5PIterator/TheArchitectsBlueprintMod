@@ -148,6 +148,8 @@ PayloadFixturePaths(.tab) ─────────→ payload_O07
 | Compat / skip | payload_P05, payload_P06 | — | — | — |
 | Missing mods | — | — | payload_N08 | — |
 | Modded load | — | — | — | payload_O07 |
+| Massive clone/export | — | payload_B21 | — | — |
+| Massive planning timing | — | — | — | paste_O13 (see paste plan) |
 | Export mods list | payload_R09 | — | — | — |
 
 ## Runbook
