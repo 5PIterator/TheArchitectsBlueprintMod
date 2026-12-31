@@ -305,9 +305,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             string passMessage,
             bool alsoAssertSourceCleared = false,
             Point? sourceTile = null,
-            bool compareFrames = true)
+            bool compareFrames = true,
+            bool compareEntities = false,
+            bool requireWorldMatch = true)
         {
-            // --- Yielded paste, target diff, optional source-clear check, teardown, cleanup.
+            // --- Yielded paste, optional target diff, optional source-clear check, teardown, cleanup.
 
             bool pasteOk = false;
             string? pasteError = null;
@@ -335,15 +337,28 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 yield break;
             }
 
-            Payload actual = Payload.FromWorld(projection.TargetArea);
-            if (!PayloadAssert.TryMatch(caseTag, reporter, expected, actual, projection.TargetArea, compareFrames))
+            if (requireWorldMatch)
             {
-                IEnumerator teardownFail = PasteHelpers.TeardownPasteArea(
-                    projection, expected.Width, expected.Height, reporter, caseTag);
-                while (teardownFail.MoveNext())
-                    yield return teardownFail.Current;
-                Cleanup(player, projection);
-                yield break;
+                Payload actual = Payload.FromWorld(projection.TargetArea);
+                if (!PayloadAssert.TryMatch(caseTag, reporter, expected, actual, projection.TargetArea, compareFrames))
+                {
+                    IEnumerator teardownFail = PasteHelpers.TeardownPasteArea(
+                        projection, expected.Width, expected.Height, reporter, caseTag);
+                    while (teardownFail.MoveNext())
+                        yield return teardownFail.Current;
+                    Cleanup(player, projection);
+                    yield break;
+                }
+
+                if (compareEntities && !PayloadAssert.TryMatchEntities(caseTag, reporter, expected, actual))
+                {
+                    IEnumerator teardownEntities = PasteHelpers.TeardownPasteArea(
+                        projection, expected.Width, expected.Height, reporter, caseTag);
+                    while (teardownEntities.MoveNext())
+                        yield return teardownEntities.Current;
+                    Cleanup(player, projection);
+                    yield break;
+                }
             }
 
             if (alsoAssertSourceCleared && sourceTile is Point src)

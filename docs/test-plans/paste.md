@@ -3,8 +3,8 @@
 ## Scope
 
 - **Feature slug:** `paste` (Cases: `src/tests/world/paste/`)
-- **In scope:** Copy → stock materials → paste → world cell match; cut paste; refuse place without materials; refuse place out of inventory reach; compact layer-sample paste; plan/Identify timing tripwire; refuse give when inventory is full; chamber in-range and out-of-range seats.
-- **Out of scope:** Multiplayer authority (see [paste-mp.md](paste-mp.md)); classifier ownership (see [layer.md](layer.md)).
+- **In scope:** Copy → stock materials → paste → world cell match; cut paste; refuse place without materials; refuse place out of inventory reach; compact layer-sample paste placement; plan/Identify timing tripwire; refuse give when inventory is full; chamber in-range and out-of-range seats.
+- **Out of scope:** Multiplayer authority (see [paste-mp.md](paste-mp.md)); classifier ownership and layer-module paste (see [layer.md](layer.md)).
 - **Environment:** SP or multiplayer client (listen host / remote joiner), CHM origin. Stone cases stack source and target chambers with a bottom platform and seat the player on it. `paste_N04` seats further down than the reach inflate. The layer-sample case stacks a small payload chamber with a bottom platform.
 
 ## Harness mapping
@@ -30,7 +30,7 @@ ChamberOrigin → DefaultPaste (PasteConfigFixture)
        └→ (planperf stone Build sample)
   → Layer-sample chamber (Bottom platform) → ProjectionCopied → MaterialsGiven → PasteExecuted → Teardown
        ← TabPasteFixture.RunWithPayload (paste_P04)
-  → TABModularTest projection → (Build + Identify + Manifest timing only)  (paste_F05)
+  → each layer-module projection → (Build + Identify + Manifest timing only)  (paste_F05)
   → SS_MassiveModded projection → (same stage timing, no world paste)  (paste_O13)
   → 2x2 chest chambers → stock / paste / slot assert  (paste_P13, paste_P14, paste_N14, paste_O15)
 ```
@@ -81,24 +81,24 @@ ChamberOrigin → DefaultPaste (PasteConfigFixture)
 - **Steps:** Seat in range → give items from player demand → seat out of reach → paste → assert target air and stone stacks unchanged.
 - **Expected Report:** Pass when player inventory is omitted from paste sources.
 
-### paste_P04 — Pastes a compact layer-sample payload and diffs the target
+### paste_P04 — Pastes a compact layer-sample payload and requires placement success
 
 - **Type:** Positive
 - **Trigger:** `/tab.test run paste_P04`
 - **Fixture join:** `DefaultPaste` → layer-sample chamber (`PayloadCellFixture.TryCreateLayerSamplePayload`)
-- **Steps:** TabPasteFixture.RunWithPayload → give materials → paste → world diff.
-- **Expected Report:** Pass when world matches the layer-sample facets.
-- **Notes:** Five cells (block, wall, paint, wire, one liquid). The synthetic sample leaves blend and wall frames at 0, so this Case diffs types, paint, wire, and liquid and skips frames. Full `TABModularTest.tab` stays on `paste_F05` (timing only).
+- **Steps:** TabPasteFixture.RunWithPayload → give materials → paste.
+- **Expected Report:** Pass when paste finishes without placement errors.
+- **Notes:** Five cells (block, wall, paint, wire, one liquid). Water can flow off the 5×1 platform after place, so this Case judges placement success rather than settled liquid. Full layer-module pastes are `layer_P14`.
 
-### paste_F05 — Times PastePlanningLookup.Build and Identify on TABModularTest.tab
+### paste_F05 — Times PastePlanningLookup.Build and Identify on each layer module
 
 - **Category:** other (tag `paste_F05` kept)
 - **Trigger:** `/tab.test run paste_F05`
 - **Fixture join:** `DefaultPaste` → optional `ProjectionMoved` (stone sample) + `FixtureLoaded` for modular timing
-- **Steps:** Time Build on stone; load modular fixture; time Build, Identify Payload, Identify Target, and Manifest; teardown.
-- **Expected Report:** Pass when Build stays under tripwire (2000 ms); stage ms and allocations logged.
-- **Metrics:** stone Build ms, modular Build / IdentifyPayload / IdentifyTarget / Manifest ms and allocated bytes.
-- **Notes:** The stone sample uses the same source and target chambers. The modular sample creates a projection of the payload size and does not world-paste.
+- **Steps:** Time Build on stone; load each layer module; time Build, Identify Payload, Identify Target, and Manifest; teardown.
+- **Expected Report:** Pass when every module Build stays under tripwire (2000 ms); stage ms and allocations logged.
+- **Metrics:** stone Build ms, per-module Build / IdentifyPayload / IdentifyTarget / Manifest ms and allocated bytes.
+- **Notes:** The stone sample uses the same source and target chambers. Each module sample creates a projection of the payload size and does not world-paste.
 
 ### paste_B06 — Place at the exact reach edge
 

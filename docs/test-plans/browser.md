@@ -6,7 +6,7 @@ Cases live in `src/tests/client/browser/test_browser.cs`. `PayloadBrowser.Open` 
 
 - **Feature slug:** `browser` (Cases: `src/tests/client/browser/`)
 - **In scope:** `PayloadBrowser` list, unmatched search, missing-path select, close, and export.
-- **Environment:** Copies `TABModularTest.tab` into the mod payload directory for the run and deletes it afterward.
+- **Environment:** Copies `BlockModule.tab` into the mod payload directory for the run and deletes it afterward.
 
 ## Test Cases
 

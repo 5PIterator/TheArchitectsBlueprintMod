@@ -505,17 +505,65 @@ namespace TheArchitectsBlueprintMod.Debug
         /// <summary>Restore a cell from <see cref="SaveCell"/>.</summary>
         public void RestoreCell(int x, int y, CellSnapshot saved)
         {
+            // --- Write the snapshot in place. PlaceTile style 0 fails on platforms, hives, and framed leftovers.
+
             if (!WorldGen.InWorld(x, y))
                 return;
 
-            ClearCell(x, y);
             SuppressTileSound.Run(() =>
             {
+                Main.tile[x, y].Clear(TileDataType.All);
                 if (saved.WallType != WallID.None)
-                    WorldGen.PlaceWall(x, y, (ushort)saved.WallType, mute: true);
-                if (saved.HasTile)
-                    WorldGen.PlaceTile(x, y, saved.TileType, mute: true, forced: true, plr: -1, style: 0);
+                    Main.tile[x, y].WallType = (ushort)saved.WallType;
+                if (!saved.HasTile)
+                    return;
+
+                Tile tile = Main.tile[x, y];
+                tile.HasTile = true;
+                tile.TileType = (ushort)saved.TileType;
+                tile.IsHalfBlock = false;
+                tile.BlockType = BlockType.Solid;
+                tile.TileFrameX = 0;
+                tile.TileFrameY = 0;
             });
+        }
+
+        /// <summary>Removes NPCs and projectiles whose hitboxes overlap the chamber tile rectangle.</summary>
+        internal void ClearChamberActors(Rectangle tileArea)
+        {
+            // --- Bees and other spawned actors occupy paste cells after a hive or critter break.
+
+            if (tileArea.Width <= 0 || tileArea.Height <= 0)
+                return;
+
+            var worldArea = new Rectangle(
+                tileArea.X * 16,
+                tileArea.Y * 16,
+                tileArea.Width * 16,
+                tileArea.Height * 16);
+            worldArea.Inflate(32, 32);
+
+            for (int i = 0; i < Main.maxNPCs; i++)
+            {
+                NPC npc = Main.npc[i];
+                if (npc is null || !npc.active)
+                    continue;
+                if (!npc.Hitbox.Intersects(worldArea))
+                    continue;
+
+                npc.active = false;
+            }
+
+            for (int i = 0; i < Main.maxProjectiles; i++)
+            {
+                Projectile projectile = Main.projectile[i];
+                if (projectile is null || !projectile.active)
+                    continue;
+                if (!projectile.Hitbox.Intersects(worldArea))
+                    continue;
+
+                projectile.active = false;
+            }
         }
 
         /// <summary>

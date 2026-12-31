@@ -246,6 +246,33 @@ namespace TheArchitectsBlueprintMod.Core
                         remainingVisitedFluidPools);
                 }
             }
+
+            RecordEntityItemDemand(execution, totalAccounting);
+            RecordEntityItemDemand(execution, remainingAccounting);
+        }
+
+        /// <summary>Adds payload chest, doll, and item-frame contents to paste demand.</summary>
+        private static void RecordEntityItemDemand(PasteExecutionContext execution, PasteDemandAccounting accounting)
+        {
+            // --- Fill arrows consume sidecar items that tile demand does not cover.
+
+            IReadOnlyList<PayloadEntity> entities = execution.Payload.Entities;
+            var items = new List<PayloadEntityHandlers.EntityItemSlot>();
+            for (int i = 0; i < entities.Count; i++)
+            {
+                PayloadEntity entity = entities[i];
+                if (!execution.IsIncluded(entity.Relative))
+                    continue;
+
+                PayloadEntityHandlers.CollectPayloadItems(in entity, items);
+                for (int s = 0; s < items.Count; s++)
+                {
+                    Item item = items[s].Item;
+                    if (item is null || item.IsAir)
+                        continue;
+                    accounting.RecordEntityItem(item.type, item.stack);
+                }
+            }
         }
 
         private static void RecordIdentifiedLayer(

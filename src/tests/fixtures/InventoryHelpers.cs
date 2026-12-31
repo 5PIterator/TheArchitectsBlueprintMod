@@ -104,12 +104,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return total;
         }
 
-        /// <summary>Clones type and stack for every main inventory slot.</summary>
+        /// <summary>Clones type and stack for every player inventory slot paste can see.</summary>
         public static InventorySnapshot SnapshotInventory(Player player)
         {
-            // --- Capture main slots only; coin and ammo stay untouched by give/remove.
+            // --- Capture the full inventory array, including coins, ammo, and the mouse slot.
             ArgumentNullException.ThrowIfNull(player);
-            int slotCount = MainSlotCount(player);
+            int slotCount = player.inventory.Length;
             var slots = new InventorySlotSnapshot[slotCount];
             for (int i = 0; i < slotCount; i++)
             {
@@ -128,7 +128,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         {
             // --- Replace each main slot with the saved type and stack.
             ArgumentNullException.ThrowIfNull(player);
-            int slotCount = Math.Min(MainSlotCount(player), snapshot.Slots.Length);
+            int slotCount = Math.Min(player.inventory.Length, snapshot.Slots.Length);
             for (int i = 0; i < slotCount; i++)
             {
                 InventorySlotSnapshot saved = snapshot.Slots[i];
@@ -149,8 +149,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         {
             // --- Compare slot-by-slot; a mismatch means a give mutated the inventory.
             ArgumentNullException.ThrowIfNull(player);
-            int slotCount = Math.Min(MainSlotCount(player), snapshot.Slots.Length);
-            if (slotCount != snapshot.Slots.Length || slotCount != MainSlotCount(player))
+            int slotCount = Math.Min(player.inventory.Length, snapshot.Slots.Length);
+            if (slotCount != snapshot.Slots.Length || slotCount != player.inventory.Length)
                 return false;
 
             for (int i = 0; i < slotCount; i++)
@@ -170,6 +170,19 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             }
 
             return true;
+        }
+
+        /// <summary>Turns every paste-visible inventory slot to air so paste demand cannot come from the player.</summary>
+        public static void ClearMainInventory(Player player)
+        {
+            // --- Chest-stocked pastes scan the full inventory array, including coins, ammo, and mouse.
+
+            ArgumentNullException.ThrowIfNull(player);
+            for (int i = 0; i < player.inventory.Length; i++)
+            {
+                player.inventory[i] ??= new Item();
+                player.inventory[i].TurnToAir();
+            }
         }
 
         /// <summary>Overwrites every main inventory slot with a junk item stack.</summary>

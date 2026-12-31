@@ -294,6 +294,8 @@ src/
    layers/
     LayerColumnFixture.cs
     LayerIdentifyFixture.cs
+    test_module_document.cs
+    test_module_paste.cs
     test_ownership.cs
     test_planning_lookup.cs
    manifest/test_manifest.cs

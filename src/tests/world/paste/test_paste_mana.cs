@@ -79,6 +79,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
             PastingConfig server = ModContent.GetInstance<PastingConfig>();
             server.Phases.Place.ManaPerTile = 1;
             const int manaBefore = 20;
+            player.statManaMax = manaBefore;
             player.statManaMax2 = manaBefore;
             player.statMana = manaBefore;
             player.manaRegen = 0;
@@ -89,19 +90,33 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                 yield break;
             }
 
-            bool pasted = false;
-            string? pasteError = null;
-            IEnumerator paste = PasteHelpers.RunPasteAndAwait(
-                projection,
-                reporter,
-                caseId,
-                (ok, err) =>
-                {
-                    pasted = ok;
-                    pasteError = err;
-                });
-            while (paste.MoveNext())
-                yield return paste.Current;
+            PastingSystem pastingSystem = ModContent.GetInstance<PastingSystem>();
+            if (!pastingSystem.StartPaste(projection, out PasteRejectReason rejectReason))
+            {
+                reporter.Fail(caseId, $"Paste rejected: {rejectReason}.");
+                StonePasteFixture.Cleanup(player, projection);
+                yield break;
+            }
+
+            int steps = 0;
+            while (pastingSystem.HasActiveOperationFor(projection) && steps < 200)
+            {
+                player.statManaMax = manaBefore;
+                player.statManaMax2 = manaBefore;
+                player.manaRegen = 0;
+                player.manaRegenDelay = 1000;
+                steps++;
+                yield return null;
+            }
+
+            player.statManaMax = manaBefore;
+            player.statManaMax2 = manaBefore;
+            string? placementError = null;
+            bool pasted = !pastingSystem.HasActiveOperationFor(projection)
+                && pastingSystem.TryConsumePasteEnded(projection, out bool completed, out placementError)
+                && completed
+                && string.IsNullOrEmpty(placementError);
+            string? pasteError = pasted ? null : (placementError ?? "Mana place did not complete.");
 
             int manaAfter = player.statMana;
             bool stone = Main.tile[target.X, target.Y].HasTile && Main.tile[target.X, target.Y].TileType == TileID.Stone;

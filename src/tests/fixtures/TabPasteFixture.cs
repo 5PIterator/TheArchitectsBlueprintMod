@@ -15,6 +15,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
     /// <summary>
     /// Test Fixture chain for .tab paste:
     /// FixtureLoaded → ModularInRange chamber → ProjectionCopied → MaterialsGiven → PasteExecuted → Teardown.
+    /// Layer-module pastes stock nearby chests and leave player inventory empty.
     /// </summary>
     internal static class TabPasteFixture
     {
@@ -24,7 +25,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             ITestCaseReporter reporter,
             string caseTag,
             string fixtureFileName,
-            string passMessage)
+            string passMessage,
+            bool compareFrames = true,
+            bool compareEntities = false,
+            bool stockFromChest = false,
+            bool requireWorldMatch = true)
         {
             // --- Resolve fixture, create a payload chamber, seat the player on its platform.
 
@@ -51,7 +56,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 source,
                 info.ModsLoaded,
                 passMessage,
-                sourceLabel: fixturePath);
+                sourceLabel: fixturePath,
+                compareFrames: compareFrames,
+                compareEntities: compareEntities,
+                stockFromChest: stockFromChest,
+                requireWorldMatch: requireWorldMatch);
             while (runFile.MoveNext())
                 yield return runFile.Current;
         }
@@ -65,7 +74,10 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             IReadOnlyList<string>? modsLoaded,
             string passMessage,
             string? sourceLabel = null,
-            bool compareFrames = true)
+            bool compareFrames = true,
+            bool compareEntities = false,
+            bool stockFromChest = false,
+            bool requireWorldMatch = true)
         {
             // --- Validate the payload, pack a chamber, then stock/paste with inventory restore.
 
@@ -85,6 +97,10 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             ChamberStack stack = chamberSystem.BeginStack();
             Chamber payload = stack.Push(source.Width, source.Height, SupportSide.Bottom, supportTile: TileID.ObsidianBrick);
             Rectangle area = payload.Subject;
+            Point leftChest = default;
+            Point rightChest = default;
+            if (stockFromChest)
+                ChestPasteFixture.PushMaterialChests(stack, payload, out leftChest, out rightChest);
 
             IEnumerator body = RunWithProjection(
                 player,
@@ -95,7 +111,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 area,
                 passMessage,
                 sourceLabel ?? $"{source.Width}x{source.Height}",
-                compareFrames);
+                compareFrames,
+                compareEntities,
+                stockFromChest,
+                requireWorldMatch,
+                leftChest,
+                rightChest);
             IEnumerator? run = null;
             try
             {
@@ -105,6 +126,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             }
             finally
             {
+                if (stockFromChest)
+                    ChestPasteFixture.TearDownMaterialChests(leftChest, rightChest);
                 if (run is null)
                     stack.Dispose();
                 (run as IDisposable)?.Dispose();
@@ -121,7 +144,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             Rectangle area,
             string passMessage,
             string sourceLabel,
-            bool compareFrames)
+            bool compareFrames,
+            bool compareEntities,
+            bool stockFromChest,
+            bool requireWorldMatch,
+            Point leftChest,
+            Point rightChest)
         {
             // --- Projection on the payload chamber → SetPayload → materials → paste+diff+teardown.
 
@@ -151,12 +179,25 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             IEnumerator materials = InventoryHelpers.RunWithInventoryRestore(
                 player,
-                GivePasteAndTeardown(player, projection, expected, caseTag, reporter, passMessage, compareFrames));
+                GivePasteAndTeardown(
+                    player,
+                    projection,
+                    expected,
+                    caseTag,
+                    reporter,
+                    passMessage,
+                    compareFrames,
+                    compareEntities,
+                    stockFromChest,
+                    requireWorldMatch,
+                    leftChest,
+                    rightChest,
+                    area));
             while (materials.MoveNext())
                 yield return materials.Current;
         }
 
-        /// <summary>Gives materials, pastes, diffs, and tears down; inventory restore wraps the caller.</summary>
+        /// <summary>Stocks materials, pastes, diffs, and tears down; inventory restore wraps the caller.</summary>
         private static IEnumerator GivePasteAndTeardown(
             Player player,
             Core.Projection projection,
@@ -164,11 +205,36 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             string caseTag,
             ITestCaseReporter reporter,
             string passMessage,
-            bool compareFrames)
+            bool compareFrames,
+            bool compareEntities,
+            bool stockFromChest,
+            bool requireWorldMatch,
+            Point leftChest,
+            Point rightChest,
+            Rectangle area)
         {
-            // --- Fail closed on space; otherwise paste and clear the projection/world cells.
+            // --- Chest path clears the player and fills nearby chests; inventory path gives player stacks.
 
-            if (!InventoryHelpers.GiveRequiredItems(player, projection, reporter, caseTag))
+            if (stockFromChest)
+            {
+                InventoryHelpers.ClearMainInventory(player);
+                if (!ChestPasteFixture.TryPlaceMaterialChests(leftChest, rightChest, area, out string? placeError))
+                {
+                    reporter.Fail(caseTag, placeError ?? "Material chest placement failed.");
+                    StonePasteFixture.Cleanup(player, projection);
+                    yield break;
+                }
+
+                if (!ChestPasteFixture.TryStockRequiredItems(leftChest, rightChest, projection, out string? stockError))
+                {
+                    reporter.Fail(caseTag, stockError ?? "Material chest stocking failed.");
+                    StonePasteFixture.Cleanup(player, projection);
+                    yield break;
+                }
+
+                reporter.Info($"{caseTag}: stocked material chests for the paste demand.");
+            }
+            else if (!InventoryHelpers.GiveRequiredItems(player, projection, reporter, caseTag))
             {
                 StonePasteFixture.Cleanup(player, projection);
                 yield break;
@@ -181,7 +247,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 caseTag,
                 reporter,
                 passMessage,
-                compareFrames: compareFrames);
+                compareFrames: compareFrames,
+                compareEntities: compareEntities,
+                requireWorldMatch: requireWorldMatch);
             while (run.MoveNext())
                 yield return run.Current;
         }

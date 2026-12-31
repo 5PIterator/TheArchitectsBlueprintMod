@@ -8,6 +8,43 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
     /// <summary>Resolves payload fixture files from the ModSources tree.</summary>
     internal static class PayloadFixturePaths
     {
+        /// <summary>Partition id and file name for each 7×7 layer module.</summary>
+        public static readonly (string PartitionId, string FileName)[] LayerModules =
+        [
+            ("block", "BlockModule.tab"),
+            ("wall", "WallModule.tab"),
+            ("frame", "FrameModule.tab"),
+            ("plant", "PlantModule.tab"),
+            ("wire", "WireModule.tab"),
+            ("fluid", "FluidModule.tab"),
+            ("detail", "DetailModule.tab"),
+            ("paint", "PaintModule.tab"),
+            ("tree", "TreeModule.tab"),
+            ("entity", "EntityModule.tab"),
+            ("unknown", "UnknownModule.tab"),
+        ];
+
+        /// <summary>Maps a layer-module partition id onto its fixture file name.</summary>
+        public static bool TryGetLayerModuleFile(string partitionId, out string fileName)
+        {
+            // --- Walk the module table and return the matching file name.
+
+            fileName = string.Empty;
+            if (string.IsNullOrWhiteSpace(partitionId))
+                return false;
+
+            for (int i = 0; i < LayerModules.Length; i++)
+            {
+                if (!string.Equals(LayerModules[i].PartitionId, partitionId, System.StringComparison.Ordinal))
+                    continue;
+
+                fileName = LayerModules[i].FileName;
+                return true;
+            }
+
+            return false;
+        }
+
         /// <summary>Locates a fixture under src/tests/payloads.</summary>
         public static bool TryResolve(string fileName, out string fullPath, out string? error)
         {

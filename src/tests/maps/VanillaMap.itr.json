@@ -30173,6 +30173,30 @@
           }
         ]
       },
+      "DyePlants": {
+        "interactions": [
+          {
+            "Item": "StrangePlant1",
+            "Style": 0,
+            "Layer": "Tile"
+          },
+          {
+            "Item": "StrangePlant2",
+            "Style": 1,
+            "Layer": "Tile"
+          },
+          {
+            "Item": "StrangePlant3",
+            "Style": 2,
+            "Layer": "Tile"
+          },
+          {
+            "Item": "StrangePlant4",
+            "Style": 3,
+            "Layer": "Tile"
+          }
+        ]
+      },
       "DyeVat": {
         "interactions": [
           {
@@ -36739,6 +36763,25 @@
           {
             "Item": "LunarBlockStardust",
             "Style": 0,
+            "Layer": "Tile"
+          }
+        ]
+      },
+      "LogicGateLamp": {
+        "interactions": [
+          {
+            "Item": "LogicGateLamp_Off",
+            "Style": 0,
+            "Layer": "Tile"
+          },
+          {
+            "Item": "LogicGateLamp_On",
+            "Style": 1,
+            "Layer": "Tile"
+          },
+          {
+            "Item": "LogicGateLamp_Off",
+            "Style": 2,
             "Layer": "Tile"
           }
         ]

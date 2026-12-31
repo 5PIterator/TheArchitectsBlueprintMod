@@ -13,7 +13,7 @@ Categories: positive, boundary, negative, other.
 | `projection` | [projection.md](projection.md) | `src/tests/world/projection/` | `projection_P01` … `projection_N10` |
 | `paste` | [paste.md](paste.md) | `src/tests/world/paste/` | `paste_P01` … `paste_N20` |
 | `paste-mp` | [paste-mp.md](paste-mp.md) | `src/tests/multiplayer/paste/` | `paste-mp_P01` … `paste-mp_O05` |
-| `layer` | [layer.md](layer.md) | `src/tests/core/layers/`, `src/tests/core/mapping/` | `layer_R01` … `layer_N09` |
+| `layer` | [layer.md](layer.md) | `src/tests/core/layers/`, `src/tests/core/mapping/` | `layer_R01` … `layer_O16` |
 | `blueprint` | [blueprint.md](blueprint.md) | `src/tests/core/blueprint/` | `blueprint_P01` … `blueprint_O05` |
 | `manifest` | [manifest.md](manifest.md) | `src/tests/core/manifest/` | `manifest_P01` … `manifest_O04` |
 | `tool` | [tools.md](tools.md) | `src/tests/world/tools/` | `tool_P01` … `tool_O15` |

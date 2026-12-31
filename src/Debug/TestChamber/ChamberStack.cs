@@ -644,13 +644,31 @@ namespace TheArchitectsBlueprintMod.Debug
         /// <summary>Writes local snapshots back and reports whether the live cells match.</summary>
         private bool RestoreLocal()
         {
-            // --- Compare after the write so a failed PlaceTile still fails the teardown check.
+            // --- Compare after the write so a failed snapshot restore still fails the teardown check.
 
             for (int i = _snapshots.Count - 1; i >= 0; i--)
             {
                 (int x, int y, TestChamberSystem.CellSnapshot snapshot) = _snapshots[i];
                 _chamber.RestoreCell(x, y, snapshot);
                 SyncCell(x, y);
+            }
+
+            if (_snapshots.Count > 0)
+            {
+                int minX = _snapshots[0].X;
+                int minY = _snapshots[0].Y;
+                int maxX = _snapshots[0].X;
+                int maxY = _snapshots[0].Y;
+                for (int i = 1; i < _snapshots.Count; i++)
+                {
+                    (int x, int y, _) = _snapshots[i];
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                    if (x > maxX) maxX = x;
+                    if (y > maxY) maxY = y;
+                }
+
+                _chamber.ClearChamberActors(new Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1));
             }
 
             bool matched = MatchesSnapshots();
@@ -1044,6 +1062,24 @@ namespace TheArchitectsBlueprintMod.Debug
                 StampCell cell = writes[i];
                 _chamber.WriteStampedCell(cell.X, cell.Y, cell.TileType, cell.FrameX, cell.FrameY);
                 SyncCell(cell.X, cell.Y);
+            }
+
+            if (writes.Count > 0)
+            {
+                int minX = writes[0].X;
+                int minY = writes[0].Y;
+                int maxX = writes[0].X;
+                int maxY = writes[0].Y;
+                for (int i = 1; i < writes.Count; i++)
+                {
+                    StampCell cell = writes[i];
+                    if (cell.X < minX) minX = cell.X;
+                    if (cell.Y < minY) minY = cell.Y;
+                    if (cell.X > maxX) maxX = cell.X;
+                    if (cell.Y > maxY) maxY = cell.Y;
+                }
+
+                _chamber.ClearChamberActors(new Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1));
             }
         }
 

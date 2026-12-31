@@ -23,7 +23,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.BrowserTests
         [Scenario("A known payload file is listed")]
         public IEnumerator test_known_file_is_listed(Player player, ITestCaseReporter reporter)
         {
-            // --- Copy the modular fixture into the payload directory, then open the browser.
+            // --- Copy BlockModule.tab into the payload directory, then open the browser.
 
             return Run(player, reporter, "browser_P01", browser =>
             {
@@ -134,7 +134,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.BrowserTests
         {
             // --- The copied file and the browser session are both restored.
 
-            if (!PayloadFixturePaths.TryResolve("TABModularTest.tab", out string source, out string? pathError))
+            if (!PayloadFixturePaths.TryResolve("BlockModule.tab", out string source, out string? pathError))
             {
                 reporter.Fail(caseTag, pathError ?? "Fixture path resolve failed.", TestPhase.Setup);
                 yield break;

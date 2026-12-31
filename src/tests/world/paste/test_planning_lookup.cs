@@ -11,12 +11,11 @@ using TheArchitectsBlueprintMod.Debug;
 namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
 {
     /// <summary>
-    /// Times PastePlanningLookup.Build and a full Identify sweep on the modular layer fixture.
+    /// Times PastePlanningLookup.Build and a full Identify sweep on each layer-module fixture.
     /// </summary>
     [TestSubject]
     internal sealed class TestPlanningLookupBudget
     {
-        private const string FixtureFileName = "TABModularTest.tab";
         private const string CaseId = "paste_F05";
 
         /// <summary>Generous tripwire so only catastrophic Build regressions fail the Case.</summary>
@@ -24,7 +23,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
 
         [Other]
         [CaseTag("paste_F05")]
-        [Scenario("Times PastePlanningLookup.Build and Identify on TABModularTest.tab")]
+        [Scenario("Times PastePlanningLookup.Build and Identify on each layer module")]
         public IEnumerator test_build_within_tripwire(Player player, ITestCaseReporter reporter)
         {
             // --- DefaultPaste config → in-range stone Build sample → modular stage timing.
@@ -56,54 +55,57 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
             if (!stoneJoined)
                 yield break;
 
-            if (!PlanningLookupTiming.TryLoadFixture(
-                    FixtureFileName,
-                    reporter,
-                    CaseId,
-                    abandonOnFailure: false,
-                    out Payload source,
-                    out PayloadDocumentInfo info))
+            for (int i = 0; i < PayloadFixturePaths.LayerModules.Length; i++)
             {
-                yield break;
-            }
-
-            if (!PlanningLookupTiming.TryCreateTimedProjection(
-                    player,
-                    source,
-                    info,
-                    reporter,
-                    CaseId,
-                    abandonWhenUnfit: false,
-                    out Core.Projection? projection)
-                || projection is null)
-            {
-                yield break;
-            }
-
-            try
-            {
-                if (!PlanningLookupTiming.TryTimeStages(
-                        projection,
-                        source,
+                string fileName = PayloadFixturePaths.LayerModules[i].FileName;
+                if (!PlanningLookupTiming.TryLoadFixture(
+                        fileName,
                         reporter,
                         CaseId,
-                        BuildTripwireMs,
-                        stoneBuildMs,
-                        out string? fail))
+                        abandonOnFailure: false,
+                        out Payload source,
+                        out PayloadDocumentInfo info))
                 {
-                    reporter.Fail(CaseId, fail ?? "Planning stage timing failed.");
                     yield break;
                 }
 
-                reporter.Pass(
-                    CaseId,
-                    $"Planning stages timed on {source.Width}x{source.Height} (Build tripwire {BuildTripwireMs}ms).");
-            }
-            finally
-            {
-                StonePasteFixture.Cleanup(player, projection);
+                if (!PlanningLookupTiming.TryCreateTimedProjection(
+                        player,
+                        source,
+                        info,
+                        reporter,
+                        CaseId,
+                        abandonWhenUnfit: false,
+                        out Core.Projection? projection)
+                    || projection is null)
+                {
+                    yield break;
+                }
+
+                try
+                {
+                    if (!PlanningLookupTiming.TryTimeStages(
+                            projection,
+                            source,
+                            reporter,
+                            CaseId,
+                            BuildTripwireMs,
+                            stoneBuildMs,
+                            out string? fail))
+                    {
+                        reporter.Fail(CaseId, $"{fileName}: {fail ?? "Planning stage timing failed."}");
+                        yield break;
+                    }
+                }
+                finally
+                {
+                    StonePasteFixture.Cleanup(player, projection);
+                }
             }
 
+            reporter.Pass(
+                CaseId,
+                $"Planning stages timed on {PayloadFixturePaths.LayerModules.Length} layer modules (Build tripwire {BuildTripwireMs}ms).");
             yield break;
         }
 

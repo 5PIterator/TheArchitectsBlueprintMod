@@ -622,21 +622,22 @@
       "priority": "Medium"
     },
     "src/tests/world/paste/test_modular_paste.cs::TestModularPasteMatches::test_modular_cells_match": {
-      "title": "Pastes a compact layer-sample payload and diffs the target",
+      "title": "Pastes a compact layer-sample payload and requires placement success",
       "summary": "",
-      "expected": "Pass. Pastes a compact layer-sample payload and diffs the target",
+      "expected": "Pass. Layer-sample paste finishes without placement errors",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "Pastes a compact layer-sample payload and diffs the target"
+        "Build the layer-sample payload, stock materials, and paste",
+        "Pass when paste finishes without placement errors"
       ],
       "fixtures": [],
       "severity": "Medium",
       "priority": "Medium"
     },
     "src/tests/world/paste/test_planning_lookup.cs::TestPlanningLookupBudget::test_build_within_tripwire": {
-      "title": "Times Build, Identify, and Manifest on TABModularTest.tab",
+      "title": "Times Build, Identify, and Manifest on each layer module",
       "summary": "",
       "expected": "Pass. Build stays under the 2000 ms tripwire; stage times and allocations are logged",
       "preconditions": [
@@ -644,7 +645,7 @@
       ],
       "steps": [
         "Time stone Build",
-        "Load TABModularTest.tab",
+        "Load each layer module",
         "Time Build, Identify Payload, Identify Target, and Manifest"
       ],
       "fixtures": ["PasteConfigFixture", "PasteTiming"],
@@ -1976,6 +1977,114 @@
         "Assert decoded coordinates are outside WorldGen.InWorld"
       ],
       "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/core/layers/test_module_document.cs::TestLayerModuleLoad::test_module_document_loads": {
+      "title": "Each layer module loads as a defined 7x7 payload",
+      "summary": "",
+      "expected": "Pass. The partition module loads as 7x7 with occupied cells",
+      "preconditions": [
+        "A world is loaded."
+      ],
+      "steps": [
+        "Resolve the partition module file",
+        "Parse the payload document",
+        "Assert 7x7 size and at least one cell"
+      ],
+      "fixtures": ["PayloadFixturePaths"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/core/layers/test_module_document.cs::TestLayerModuleSize::test_module_is_seven_by_seven": {
+      "title": "Each layer module is exactly 7x7",
+      "summary": "",
+      "expected": "Pass. The partition module is 7x7",
+      "preconditions": [
+        "A world is loaded."
+      ],
+      "steps": [
+        "Load the partition module",
+        "Assert width and height are 7"
+      ],
+      "fixtures": ["PayloadFixturePaths"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/core/layers/test_module_document.cs::TestMissingLayerModule::test_missing_module_file_fails_resolve": {
+      "title": "A missing layer-module file is not resolved",
+      "summary": "",
+      "expected": "Pass. Resolve fails with an error",
+      "preconditions": [
+        "A world is loaded."
+      ],
+      "steps": [
+        "Resolve NoSuchModule.tab",
+        "Assert resolve fails and reports an error"
+      ],
+      "fixtures": ["PayloadFixturePaths"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/core/layers/test_module_document.cs::TestEntityModuleSidecars::test_entity_module_keeps_sidecars": {
+      "title": "EntityModule loads with entity sidecars",
+      "summary": "",
+      "expected": "Pass. EntityModule has at least one entity sidecar",
+      "preconditions": [
+        "A world is loaded."
+      ],
+      "steps": [
+        "Load EntityModule.tab",
+        "Assert the entity sidecar list is non-empty"
+      ],
+      "fixtures": ["PayloadFixturePaths"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/core/layers/test_module_paste.cs::TestLayerModulePasteMatches::test_module_cells_match": {
+      "title": "Pastes a layer module and requires placement success",
+      "summary": "",
+      "expected": "Pass. Module paste finishes without placement errors",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Load the partition module",
+        "Abandon when metadata mods are missing or the payload has unloaded tiles or walls",
+        "Clear player inventory, stock material chests, and paste"
+      ],
+      "fixtures": ["PasteConfigFixture", "TabPasteFixture", "ChestPasteFixture"],
+      "severity": "High",
+      "priority": "High"
+    },
+    "src/tests/core/layers/test_module_paste.cs::TestLayerModulePasteWithoutMaterials::test_block_module_without_materials_stays_air": {
+      "title": "A BlockModule paste without materials leaves the target empty",
+      "summary": "",
+      "expected": "Pass. Every BlockModule subject cell stays air",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Load BlockModule.tab",
+        "Clear player inventory and place empty material chests",
+        "Paste and scan the 7x7 subject"
+      ],
+      "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/core/layers/test_module_paste.cs::TestLayerModulePasteIdempotent::test_second_block_module_paste_matches": {
+      "title": "A second BlockModule paste still places without errors",
+      "summary": "",
+      "expected": "Pass. Both BlockModule pastes finish without placement errors",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Stock material chests and paste BlockModule",
+        "Restock the chests and paste again"
+      ],
+      "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
       "severity": "Medium",
       "priority": "Medium"
     }

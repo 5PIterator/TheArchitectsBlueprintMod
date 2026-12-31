@@ -114,6 +114,18 @@ namespace TheArchitectsBlueprintMod.Core
                 fallbackItemIds: () => InteractionMapProvider.GetWireItemIds(wireKind));
         }
 
+        /// <summary>Records one entity sidecar item stack that fill arrows must consume.</summary>
+        public void RecordEntityItem(int itemId, int stack)
+        {
+            // --- Entity contents are identity items, not tile-map placements.
+
+            if (itemId <= 0 || stack <= 0)
+                return;
+
+            string itemName = ContentNameResolver.GetItemName(itemId);
+            AddPairDemand(itemName, itemId, itemId, stack);
+        }
+
         /// <summary>Records one paint-kind or coating placement demand unit.</summary>
         public void RecordPaintKind(int paintMainId)
         {

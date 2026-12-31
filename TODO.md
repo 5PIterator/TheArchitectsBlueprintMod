@@ -10,6 +10,7 @@ GUI defects and chrome work: [ISSUES.md](ISSUES.md).
 - [ ] Very large payloads — `payload_B21` covers clone and export of the 536×303 fixture. Move of a live projection at that size is still untested in a world
 - [ ] Multiplayer paste playtest — `paste-mp_P01` through `paste-mp_O05` are written. Dedicated server, host-and-play, and a remote client are not signed off
 - [ ] Clear pickaxe power — Clear currently instantly destroys any selected tile. Clear should instead use pickaxe power. The specific mechanics are to be determined.
+- [ ] Falling support — Falling blocks are too reliant on support that could come in a later layer. Add a behavior that stops placement without support, using similar behavior in Frame.
 
 ## Done (archive)
 

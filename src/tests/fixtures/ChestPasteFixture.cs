@@ -3,9 +3,11 @@
 
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using TheArchitectsBlueprintMod.Core;
 using TheArchitectsBlueprintMod.Debug;
 
 namespace TheArchitectsBlueprintMod.Core.TestCases
@@ -50,6 +52,87 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                     stack.Dispose();
                 (run as IDisposable)?.Dispose();
             }
+        }
+
+        /// <summary>Packs 2×2 material chests on the left and right of the paste chamber.</summary>
+        public static void PushMaterialChests(
+            ChamberStack stack,
+            Chamber payload,
+            out Point leftOrigin,
+            out Point rightOrigin)
+        {
+            // --- Side chests keep a bottom floor that does not cover the paste subject.
+
+            Chamber left = stack.PushAgainst(
+                [payload],
+                SupportSide.Left,
+                Size,
+                Size,
+                SupportSide.Bottom,
+                supportTile: TileID.ObsidianBrick,
+                chest: true,
+                name: "chest");
+            Chamber right = stack.PushAgainst(
+                [payload],
+                SupportSide.Right,
+                Size,
+                Size,
+                SupportSide.Bottom,
+                supportTile: TileID.ObsidianBrick,
+                chest: true,
+                name: "chestRight");
+            leftOrigin = left.Origin;
+            rightOrigin = right.Origin;
+        }
+
+        /// <summary>Places empty material chests and fails when either footprint leaves the paste reach ring.</summary>
+        public static bool TryPlaceMaterialChests(
+            Point leftOrigin,
+            Point rightOrigin,
+            Rectangle targetArea,
+            out string? error)
+        {
+            // --- Reach-ring check first, then PlaceChest on each side chamber.
+
+            error = null;
+            if (!TestChamberSystem.Instance.ValidateReachRingChest(leftOrigin, targetArea)
+                || !TestChamberSystem.Instance.ValidateReachRingChest(rightOrigin, targetArea))
+            {
+                error = "Material chest footprint is outside the paste reach ring.";
+                return false;
+            }
+
+            if (!TryPlaceChest(leftOrigin, out error))
+                return false;
+
+            return TryPlaceChest(rightOrigin, out error);
+        }
+
+        /// <summary>Stocks projection demand into the material chests, overflowing from left to right.</summary>
+        public static bool TryStockRequiredItems(
+            Point leftOrigin,
+            Point rightOrigin,
+            Projection projection,
+            out string? error)
+        {
+            // --- Build merged demand, clear both chests, then fill slots until the lines are gone.
+
+            error = null;
+            if (!InventoryHelpers.TryBuildRequiredItemLines(projection, out List<(int ItemId, int Count)> lines, out error))
+                return false;
+
+            ClearChestItems(leftOrigin);
+            ClearChestItems(rightOrigin);
+            return TryStockLines([leftOrigin, rightOrigin], lines, out error);
+        }
+
+        /// <summary>Removes both material chests and clears their 2×2 footprints.</summary>
+        public static void TearDownMaterialChests(Point leftOrigin, Point rightOrigin)
+        {
+            // --- Chamber restore rewrites tiles; the chest table still needs an explicit clear.
+
+            TearDown(leftOrigin);
+            TearDown(rightOrigin);
         }
 
         /// <summary>Places a wood chest at the origin, replacing any prior chest there.</summary>
@@ -186,6 +269,59 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             Tile tile = Main.tile[x, y];
             string body = tile.HasTile ? $"type {tile.TileType}" : "air";
             return $"{body} wall={tile.WallType} liquid={tile.LiquidAmount}";
+        }
+
+        /// <summary>Writes demand lines into chest slots, opening the next chest when one fills.</summary>
+        private static bool TryStockLines(
+            IReadOnlyList<Point> origins,
+            IReadOnlyList<(int ItemId, int Count)> lines,
+            out string? error)
+        {
+            // --- Walk chests in pack order and split stacks at maxStack.
+
+            error = null;
+            int chestIndex = 0;
+            int slot = 0;
+            Chest? chest = null;
+            if (origins.Count == 0 || !TryFindChest(origins[0], out chest) || chest?.item is null)
+            {
+                error = "No material chest is available to stock.";
+                return false;
+            }
+
+            for (int i = 0; i < lines.Count; i++)
+            {
+                int itemId = lines[i].ItemId;
+                int remaining = lines[i].Count;
+                Item probe = new();
+                probe.SetDefaults(itemId);
+                int maxStack = Math.Max(1, probe.maxStack);
+
+                while (remaining > 0)
+                {
+                    if (chest is null || chest.item is null || slot >= chest.item.Length)
+                    {
+                        chestIndex++;
+                        slot = 0;
+                        if (chestIndex >= origins.Count
+                            || !TryFindChest(origins[chestIndex], out chest)
+                            || chest?.item is null)
+                        {
+                            error = $"Material chests ran out of slots stocking item {itemId}.";
+                            return false;
+                        }
+                    }
+
+                    int add = Math.Min(maxStack, remaining);
+                    chest.item[slot] ??= new Item();
+                    chest.item[slot].SetDefaults(itemId);
+                    chest.item[slot].stack = add;
+                    remaining -= add;
+                    slot++;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>Finds the live chest whose origin matches <paramref name="origin"/>.</summary>

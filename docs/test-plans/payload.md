@@ -4,7 +4,7 @@
 
 - **Feature slug:** `payload` (Cases: `src/tests/core/payload/`)
 - **In scope:** Import/export document roundtrips, JSON import, sparse bounds, validate/skip incompatible tiles, missing-mod reporting, modded `.tab` load, export `modsLoaded` content awareness, `TilePool` scratch/cache/backup isolation.
-- **Out of scope:** World paste diffs (see paste plans); private TagIO field layout.
+- **Out of scope:** World paste diffs (see paste plans); layer-module document load (see [layer.md](layer.md)); private TagIO field layout.
 - **Environment:** In-world with CHM origin set. No SP/MP paste required.
 
 ## Harness mapping

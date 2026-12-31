@@ -1,38 +1,26 @@
 # Payload fixtures
 
-## TAB Modular Layer Fixture
+`.tab` assets loaded by `PayloadFixturePaths` from this folder.
 
-Canonical **timing** fixture for layer coverage: [`TABModularTest.tab`](TABModularTest.tab).
+## Per-layer modules
 
-Driven by Case `paste_F05` (`/tab.test run paste_F05`). That Case loads the payload for Build, Identify, and Manifest timing and does **not** stock player inventory. `paste_O13` times the same stages on `SS_MassiveModded.tab` and does not world-paste that size.
+Each module is a **7×7** `.tab` prepared for layer coverage. Cases resolve them by file name through `PayloadFixturePaths`.
 
-### Layout
+| File | Layer coverage | Contents |
+|------|----------------|----------|
+| [`BlockModule.tab`](BlockModule.tab) | Block layer, including bases and mains | Grass, sand, moss, and other blocks |
+| [`WallModule.tab`](WallModule.tab) | Wall layer | Assortment of walls |
+| [`FrameModule.tab`](FrameModule.tab) | Frame layer stack order | Frames that sit on stacks below them |
+| [`PlantModule.tab`](PlantModule.tab) | Block, Frame, and Plant layers | Plants, flowers, vines, grass, living leaf, and living wood |
+| [`WireModule.tab`](WireModule.tab) | Wire layer, actuators, and related Frame operations | Logic and wire frames, actuators, and actuated blocks |
+| [`FluidModule.tab`](FluidModule.tab) | Fluid layer and Paint layer | Four fluid types, each surrounded by walls |
+| [`DetailModule.tab`](DetailModule.tab) | Detail layer | One solid block in various slope and half-block states |
+| [`PaintModule.tab`](PaintModule.tab) | Paint layer | Cloud-block ring filled with cloud walls, mixed paints and coatings |
+| [`TreeModule.tab`](TreeModule.tab) | Tree layer | Cactus, tree, gem tree, ash tree, and bamboo |
+| [`EntityModule.tab`](EntityModule.tab) | Entity layer | Signs, chest, item frame, and mannequin with items and text |
+| [`UnknownModule.tab`](UnknownModule.tab) | Unknown layer | Unloaded or otherwise unknown tiles |
 
-3×4 grid of **7×7** modules (21×28 tiles total). Coordinates are **column,row from the bottom-left** of the payload.
-
-| | Col 1 | Col 2 | Col 3 | Col 4 |
-|---|---|---|---|---|
-| **Row 3** | Empty (ignore) | Slope — dynasty wood slopes / half-blocks | Paint — cloud blocks/walls with paints and coatings | Tree — cactus, three trees, bamboo |
-| **Row 2** | Modded/Unloaded (ignore) | Plant — plant frames, vines, plant blocks | Wire — wires and wire-related frames | Liquid — liquids, blocks, coatings |
-| **Row 1** | Entity — gold room: mannequin, sign, chest, item frame | Block — blocks, grass, wand placement | Wall — walls and blocks | Frame — stacked frames 1×1, 2×2, 2×3 |
-
-### Active modules
-
-- `1,1` Entity
-- `1,2` Block
-- `1,3` Wall
-- `1,4` Frame
-- `2,2` Plant
-- `2,3` Wire
-- `2,4` Liquid
-- `3,2` Slope
-- `3,3` Paint
-- `3,4` Tree
-
-### Ignored modules
-
-- `2,1` Modded/Unloaded — non-functional placeholder
-- `3,1` Empty — intentionally bare
+Cases `layer_P10`, `layer_B11`, and `layer_P14` load or paste each module. `paste_F05` times Build, Identify, and Manifest on every module. `layer_N15` and `layer_O16` use `BlockModule.tab`. Browser cases copy `BlockModule.tab`. `paste_O13` still times `SS_MassiveModded.tab`.
 
 ## Layer sample (paste inventory)
 

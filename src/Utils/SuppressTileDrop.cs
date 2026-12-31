@@ -1,5 +1,6 @@
 using System;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 
 namespace TheArchitectsBlueprintMod.Utils
@@ -55,11 +56,31 @@ namespace TheArchitectsBlueprintMod.Utils
             }
         }
 
+        /// <summary>Kills one tile without drops, wiping hive cells in place so bees and honey cannot spawn.</summary>
         public static void KillTile(int i, int j)
         {
-            // Mute Dig while also suppressing item drops for sandbox/discovery/paste clears.
+            // --- Mute Dig, suppress drops, then clear hive cells directly or KillTile with noItem.
+
+            // Hive KillTile can spawn bees and honey even with noItem; wipe that cell directly.
             SuppressTileSound.Run(() =>
-                RunSuppressed(() => WorldGen.KillTile(i, j, fail: false, effectOnly: false, noItem: true)));
+                RunSuppressed(() =>
+                {
+                    if (!WorldGen.InWorld(i, j))
+                        return;
+
+                    Tile tile = Main.tile[i, j];
+                    if (tile.HasTile && tile.TileType == TileID.Hive)
+                    {
+                        tile.HasTile = false;
+                        tile.TileType = TileID.Dirt;
+                        tile.TileFrameX = 0;
+                        tile.TileFrameY = 0;
+                        WorldGen.SquareTileFrame(i, j);
+                        return;
+                    }
+
+                    WorldGen.KillTile(i, j, fail: false, effectOnly: false, noItem: true);
+                }));
         }
 
         public static void KillWall(int i, int j) =>

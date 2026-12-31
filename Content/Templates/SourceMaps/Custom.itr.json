@@ -371,6 +371,66 @@
           "yield": -1
         }
       ]
+    },
+    "StrangePlant1": {
+      "interactions": [
+        {
+          "layer": "Tile",
+          "main": "DyePlants",
+          "style": 0,
+          "yield": 1
+        }
+      ]
+    },
+    "StrangePlant2": {
+      "interactions": [
+        {
+          "layer": "Tile",
+          "main": "DyePlants",
+          "style": 1,
+          "yield": 1
+        }
+      ]
+    },
+    "StrangePlant3": {
+      "interactions": [
+        {
+          "layer": "Tile",
+          "main": "DyePlants",
+          "style": 2,
+          "yield": 1
+        }
+      ]
+    },
+    "StrangePlant4": {
+      "interactions": [
+        {
+          "layer": "Tile",
+          "main": "DyePlants",
+          "style": 3,
+          "yield": 1
+        }
+      ]
+    },
+    "LogicGateLamp_Off": {
+      "interactions": [
+        {
+          "layer": "Tile",
+          "main": "LogicGateLamp",
+          "style": 0,
+          "yield": 1
+        }
+      ]
+    },
+    "LogicGateLamp_On": {
+      "interactions": [
+        {
+          "layer": "Tile",
+          "main": "LogicGateLamp",
+          "style": 1,
+          "yield": 1
+        }
+      ]
     }
   }
 }
