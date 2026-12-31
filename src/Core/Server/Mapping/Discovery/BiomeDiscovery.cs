@@ -32,49 +32,36 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
             DebugStepper.RunEnumerator(enumerator, player, allowStepping, onCancel: onCancel, log: LogDebug);
         }
 
-        /// <summary>Builds the biome enumerator and an onCancel that restores the test chamber ring.</summary>
+        /// <summary>Builds the biome enumerator and an onCancel that restores the discovery chamber.</summary>
         internal static (IEnumerator Enumerator, Action OnCancel) CreateEnumeratorWithCancel(Mod mod, Player player)
         {
-            // --- Pair the stepped run with a cancel hook that tears down an in-flight demonite ring.
+            // --- Pair the stepped run with a cancel hook that restores the discovery stack.
 
             ArgumentNullException.ThrowIfNull(mod);
             ArgumentNullException.ThrowIfNull(player);
 
-            var chamberContext = new ChamberContext();
-            void OnCancel()
-            {
-                if (chamberContext.State is not null)
-                {
-                    TestChamberSystem.Instance.TeardownRing(chamberContext.X, chamberContext.Y, chamberContext.State);
-                    chamberContext.State = null;
-                }
-            }
-
-            return (CreateSteppedRun(mod, player, chamberContext), OnCancel);
+            var chamberContext = new DiscoveryChamberContext();
+            return (CreateSteppedRun(mod, player, chamberContext), chamberContext.Close);
         }
 
-        private sealed class ChamberContext
+        private static IEnumerator CreateSteppedRun(Mod mod, Player player, DiscoveryChamberContext chamberContext)
         {
-            public int X { get; set; }
-            public int Y { get; set; }
-            public TestChamberSystem.RingSavedState? State { get; set; }
-        }
-
-        private static IEnumerator CreateSteppedRun(Mod mod, Player player, ChamberContext chamberContext)
-        {
-            if (!TestChamberSystem.Instance.TryResolveOrigin(player, out Point origin))
+            if (!TryOpenDiscoveryChamber(mod, player, extraRadius: 3, out ChamberStack? stack, out Point origin)
+                || stack is null)
             {
-                LogWarn("Player position is outside world bounds. Move in-world and retry.");
                 yield break;
             }
 
             int testX = origin.X;
             int testY = origin.Y;
+            chamberContext.Stack = stack;
 
-            var outputPath = GetOutputPath("Biome");
+            try
+            {
+                var outputPath = GetOutputPath("Biome");
 
-            Log($"Biome discovery started. Output: {outputPath}");
-            yield return null;
+                Log($"Biome discovery started. Output: {outputPath}");
+                yield return null;
 
             var itemsByType = LoadConversionItemsFromConfig(mod);
             var convertibleTiles = CollectConvertibleTiles();
@@ -95,12 +82,6 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
             int numConversionTypes = itemsByType.Values.Select(v => v.ConversionType).Distinct().Count();
             var placementBaseLookup = LoadPlacementBaseTileLookup(mod);
             Log($"Testing {convertibleTiles.Count} tiles × {numConversionTypes} conversion types at ({testX},{testY})...");
-            yield return null;
-
-            var chamberState = TestChamberSystem.Instance.SetupRing(testX, testY);
-            chamberContext.X = testX;
-            chamberContext.Y = testY;
-            chamberContext.State = chamberState;
             yield return null;
 
             var conversionTypes = itemsByType.Values.Select(v => v.ConversionType).Distinct().ToList();
@@ -250,12 +231,14 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
                 };
             }
 
-            TestChamberSystem.Instance.TeardownRing(testX, testY, chamberState);
-            chamberContext.State = null;
-            yield return null;
-
-            Save(mod, map);
-            Log($"Biome discovery complete. Output: {GetOutputPath("Biome")}");
+                Save(mod, map);
+                Log($"Biome discovery complete. Output: {GetOutputPath("Biome")}");
+            }
+            finally
+            {
+                // Restore even when the stepper cancels or the enumerator is disposed.
+                chamberContext.Close();
+            }
         }
 
         /// <summary>

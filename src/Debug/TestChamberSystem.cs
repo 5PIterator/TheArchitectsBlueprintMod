@@ -6,6 +6,7 @@ using TheArchitectsBlueprintMod.Core;
 using TheArchitectsBlueprintMod.Utils;
 using Terraria;
 using Terraria.DataStructures;
+using Terraria.Enums;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
@@ -14,7 +15,7 @@ using Terraria.ObjectData;
 namespace TheArchitectsBlueprintMod.Debug
 {
     /// <summary>
-    /// World-anchored positioning authority for discovery and Test Cases (origin, stacked chambers, ring/scaffold).
+    /// World-anchored positioning authority for discovery and Test Cases (origin, stacked chambers, scaffold).
     /// </summary>
     public sealed class TestChamberSystem : ModSystem
     {
@@ -34,10 +35,7 @@ namespace TheArchitectsBlueprintMod.Debug
         private bool _hasOrigin;
         private int _originX;
         private int _originY;
-
-#if DEBUG
         private ChamberStack? _activeStack;
-#endif
 
         /// <summary>True when a chamber origin has been set for this world.</summary>
         public bool HasOrigin => _hasOrigin;
@@ -45,10 +43,8 @@ namespace TheArchitectsBlueprintMod.Debug
         /// <summary>Configured chamber origin, or (0,0) when unset.</summary>
         public Point Origin => _hasOrigin ? new Point(_originX, _originY) : Point.Zero;
 
-#if DEBUG
-        /// <summary>The stack a test is packing, or null when no test owns one.</summary>
+        /// <summary>The stack a test or discovery run is packing, or null when none is active.</summary>
         internal ChamberStack? ActiveStack => _activeStack;
-#endif
 
         public readonly struct CellSnapshot(bool hasTile, int tileType, int wallType)
         {
@@ -57,14 +53,50 @@ namespace TheArchitectsBlueprintMod.Debug
             public int WallType { get; } = wallType;
         }
 
-        /// <summary>Saved ring cell positions and prior tile/wall state for <see cref="TeardownRing"/>.</summary>
-        public sealed class RingSavedState : List<(int x, int y, bool hasTile, int tileType, int wallType)>
+        /// <summary>Tile, wall, and liquid state saved for one scaffold cell.</summary>
+        public readonly struct ScaffoldCellSnapshot(CellSnapshot cell, byte liquidAmount, int liquidType)
         {
+            public CellSnapshot Cell { get; } = cell;
+            public byte LiquidAmount { get; } = liquidAmount;
+            public int LiquidType { get; } = liquidType;
         }
 
         /// <summary>Saved scaffold cells for <see cref="RestoreAnchorScaffold"/>.</summary>
-        public sealed class ScaffoldSavedState : List<(int X, int Y, CellSnapshot Snapshot)>
+        public sealed class ScaffoldSavedState : List<(int X, int Y, ScaffoldCellSnapshot Snapshot)>
         {
+        }
+
+        /// <summary>Neighbor action the discovery scaffold applies on one side of a footprint.</summary>
+        public enum ScaffoldSideAction
+        {
+            None,
+            Clear,
+            Place,
+        }
+
+        /// <summary>Resolved clear-or-place instruction for one scaffold side.</summary>
+        public readonly struct ScaffoldSide : IEquatable<ScaffoldSide>
+        {
+            public ScaffoldSideAction Action { get; }
+            public int TileType { get; }
+
+            public static ScaffoldSide None { get; } = new(ScaffoldSideAction.None, 0);
+            public static ScaffoldSide Clear { get; } = new(ScaffoldSideAction.Clear, 0);
+
+            public ScaffoldSide(ScaffoldSideAction action, int tileType)
+            {
+                Action = action;
+                TileType = tileType;
+            }
+
+            /// <summary>Places <paramref name="tileType"/> on this side of the footprint.</summary>
+            public static ScaffoldSide Place(int tileType) => new(ScaffoldSideAction.Place, tileType);
+
+            public bool Equals(ScaffoldSide other) => Action == other.Action && TileType == other.TileType;
+
+            public override bool Equals(object? obj) => obj is ScaffoldSide other && Equals(other);
+
+            public override int GetHashCode() => HashCode.Combine(Action, TileType);
         }
 
         /// <summary>Layout signature so similar TileObjectData footprints can share one installed scaffold.</summary>
@@ -75,11 +107,11 @@ namespace TheArchitectsBlueprintMod.Debug
             public int OriginX { get; }
             public int OriginY { get; }
             public bool NeedsWall { get; }
-            public bool NeedsBottom { get; }
-            public bool NeedsTop { get; }
-            public bool NeedsLeft { get; }
-            public bool NeedsRight { get; }
-            public int SupportTileType { get; }
+            public bool NeedsFullWater { get; }
+            public ScaffoldSide Bottom { get; }
+            public ScaffoldSide Top { get; }
+            public ScaffoldSide Left { get; }
+            public ScaffoldSide Right { get; }
 
             public ScaffoldKey(
                 int width,
@@ -87,28 +119,28 @@ namespace TheArchitectsBlueprintMod.Debug
                 int originX,
                 int originY,
                 bool needsWall,
-                bool needsBottom,
-                bool needsTop,
-                bool needsLeft,
-                bool needsRight,
-                int supportTileType)
+                bool needsFullWater,
+                ScaffoldSide bottom,
+                ScaffoldSide top,
+                ScaffoldSide left,
+                ScaffoldSide right)
             {
                 Width = width;
                 Height = height;
                 OriginX = originX;
                 OriginY = originY;
                 NeedsWall = needsWall;
-                NeedsBottom = needsBottom;
-                NeedsTop = needsTop;
-                NeedsLeft = needsLeft;
-                NeedsRight = needsRight;
-                SupportTileType = supportTileType;
+                NeedsFullWater = needsFullWater;
+                Bottom = bottom;
+                Top = top;
+                Left = left;
+                Right = right;
             }
 
             /// <summary>Builds a scaffold key from TileObjectData for <paramref name="tileType"/>/<paramref name="style"/>.</summary>
             public static ScaffoldKey FromTile(int tileType, int style)
             {
-                // --- Encode footprint, support sides, and the concrete support tile CanPlace will accept.
+                // --- Encode footprint, per-side neighbor actions, wall, and full-water requirements.
 
                 TileObjectData? data = TileObjectData.GetTileData(tileType, style)
                     ?? TileObjectData.GetTileData(tileType, 0);
@@ -118,19 +150,26 @@ namespace TheArchitectsBlueprintMod.Debug
                 int originX = data?.Origin.X ?? 0;
                 int originY = data?.Origin.Y ?? 0;
                 bool needsWall = data is not null && data.AnchorWall;
-                bool needsBottom = data is not null && data.AnchorBottom != default;
-                bool needsTop = data is not null && data.AnchorTop != default;
-                bool needsLeft = data is not null && data.AnchorLeft != default;
-                bool needsRight = data is not null && data.AnchorRight != default;
+                bool needsFullWater = data is not null
+                    && data.WaterPlacement == LiquidPlacement.OnlyInFullLiquid;
+
+                ScaffoldSide bottom = ResolveSideSupport(data?.AnchorBottom ?? default, data);
+                ScaffoldSide top = ResolveSideSupport(data?.AnchorTop ?? default, data);
+                ScaffoldSide left = ResolveSideSupport(data?.AnchorLeft ?? default, data);
+                ScaffoldSide right = ResolveSideSupport(data?.AnchorRight ?? default, data);
 
                 // AnchorValidTiles-only objects still need a neighbor below the footprint.
-                if (data is { AnchorValidTiles: { Length: > 0 } }
-                    && !needsBottom && !needsTop && !needsLeft && !needsRight && !needsWall)
+                if (data is { AnchorValidTiles: { Length: > 0 } valid }
+                    && bottom.Action == ScaffoldSideAction.None
+                    && top.Action == ScaffoldSideAction.None
+                    && left.Action == ScaffoldSideAction.None
+                    && right.Action == ScaffoldSideAction.None
+                    && !needsWall)
                 {
-                    needsBottom = true;
+                    int candidate = valid[0];
+                    if (candidate > 0 && candidate < TileLoader.TileCount)
+                        bottom = ScaffoldSide.Place(candidate);
                 }
-
-                int supportTileType = ResolveSupportTileType(data);
 
                 return new ScaffoldKey(
                     width,
@@ -138,26 +177,51 @@ namespace TheArchitectsBlueprintMod.Debug
                     originX,
                     originY,
                     needsWall,
-                    needsBottom,
-                    needsTop,
-                    needsLeft,
-                    needsRight,
-                    supportTileType);
+                    needsFullWater,
+                    bottom,
+                    top,
+                    left,
+                    right);
             }
 
-            /// <summary>Picks the first AnchorValidTiles entry when present; otherwise DemoniteBrick.</summary>
-            public static int ResolveSupportTileType(TileObjectData? data)
+            /// <summary>Chooses clear, platform, alternate, valid-tile, or solid support for one anchor side.</summary>
+            public static ScaffoldSide ResolveSideSupport(AnchorData anchor, TileObjectData? data)
             {
-                // --- Specific anchors (grass, tables, platforms) reject generic solid brick.
+                // --- Honor EmptyTile, Table, AlternateTile, and AnchorValidTiles before generic solid brick.
 
+                if (anchor.type == AnchorType.None)
+                    return ScaffoldSide.None;
+
+                // Empty-only sides must stay vacant so CanPlace EmptyTile checks succeed.
+                AnchorType placeFlags = anchor.type & ~AnchorType.EmptyTile;
+                if ((anchor.type & AnchorType.EmptyTile) != AnchorType.None && placeFlags == AnchorType.None)
+                    return ScaffoldSide.Clear;
+
+                // Restricted valid tiles (grass, cactus) win on sides that must hold a tile.
                 if (data?.AnchorValidTiles is { Length: > 0 } valid)
                 {
                     int candidate = valid[0];
                     if (candidate > 0 && candidate < TileLoader.TileCount)
-                        return candidate;
+                        return ScaffoldSide.Place(candidate);
                 }
 
-                return TileID.DemoniteBrick;
+                bool allowsSolidTile = (anchor.type & AnchorType.SolidTile) != AnchorType.None;
+
+                // Alternate-only bottoms, such as logic lamps, need a listed host tile.
+                if (!allowsSolidTile
+                    && (anchor.type & AnchorType.AlternateTile) != AnchorType.None
+                    && data?.AnchorAlternateTiles is { Length: > 0 } alternates)
+                {
+                    int alternate = alternates[0];
+                    if (alternate > 0 && alternate < TileLoader.TileCount)
+                        return ScaffoldSide.Place(alternate);
+                }
+
+                // Table anchors accept platforms; DemoniteBrick is neither table nor solid-top.
+                if (!allowsSolidTile && (anchor.type & AnchorType.Table) != AnchorType.None)
+                    return ScaffoldSide.Place(TileID.Platforms);
+
+                return ScaffoldSide.Place(TileID.DemoniteBrick);
             }
 
             public bool Equals(ScaffoldKey other) =>
@@ -166,23 +230,21 @@ namespace TheArchitectsBlueprintMod.Debug
                 && OriginX == other.OriginX
                 && OriginY == other.OriginY
                 && NeedsWall == other.NeedsWall
-                && NeedsBottom == other.NeedsBottom
-                && NeedsTop == other.NeedsTop
-                && NeedsLeft == other.NeedsLeft
-                && NeedsRight == other.NeedsRight
-                && SupportTileType == other.SupportTileType;
+                && NeedsFullWater == other.NeedsFullWater
+                && Bottom.Equals(other.Bottom)
+                && Top.Equals(other.Top)
+                && Left.Equals(other.Left)
+                && Right.Equals(other.Right);
 
             public override bool Equals(object? obj) => obj is ScaffoldKey other && Equals(other);
 
             public override int GetHashCode() =>
                 HashCode.Combine(
-                    Width,
-                    Height,
-                    OriginX,
-                    OriginY,
-                    NeedsWall,
-                    NeedsBottom,
-                    HashCode.Combine(NeedsTop, NeedsLeft, NeedsRight, SupportTileType));
+                    HashCode.Combine(Width, Height, OriginX, OriginY, NeedsWall, NeedsFullWater),
+                    Bottom,
+                    Top,
+                    Left,
+                    Right);
         }
 
         /// <summary>
@@ -324,6 +386,27 @@ namespace TheArchitectsBlueprintMod.Debug
             return WorldGen.InWorld(origin.X, origin.Y);
         }
 
+        /// <summary>Pins a CHM origin for discovery, defaulting to the tile above the player when unset.</summary>
+        public bool EnsureOrigin(Player player, Mod mod, out Point origin)
+        {
+            // --- Keep an existing pin; otherwise store the historical above-player tile and sync it.
+
+            ArgumentNullException.ThrowIfNull(player);
+            ArgumentNullException.ThrowIfNull(mod);
+
+            if (TryGetOrigin(out origin))
+                return true;
+
+            Point playerTile = player.Center.ToTileCoordinates();
+            origin = new Point(playerTile.X, playerTile.Y - 5);
+            if (!WorldGen.InWorld(origin.X, origin.Y))
+                return false;
+
+            SetOrigin(origin);
+            BroadcastOriginSync(mod);
+            return true;
+        }
+
         /// <summary>Fails when the chamber origin is unset; used to gate scenario runs.</summary>
         public bool RequireConfigured(out string? error)
         {
@@ -339,8 +422,7 @@ namespace TheArchitectsBlueprintMod.Debug
             return false;
         }
 
-#if DEBUG
-        /// <summary>Opens the one stack tests pack chambers into.</summary>
+        /// <summary>Opens the one stack tests and discovery pack chambers into.</summary>
         internal ChamberStack BeginStack()
         {
             // --- One active stack. The caller disposes it, which clears this reference.
@@ -354,6 +436,7 @@ namespace TheArchitectsBlueprintMod.Debug
             return _activeStack;
         }
 
+#if DEBUG
         /// <summary>Packs a chamber at the CHM origin and returns its top-left tile.</summary>
         internal Point SubjectOrigin(int width, int height)
         {
@@ -362,6 +445,7 @@ namespace TheArchitectsBlueprintMod.Debug
             using ChamberStack stack = BeginStack();
             return stack.Push(width, height).Origin;
         }
+#endif
 
         /// <summary>Clears the active stack when <paramref name="stack"/> is the one BeginStack returned.</summary>
         internal void ReleaseActiveStack(ChamberStack stack)
@@ -397,7 +481,6 @@ namespace TheArchitectsBlueprintMod.Debug
             tile.TileFrameX = frameX;
             tile.TileFrameY = frameY;
         }
-#endif
 
         /// <summary>True when a chest footprint sits in the paste inventory reach ring around the target.</summary>
         public bool ValidateReachRingChest(Point chestOrigin, Rectangle targetArea)
@@ -568,11 +651,11 @@ namespace TheArchitectsBlueprintMod.Debug
 
         /// <summary>
         /// Clears the PlaceObject footprint at <paramref name="originX"/>/<paramref name="originY"/> and
-        /// installs minimal wall/solid support for TileObject.CanPlace checks.
+        /// installs the wall, neighbor, and liquid state TileObject.CanPlace requires.
         /// </summary>
         public ScaffoldSavedState SetupAnchorScaffold(int originX, int originY, int tileType, int style)
         {
-            // --- Snapshot touched cells, clear the footprint, then place wall/solid supports from TileObjectData.
+            // --- Snapshot touched cells, clear the footprint, then apply per-side, wall, and water rules.
 
             var saved = new ScaffoldSavedState();
             ScaffoldKey key = ScaffoldKey.FromTile(tileType, style);
@@ -606,30 +689,29 @@ namespace TheArchitectsBlueprintMod.Debug
                     }
                 }
 
-                // Directional supports around the footprint edge (use AnchorValidTiles when required).
-                int supportTile = key.SupportTileType;
-                if (key.NeedsBottom)
+                // Apply each side independently so EmptyTile, Table, and AlternateTile can differ.
+                ApplyScaffoldSide(key.Bottom, left, top + key.Height, key.Width, horizontal: true, saved);
+                ApplyScaffoldSide(key.Top, left, top - 1, key.Width, horizontal: true, saved);
+                ApplyScaffoldSide(key.Left, left - 1, top, key.Height, horizontal: false, saved);
+                ApplyScaffoldSide(key.Right, left + key.Width, top, key.Height, horizontal: false, saved);
+
+                // OnlyInFullLiquid styles such as seaweed reject a dry footprint.
+                if (key.NeedsFullWater)
                 {
                     for (int dx = 0; dx < key.Width; dx++)
-                        EnsureSolidSupport(left + dx, top + key.Height, supportTile, saved);
-                }
+                    {
+                        for (int dy = 0; dy < key.Height; dy++)
+                        {
+                            int x = left + dx;
+                            int y = top + dy;
+                            if (!WorldGen.InWorld(x, y))
+                                continue;
 
-                if (key.NeedsTop)
-                {
-                    for (int dx = 0; dx < key.Width; dx++)
-                        EnsureSolidSupport(left + dx, top - 1, supportTile, saved);
-                }
-
-                if (key.NeedsLeft)
-                {
-                    for (int dy = 0; dy < key.Height; dy++)
-                        EnsureSolidSupport(left - 1, top + dy, supportTile, saved);
-                }
-
-                if (key.NeedsRight)
-                {
-                    for (int dy = 0; dy < key.Height; dy++)
-                        EnsureSolidSupport(left + key.Width, top + dy, supportTile, saved);
+                            Tile tile = Main.tile[x, y];
+                            tile.LiquidAmount = byte.MaxValue;
+                            tile.LiquidType = LiquidID.Water;
+                        }
+                    }
                 }
             });
 
@@ -639,7 +721,7 @@ namespace TheArchitectsBlueprintMod.Debug
         /// <summary>Restores cells touched by <see cref="SetupAnchorScaffold"/> (reverse order).</summary>
         public void RestoreAnchorScaffold(ScaffoldSavedState? saved)
         {
-            // --- Restore last-touched first so nested support cells unwind cleanly.
+            // --- Restore last-touched first so nested support cells unwind cleanly, including liquid.
 
             if (saved is null)
                 return;
@@ -648,68 +730,27 @@ namespace TheArchitectsBlueprintMod.Debug
             {
                 for (int i = saved.Count - 1; i >= 0; i--)
                 {
-                    (int x, int y, CellSnapshot snapshot) = saved[i];
+                    (int x, int y, ScaffoldCellSnapshot snapshot) = saved[i];
                     if (!WorldGen.InWorld(x, y))
                         continue;
 
                     SuppressTileDrop.KillTile(x, y);
                     SuppressTileDrop.KillWall(x, y);
-                    if (snapshot.WallType != WallID.None)
-                        WorldGen.PlaceWall(x, y, (ushort)snapshot.WallType, mute: true);
-                    if (snapshot.HasTile)
-                        WorldGen.PlaceTile(x, y, snapshot.TileType, mute: true, forced: true, plr: -1, style: 0);
+                    SuppressTileDrop.EmptyLiquid(x, y);
+                    if (snapshot.Cell.WallType != WallID.None)
+                        WorldGen.PlaceWall(x, y, (ushort)snapshot.Cell.WallType, mute: true);
+                    if (snapshot.Cell.HasTile)
+                        WorldGen.PlaceTile(x, y, snapshot.Cell.TileType, mute: true, forced: true, plr: -1, style: 0);
+
+                    // Put the pre-scaffold liquid back so later CanPlace checks do not inherit seaweed water.
+                    Tile tile = Main.tile[x, y];
+                    tile.LiquidAmount = snapshot.LiquidAmount;
+                    tile.LiquidType = snapshot.LiquidType;
                 }
             });
         }
 
-        /// <summary>Clears and demonite-bricks the 8-neighbor ring around <paramref name="centerX"/>/<paramref name="centerY"/>.</summary>
-        public RingSavedState SetupRing(int centerX, int centerY)
-        {
-            var saved = new RingSavedState();
-            SuppressTileSound.Run(() =>
-            {
-                foreach ((int dx, int dy) in RingOffsets)
-                {
-                    int x = centerX + dx;
-                    int y = centerY + dy;
-                    if (!WorldGen.InWorld(x, y))
-                        continue;
-
-                    var t = Main.tile[x, y];
-                    saved.Add((x, y, t.HasTile, t.TileType, t.WallType));
-                    SuppressTileDrop.KillTile(x, y);
-                    SuppressTileDrop.KillWall(x, y);
-                    WorldGen.PlaceTile(x, y, TileID.DemoniteBrick, mute: true, forced: true, plr: -1, style: 0);
-                }
-            });
-
-            return saved;
-        }
-
-        /// <summary>Restores tiles saved by <see cref="SetupRing"/>.</summary>
-        public void TeardownRing(int centerX, int centerY, RingSavedState? saved)
-        {
-            if (saved is null)
-                return;
-
-            SuppressTileSound.Run(() =>
-            {
-                foreach ((int x, int y, bool hasTile, int tileType, int wallType) in saved)
-                {
-                    if (!WorldGen.InWorld(x, y))
-                        continue;
-
-                    SuppressTileDrop.KillTile(x, y);
-                    SuppressTileDrop.KillWall(x, y);
-                    if (wallType != WallID.None)
-                        WorldGen.PlaceWall(x, y, (ushort)wallType, mute: true);
-                    if (hasTile)
-                        WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true, plr: -1, style: 0);
-                }
-            });
-        }
-
-        /// <summary>Snapshots a cell once, then clears tile and wall.</summary>
+        /// <summary>Snapshots a cell once, then clears tile, wall, and liquid.</summary>
         private void SnapshotClear(int x, int y, ScaffoldSavedState saved)
         {
             // --- Record prior state before emptying the cell for CanPlace.
@@ -720,10 +761,36 @@ namespace TheArchitectsBlueprintMod.Debug
             EnsureSnapshotted(x, y, saved);
             SuppressTileDrop.KillTile(x, y);
             SuppressTileDrop.KillWall(x, y);
+            SuppressTileDrop.EmptyLiquid(x, y);
+        }
+
+        /// <summary>Applies one side action across a footprint edge of <paramref name="length"/> cells.</summary>
+        private void ApplyScaffoldSide(
+            ScaffoldSide side,
+            int startX,
+            int startY,
+            int length,
+            bool horizontal,
+            ScaffoldSavedState saved)
+        {
+            // --- Walk the edge and either leave, clear, or stub the resolved support tile.
+
+            if (side.Action == ScaffoldSideAction.None)
+                return;
+
+            for (int i = 0; i < length; i++)
+            {
+                int x = horizontal ? startX + i : startX;
+                int y = horizontal ? startY : startY + i;
+                if (side.Action == ScaffoldSideAction.Clear)
+                    SnapshotClear(x, y, saved);
+                else
+                    EnsureSupportTile(x, y, side.TileType, saved);
+            }
         }
 
         /// <summary>Snapshots a cell once, then forces a single-cell support tile of <paramref name="supportTileType"/>.</summary>
-        private void EnsureSolidSupport(int x, int y, int supportTileType, ScaffoldSavedState saved)
+        private void EnsureSupportTile(int x, int y, int supportTileType, ScaffoldSavedState saved)
         {
             // --- Write one cell of the anchor-legal type (avoids multi-tile PlaceTile for tables/platforms).
 
@@ -733,6 +800,7 @@ namespace TheArchitectsBlueprintMod.Debug
             EnsureSnapshotted(x, y, saved);
             SuppressTileDrop.KillTile(x, y);
             SuppressTileDrop.KillWall(x, y);
+            SuppressTileDrop.EmptyLiquid(x, y);
 
             // CanPlace only checks neighbor TileType against AnchorValidTiles; a one-cell stub is enough.
             Tile tile = Main.tile[x, y];
@@ -750,7 +818,8 @@ namespace TheArchitectsBlueprintMod.Debug
                     return;
             }
 
-            saved.Add((x, y, SaveCell(x, y)));
+            Tile tile = Main.tile[x, y];
+            saved.Add((x, y, new ScaffoldCellSnapshot(SaveCell(x, y), tile.LiquidAmount, tile.LiquidType)));
         }
     }
 }

@@ -1,4 +1,3 @@
-#if DEBUG
 #nullable enable
 
 using System.Collections.Generic;
@@ -61,4 +60,3 @@ namespace TheArchitectsBlueprintMod.Debug
         public List<Point> SupportCells { get; } = [];
     }
 }
-#endif

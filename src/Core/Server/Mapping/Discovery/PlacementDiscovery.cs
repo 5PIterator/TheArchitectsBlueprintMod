@@ -30,92 +30,90 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
             ArgumentNullException.ThrowIfNull(mod);
             ArgumentNullException.ThrowIfNull(player);
 
-            if (!TestChamberSystem.Instance.TryResolveOrigin(player, out Point origin))
-            {
-                LogWarn("Player position is outside world bounds. Move in-world and retry.");
-                return;
-            }
-
-            int testX = origin.X;
-            int testY = origin.Y;
-            var enumerator = CreateSteppedRun(mod, player, testX, testY);
-            DebugStepper.RunEnumerator(enumerator, player, allowStepping, log: LogDebug);
+            (IEnumerator enumerator, Action onCancel) = CreateEnumeratorWithCancel(mod, player);
+            DebugStepper.RunEnumerator(enumerator, player, allowStepping, onCancel: onCancel, log: LogDebug);
         }
 
-        /// <summary>Yields placement discovery work for composition into a larger stepped run.</summary>
-        internal static IEnumerator CreateEnumerator(Mod mod, Player player)
+        /// <summary>Builds the placement enumerator and an onCancel that restores the discovery chamber.</summary>
+        internal static (IEnumerator Enumerator, Action OnCancel) CreateEnumeratorWithCancel(Mod mod, Player player)
         {
-            // --- Resolve the chamber origin (or player fallback), then run the same stepped body as Run.
+            // --- Pair the stepped run with a cancel hook that restores scaffold and stack snapshots.
 
             ArgumentNullException.ThrowIfNull(mod);
             ArgumentNullException.ThrowIfNull(player);
 
-            if (!TestChamberSystem.Instance.TryResolveOrigin(player, out Point origin))
-            {
-                LogWarn("Player position is outside world bounds. Move in-world and retry.");
-                yield break;
-            }
-
-            IEnumerator inner = CreateSteppedRun(mod, player, origin.X, origin.Y);
-            while (inner.MoveNext())
-                yield return inner.Current;
+            var chamberContext = new DiscoveryChamberContext();
+            return (CreateSteppedRun(mod, player, chamberContext), chamberContext.Close);
         }
 
-        private static IEnumerator CreateSteppedRun(Mod mod, Player player, int testX, int testY)
+        private static IEnumerator CreateSteppedRun(Mod mod, Player player, DiscoveryChamberContext chamberContext)
         {
             var outputPath = GetOutputPath("Placement");
 
             Log($"Placement discovery started. Output: {outputPath}");
-            Log($"Test position: ({testX},{testY})");
             yield return null;
 
-            var chamber = TestChamberSystem.Instance;
-            var chamberState = chamber.SetupRing(testX, testY);
-            var scaffoldCache = new TestChamberSystem.FrameScaffoldCache(chamber, testX, testY);
-            yield return null;
-
-            var map = new PlacementInteractionMap();
-            var baseTileContext = LoadBaseTileContext(mod).ToList();
-            if (baseTileContext.Count == 0)
-                Log("baseTileContext empty; conversion fallback disabled.");
-
-            int tilesAdded = 0, wallsAdded = 0;
-
-            for (int i = 0; i < ItemLoader.ItemCount; i++)
+            if (!TryOpenDiscoveryChamber(mod, player, extraRadius: 0, out ChamberStack? stack, out Point origin)
+                || stack is null)
             {
-                var item = new Item();
-                item.SetDefaults(i);
-                if (item.IsAir || item.type != i) continue;
-
-                int createTile = item.createTile;
-                if (createTile >= 0 && item.consumable)
-                {
-                    yield return null;
-                    int added = ProcessTileItem(map, createTile, i, item, testX, testY, baseTileContext, scaffoldCache);
-                    tilesAdded += added;
-                }
-
-                int createWall = item.createWall;
-                if (createWall >= 0 && item.consumable)
-                {
-                    yield return null;
-                    map.AddWall(createWall, InteractionEntry.Create("Wall", item: ContentNameResolver.GetItemName(i), itemId: i, style: null));
-                    wallsAdded++;
-                }
+                yield break;
             }
 
-            int modDropFallbacksAdded = AddModTileDropFallbackEntries(map, testX, testY, scaffoldCache);
-            if (modDropFallbacksAdded > 0)
-                Log($"Added {modDropFallbacksAdded} mod tile drop fallback mappings from TileLoader.GetItemDropFromTypeAndStyle.");
+            int testX = origin.X;
+            int testY = origin.Y;
+            Log($"Test position: ({testX},{testY})");
 
-            // Drop the shared frame scaffold before restoring the demonite ring.
-            scaffoldCache.Clear();
-            chamber.TeardownRing(testX, testY, chamberState);
+            var chamber = TestChamberSystem.Instance;
+            var scaffoldCache = new TestChamberSystem.FrameScaffoldCache(chamber, testX, testY);
+            chamberContext.Stack = stack;
+            chamberContext.Scaffold = scaffoldCache;
             yield return null;
 
-            Log($"Discovered {tilesAdded} tile placements, {wallsAdded} wall placements.");
-            Save(mod, map);
-            Log($"Placement discovery complete. Output: {outputPath}");
+            try
+            {
+                var map = new PlacementInteractionMap();
+                var baseTileContext = LoadBaseTileContext(mod).ToList();
+                if (baseTileContext.Count == 0)
+                    Log("baseTileContext empty; conversion fallback disabled.");
+
+                int tilesAdded = 0, wallsAdded = 0;
+
+                for (int i = 0; i < ItemLoader.ItemCount; i++)
+                {
+                    var item = new Item();
+                    item.SetDefaults(i);
+                    if (item.IsAir || item.type != i) continue;
+
+                    int createTile = item.createTile;
+                    if (createTile >= 0 && item.consumable)
+                    {
+                        yield return null;
+                        int added = ProcessTileItem(map, createTile, i, item, testX, testY, baseTileContext, scaffoldCache);
+                        tilesAdded += added;
+                    }
+
+                    int createWall = item.createWall;
+                    if (createWall >= 0 && item.consumable)
+                    {
+                        yield return null;
+                        map.AddWall(createWall, InteractionEntry.Create("Wall", item: ContentNameResolver.GetItemName(i), itemId: i, style: null));
+                        wallsAdded++;
+                    }
+                }
+
+                int modDropFallbacksAdded = AddModTileDropFallbackEntries(map, testX, testY, scaffoldCache);
+                if (modDropFallbacksAdded > 0)
+                    Log($"Added {modDropFallbacksAdded} mod tile drop fallback mappings from TileLoader.GetItemDropFromTypeAndStyle.");
+
+                Log($"Discovered {tilesAdded} tile placements, {wallsAdded} wall placements.");
+                Save(mod, map);
+                Log($"Placement discovery complete. Output: {outputPath}");
+            }
+            finally
+            {
+                // Restore even when the stepper cancels or the enumerator is disposed.
+                chamberContext.Close();
+            }
         }
 
         private static int ProcessTileItem(
@@ -404,6 +402,67 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
 
             return added;
         }
+
+#if DEBUG
+        /// <summary>Probes one placement item on the discovery chamber and returns the in-memory map.</summary>
+        internal static bool TryProbePlacementItem(
+            Mod mod,
+            Player player,
+            int itemId,
+            out PlacementInteractionMap map,
+            out string? error)
+        {
+            // --- Open the discovery site, run the same item probe as a full scan, then restore.
+
+            map = new PlacementInteractionMap();
+            error = null;
+            if (!TryOpenDiscoveryChamber(mod, player, extraRadius: 0, out ChamberStack? stack, out Point origin)
+                || stack is null)
+            {
+                error = "Discovery chamber could not open.";
+                return false;
+            }
+
+            var scaffoldCache = new TestChamberSystem.FrameScaffoldCache(
+                TestChamberSystem.Instance,
+                origin.X,
+                origin.Y);
+            try
+            {
+                // Reject items that a full scan would skip before PlaceTile or CanPlace.
+                var item = new Item();
+                item.SetDefaults(itemId);
+                if (item.IsAir || item.type != itemId)
+                {
+                    error = $"Item {itemId} is not a live item.";
+                    return false;
+                }
+
+                if (item.createTile < TileID.Dirt || !item.consumable)
+                {
+                    error = $"Item {itemId} is not a consumable createTile item.";
+                    return false;
+                }
+
+                // Probe with the same base-tile fallback list a full scan loads.
+                var baseTileContext = LoadBaseTileContext(mod).ToList();
+                ProcessTileItem(
+                    map,
+                    item.createTile,
+                    itemId,
+                    item,
+                    origin.X,
+                    origin.Y,
+                    baseTileContext,
+                    scaffoldCache);
+                return true;
+            }
+            finally
+            {
+                CloseDiscoveryChamber(stack, scaffoldCache);
+            }
+        }
+#endif
 
         private static IEnumerable<int> LoadBaseTileContext(Mod mod)
         {

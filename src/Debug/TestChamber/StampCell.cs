@@ -1,4 +1,3 @@
-#if DEBUG
 #nullable enable
 
 namespace TheArchitectsBlueprintMod.Debug
@@ -17,4 +16,3 @@ namespace TheArchitectsBlueprintMod.Debug
         public short FrameY { get; } = frameY;
     }
 }
-#endif

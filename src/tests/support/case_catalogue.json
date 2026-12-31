@@ -648,7 +648,10 @@
         "Load each layer module",
         "Time Build, Identify Payload, Identify Target, and Manifest"
       ],
-      "fixtures": ["PasteConfigFixture", "PasteTiming"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "PasteTiming"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1659,7 +1662,10 @@
         "Paste empty air with Store",
         "Assert completion, leftover stone, and one recorded skip"
       ],
-      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "StonePasteFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1675,7 +1681,10 @@
         "Paste one stone onto air",
         "Assert the stone is placed and mana decreased by one"
       ],
-      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "StonePasteFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1691,7 +1700,10 @@
         "Start the paste and assert it stays active with the target air",
         "Restore mana and assert the stone is placed"
       ],
-      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "StonePasteFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1707,7 +1719,10 @@
         "Set MaxPasteWidth to 1",
         "Assert the paste is refused and the target is unchanged"
       ],
-      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "StonePasteFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1723,7 +1738,10 @@
         "Set VolumeLimit to 1",
         "Assert the paste is refused and the target is unchanged"
       ],
-      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "StonePasteFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1753,7 +1771,10 @@
         "Create a projection of that size without pasting",
         "Time Build, Identify Payload, Identify Target, and Manifest"
       ],
-      "fixtures": ["PasteConfigFixture", "PasteTiming"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "PasteTiming"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1784,7 +1805,9 @@
         "Identify the live target with an empty inventory lookup",
         "Assert PlacementValid and HasRequiredItems are true"
       ],
-      "fixtures": ["PasteConfigFixture"],
+      "fixtures": [
+        "PasteConfigFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1800,7 +1823,9 @@
         "Identify the empty origin as Payload",
         "Assert Entity is claimed"
       ],
-      "fixtures": ["PasteConfigFixture"],
+      "fixtures": [
+        "PasteConfigFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1816,7 +1841,10 @@
         "Paste a 2x1 empty payload",
         "Assert both cells are air"
       ],
-      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "StonePasteFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1832,7 +1860,10 @@
         "Paste a 1x1 empty payload",
         "Assert the paste completes and the cell stays air"
       ],
-      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "StonePasteFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1848,7 +1879,10 @@
         "Fill inventory and paste empty air with Store",
         "Assert completion and both stones remain"
       ],
-      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "StonePasteFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1864,7 +1898,10 @@
         "Copy the source and paste onto the destination",
         "Assert destination slot 0 holds Dirt Block"
       ],
-      "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "ChestPasteFixture"
+      ],
       "severity": "High",
       "priority": "High"
     },
@@ -1880,7 +1917,10 @@
         "Paste the empty chest payload",
         "Assert destination chest items are empty"
       ],
-      "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "ChestPasteFixture"
+      ],
       "severity": "High",
       "priority": "High"
     },
@@ -1896,7 +1936,10 @@
         "Paste onto an empty destination chest",
         "Assert destination slot 0 is not Dirt Block"
       ],
-      "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "ChestPasteFixture"
+      ],
       "severity": "High",
       "priority": "High"
     },
@@ -1912,7 +1955,10 @@
         "Paste a stocked chest onto an empty host",
         "Assert destination slot 0 holds Dirt Block"
       ],
-      "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "ChestPasteFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -1928,7 +1974,9 @@
         "Materialize stone then air through ToTile",
         "Assert scratch shows the latest cell and world (0,0) is unchanged"
       ],
-      "fixtures": ["PayloadCellFixture"],
+      "fixtures": [
+        "PayloadCellFixture"
+      ],
       "severity": "High",
       "priority": "High"
     },
@@ -1944,7 +1992,9 @@
         "Overwrite scratch with later ToTile calls",
         "Assert empty cache stays air and stone cache stays stone"
       ],
-      "fixtures": ["PayloadCellFixture"],
+      "fixtures": [
+        "PayloadCellFixture"
+      ],
       "severity": "High",
       "priority": "High"
     },
@@ -1960,7 +2010,9 @@
         "Write stone onto the live preview cell",
         "Restore from Backup and assert the live cell and world (0,0) are unchanged"
       ],
-      "fixtures": ["PayloadCellFixture"],
+      "fixtures": [
+        "PayloadCellFixture"
+      ],
       "severity": "High",
       "priority": "High"
     },
@@ -1992,7 +2044,9 @@
         "Parse the payload document",
         "Assert 7x7 size and at least one cell"
       ],
-      "fixtures": ["PayloadFixturePaths"],
+      "fixtures": [
+        "PayloadFixturePaths"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -2007,7 +2061,9 @@
         "Load the partition module",
         "Assert width and height are 7"
       ],
-      "fixtures": ["PayloadFixturePaths"],
+      "fixtures": [
+        "PayloadFixturePaths"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -2022,7 +2078,9 @@
         "Resolve NoSuchModule.tab",
         "Assert resolve fails and reports an error"
       ],
-      "fixtures": ["PayloadFixturePaths"],
+      "fixtures": [
+        "PayloadFixturePaths"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -2037,7 +2095,9 @@
         "Load EntityModule.tab",
         "Assert the entity sidecar list is non-empty"
       ],
-      "fixtures": ["PayloadFixturePaths"],
+      "fixtures": [
+        "PayloadFixturePaths"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -2053,7 +2113,11 @@
         "Abandon when metadata mods are missing or the payload has unloaded tiles or walls",
         "Clear player inventory, stock material chests, and paste"
       ],
-      "fixtures": ["PasteConfigFixture", "TabPasteFixture", "ChestPasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "TabPasteFixture",
+        "ChestPasteFixture"
+      ],
       "severity": "High",
       "priority": "High"
     },
@@ -2069,7 +2133,10 @@
         "Clear player inventory and place empty material chests",
         "Paste and scan the 7x7 subject"
       ],
-      "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "ChestPasteFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     },
@@ -2084,7 +2151,309 @@
         "Stock material chests and paste BlockModule",
         "Restock the chests and paste again"
       ],
-      "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
+      "fixtures": [
+        "PasteConfigFixture",
+        "ChestPasteFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_discovery_chamber.cs::TestStampDiscoverySite::test_stamp_and_restore_ring": {
+      "title": "Discovery stamp writes the Demonite ring and restore puts the cells back",
+      "summary": "",
+      "expected": "Pass. Origin is air, eight neighbors are DemoniteBrick, and restore returns the captured cells",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Capture the CHM neighborhood",
+        "Stamp the discovery ring",
+        "Restore the stack snapshots"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_discovery_chamber.cs::TestStampDiscoverySite::test_convert_neighborhood_restores": {
+      "title": "Biome extraRadius 3 restores a convert-neighborhood cell outside the ring",
+      "summary": "",
+      "expected": "Pass. The radius-3 cell matches the pre-stamp capture after restore",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Stamp discovery with extraRadius 3",
+        "Write stone at radius 3",
+        "Restore the stack"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_discovery_chamber.cs::TestStampDiscoverySite::test_second_stack_is_rejected": {
+      "title": "A second BeginStack is rejected while a discovery stack is active",
+      "summary": "",
+      "expected": "Pass. The second BeginStack throws InvalidOperationException",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Open and stamp a discovery stack",
+        "Call BeginStack again"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_discovery_chamber.cs::TestStampDiscoverySite::test_restamp_after_restore": {
+      "title": "A second discovery stamp after restore writes the same Demonite ring",
+      "summary": "",
+      "expected": "Pass. Both cycles stamp DemoniteBrick and the neighborhood matches the original capture",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Stamp and restore the discovery ring twice"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_discovery_chamber.cs::TestEnsureDiscoveryOrigin::test_keeps_existing_pin": {
+      "title": "EnsureOrigin keeps an existing CHM pin",
+      "summary": "",
+      "expected": "Pass. The stored origin is unchanged",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Call EnsureOrigin with a configured CHM origin"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_discovery_chamber.cs::TestEnsureDiscoveryOrigin::test_defaults_above_player": {
+      "title": "EnsureOrigin pins the tile above the player when CHM is unset",
+      "summary": "",
+      "expected": "Pass. The default pin is the player tile X, Y-5",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Clear the CHM origin",
+        "Call EnsureOrigin",
+        "Restore the original pin"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_discovery_chamber.cs::TestEnsureDiscoveryOrigin::test_stack_requires_origin": {
+      "title": "BeginStack throws when discovery has not pinned a CHM origin",
+      "summary": "",
+      "expected": "Pass. BeginStack throws while the origin is unset",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Clear the CHM origin",
+        "Call BeginStack",
+        "Restore the original pin"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_discovery_chamber.cs::TestEnsureDiscoveryOrigin::test_second_ensure_keeps_default_pin": {
+      "title": "A second EnsureOrigin keeps the pin created by the first call",
+      "summary": "",
+      "expected": "Pass. Both calls return the same default origin",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Clear the CHM origin",
+        "Call EnsureOrigin twice",
+        "Restore the original pin"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_placement_discovery.cs::TestPlacementProbe::test_dirt_block_maps": {
+      "title": "Dirt Block placement probe maps Dirt",
+      "summary": "",
+      "expected": "Pass. The in-memory map contains Dirt from Dirt Block",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Probe Dirt Block on the discovery chamber"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_placement_discovery.cs::TestPlacementProbe::test_frame_item_maps": {
+      "title": "Frame placement probes map Strange Plant and Logic Gate Lamp",
+      "summary": "",
+      "expected": "Pass. The in-memory map contains DyePlants or LogicGateLamp for that item",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Probe StrangePlant1 or LogicGateLamp_Off on the discovery chamber"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_placement_discovery.cs::TestPlacementProbe::test_probe_restores_neighborhood": {
+      "title": "A 1x1 dirt probe restores the discovery ring neighborhood",
+      "summary": "",
+      "expected": "Pass. Dirt is mapped and the neighborhood is restored",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Capture the ring neighborhood",
+        "Probe Dirt Block",
+        "Compare the live cells to the capture"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_placement_discovery.cs::TestPlacementProbe::test_non_placeable_item_is_rejected": {
+      "title": "A non-placeable item is rejected by the placement probe",
+      "summary": "",
+      "expected": "Pass. The probe refuses an item with no createTile",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Probe Copper Coin"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_placement_discovery.cs::TestPlacementProbe::test_probe_twice_still_maps": {
+      "title": "Two Dirt Block probes both map Dirt",
+      "summary": "",
+      "expected": "Pass. Both probes map Dirt",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Probe Dirt Block twice"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_placement_discovery.cs::TestPlacementProbe::test_cancel_restores_chamber": {
+      "title": "Cancelling placement discovery restores the chamber before Placement.itr is written",
+      "summary": "",
+      "expected": "Pass. The ring neighborhood matches the pre-run capture",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Start placement discovery",
+        "Cancel after the Demonite ring is stamped"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_biome_discovery.cs::TestBiomeConvertRestore::test_stone_convert_restores": {
+      "title": "Corruption convert of stone restores the biome discovery neighborhood",
+      "summary": "",
+      "expected": "Pass. The convert neighborhood matches the pre-stamp capture",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Stamp extraRadius 3",
+        "Place stone and Convert corruption size 3",
+        "Restore the stack"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_biome_discovery.cs::TestBiomeConvertRestore::test_radius_three_cell_restores": {
+      "title": "A radius-3 cell mutated during biome convert is restored",
+      "summary": "",
+      "expected": "Pass. The radius-3 cell matches the pre-stamp capture",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Stamp extraRadius 3",
+        "Write ebonstone at radius 3",
+        "Restore the stack"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_biome_discovery.cs::TestBiomeConvertRestore::test_cancel_restores_chamber": {
+      "title": "Cancelling biome discovery restores the convert neighborhood",
+      "summary": "",
+      "expected": "Pass. The extraRadius 3 neighborhood matches the pre-run capture",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Start biome discovery",
+        "Cancel after the Demonite ring is stamped"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/discovery/test_biome_discovery.cs::TestBiomeConvertRestore::test_convert_twice_restores": {
+      "title": "Two stone converts on the biome chamber both restore",
+      "summary": "",
+      "expected": "Pass. Both cycles restore the convert neighborhood",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
+      ],
+      "steps": [
+        "Stamp, convert stone, and restore twice"
+      ],
+      "fixtures": [
+        "DiscoveryChamberFixture"
+      ],
       "severity": "Medium",
       "priority": "Medium"
     }

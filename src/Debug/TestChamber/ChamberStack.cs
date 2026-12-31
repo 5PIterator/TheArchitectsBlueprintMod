@@ -1,4 +1,3 @@
-#if DEBUG
 #nullable enable
 
 using System;
@@ -9,8 +8,10 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using TheArchitectsBlueprintMod.Core;
-using TheArchitectsBlueprintMod.Core.TestCases;
 using TheArchitectsBlueprintMod.Core.TileMapping;
+#if DEBUG
+using TheArchitectsBlueprintMod.Core.TestCases;
+#endif
 
 namespace TheArchitectsBlueprintMod.Debug
 {
@@ -194,6 +195,7 @@ namespace TheArchitectsBlueprintMod.Debug
             return false;
         }
 
+#if DEBUG
         /// <summary>Seats the player when a bottom support exists, applies tiles, runs <paramref name="body"/>, then restores.</summary>
         public IEnumerator Run(
             Player player,
@@ -516,6 +518,7 @@ namespace TheArchitectsBlueprintMod.Debug
                 ? $"{caseTag}: {phase} {targetName} reach covers every chest cell"
                 : $"{caseTag}: {phase} {targetName} reach misses {misses}");
         }
+#endif
 
         /// <summary>Drops this stack and unregisters it when it is the active one.</summary>
         public void Dispose()
@@ -529,6 +532,42 @@ namespace TheArchitectsBlueprintMod.Debug
             _chamber.ReleaseActiveStack(this);
         }
 
+        /// <summary>Packs a 1×1 discovery subject, snapshots the ring and convert neighborhood, then stamps DemoniteBrick around the origin.</summary>
+        internal void StampDiscoverySite(int extraRadius)
+        {
+            // --- Snapshot first, clear the focal cell, then write the same 8-neighbor DemoniteBrick ring discovery used before.
+
+            if (_chambers.Count == 0)
+                Push(1, 1, name: "discovery");
+
+            Point origin = _chambers[0].Origin;
+            var writes = new List<StampCell>
+            {
+                new(origin.X, origin.Y, 0, 0, 0),
+            };
+
+            foreach ((int dx, int dy) in TestChamberSystem.RingOffsets)
+                writes.Add(new StampCell(origin.X + dx, origin.Y + dy, TileID.DemoniteBrick, 0, 0));
+
+            Remember(writes);
+
+            // Convert size 3 can mutate tiles outside the 8-ring; snapshot those cells without restamping them.
+            if (extraRadius > 0)
+            {
+                var extra = new List<StampCell>();
+                for (int dy = -extraRadius; dy <= extraRadius; dy++)
+                {
+                    for (int dx = -extraRadius; dx <= extraRadius; dx++)
+                        extra.Add(new StampCell(origin.X + dx, origin.Y + dy, 0, 0, 0));
+                }
+
+                Remember(extra);
+            }
+
+            WriteAll(writes);
+        }
+
+#if DEBUG
         /// <summary>Writes configured subject and support tiles on the paste authority and waits until they are visible.</summary>
         private IEnumerator Apply(ITestCaseReporter reporter, string caseTag, Action<bool, string?> onComplete)
         {
@@ -640,9 +679,10 @@ namespace TheArchitectsBlueprintMod.Debug
             while (waitVisible.MoveNext())
                 yield return waitVisible.Current;
         }
+#endif
 
         /// <summary>Writes local snapshots back and reports whether the live cells match.</summary>
-        private bool RestoreLocal()
+        internal bool RestoreLocal()
         {
             // --- Compare after the write so a failed snapshot restore still fails the teardown check.
 
@@ -676,6 +716,7 @@ namespace TheArchitectsBlueprintMod.Debug
             return matched;
         }
 
+#if DEBUG
         /// <summary>Puts local snapshots back, or asks the server to, without waiting.</summary>
         private void RestoreNow()
         {
@@ -835,6 +876,7 @@ namespace TheArchitectsBlueprintMod.Debug
                 $"Seat contract failed. requested={(inRange ? "in-range" : "out-of-range")} seat=({seat.X},{seat.Y}) player=({live.X},{live.Y}) overlap={overlapsSubject} target=({area.X},{area.Y} {area.Width}x{area.Height}).";
             return false;
         }
+#endif
 
         /// <summary>Records a placed subject and the support cells that survived the overlap rule.</summary>
         private void Commit(Chamber placed, Rectangle subject, List<Point> supports)
@@ -1014,6 +1056,7 @@ namespace TheArchitectsBlueprintMod.Debug
             return writes;
         }
 
+#if DEBUG
         /// <summary>Turns local snapshots into the tile state restore should make visible.</summary>
         private List<StampCell> SnapshotAsCells()
         {
@@ -1029,6 +1072,7 @@ namespace TheArchitectsBlueprintMod.Debug
 
             return cells;
         }
+#endif
 
         /// <summary>Snapshots each write once, before the first mutation of that cell.</summary>
         private void Remember(List<StampCell> writes)
@@ -1099,6 +1143,7 @@ namespace TheArchitectsBlueprintMod.Debug
             return true;
         }
 
+#if DEBUG
         /// <summary>Polls until each cell shows the expected tile type, or the frame budget ends.</summary>
         private static IEnumerator WaitUntilMatch(List<StampCell> expected, bool expectStamp, Action<bool, string?> onComplete)
         {
@@ -1144,22 +1189,6 @@ namespace TheArchitectsBlueprintMod.Debug
             return true;
         }
 
-        /// <summary>True when every local snapshot matches the live cell.</summary>
-        private bool MatchesSnapshots()
-        {
-            for (int i = 0; i < _snapshots.Count; i++)
-            {
-                (int x, int y, TestChamberSystem.CellSnapshot snapshot) = _snapshots[i];
-                TestChamberSystem.CellSnapshot current = _chamber.SaveCell(x, y);
-                if (current.HasTile != snapshot.HasTile
-                    || current.TileType != snapshot.TileType
-                    || current.WallType != snapshot.WallType)
-                    return false;
-            }
-
-            return true;
-        }
-
         /// <summary>Drops stamp cells the seated player is not allowed to ask a remote server to edit.</summary>
         private static List<StampCell> NearPlayer(List<StampCell> writes)
         {
@@ -1176,13 +1205,6 @@ namespace TheArchitectsBlueprintMod.Debug
             }
 
             return near;
-        }
-
-        /// <summary>Broadcasts one cell when this process is the dedicated server or the listen host.</summary>
-        private static void SyncCell(int x, int y)
-        {
-            if (Main.netMode == NetmodeID.Server || TileMappingAuthority.IsLocalHostClient())
-                NetMessage.SendTileSquare(-1, x, y, 1);
         }
 
         /// <summary>Moves the player onto the seat, standing clear of the paste subject when in range.</summary>
@@ -1220,6 +1242,29 @@ namespace TheArchitectsBlueprintMod.Debug
             player.Teleport(dest, Style: 0);
             player.velocity = Vector2.Zero;
         }
+#endif
+
+        /// <summary>True when every local snapshot matches the live cell.</summary>
+        private bool MatchesSnapshots()
+        {
+            for (int i = 0; i < _snapshots.Count; i++)
+            {
+                (int x, int y, TestChamberSystem.CellSnapshot snapshot) = _snapshots[i];
+                TestChamberSystem.CellSnapshot current = _chamber.SaveCell(x, y);
+                if (current.HasTile != snapshot.HasTile
+                    || current.TileType != snapshot.TileType
+                    || current.WallType != snapshot.WallType)
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Broadcasts one cell when this process is the dedicated server or the listen host.</summary>
+        private static void SyncCell(int x, int y)
+        {
+            if (Main.netMode == NetmodeID.Server || TileMappingAuthority.IsLocalHostClient())
+                NetMessage.SendTileSquare(-1, x, y, 1);
+        }
     }
 }
-#endif

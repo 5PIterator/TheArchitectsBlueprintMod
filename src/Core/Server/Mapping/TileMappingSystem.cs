@@ -336,25 +336,34 @@ namespace TheArchitectsBlueprintMod.Core
                 log: msg => TABLog.Debug(msg, "TileMapping"));
         }
 
-        /// <summary>Builds the full discovery enumerator and biome cancel hook.</summary>
+        /// <summary>Builds the full discovery enumerator and placement/biome cancel hooks.</summary>
         private static (IEnumerator Enumerator, Action OnCancel) CreateFullDiscoveryEnumerator(Mod mod, Player player, bool compileAtEnd)
         {
-            // --- Chain each discovery's yields; keep biome ring teardown for mid-run cancel.
+            // --- Chain each discovery's yields; restore whichever chamber is open if the run is cancelled.
 
+            (IEnumerator placementEnumerator, Action placementCancel) = PlacementDiscovery.CreateEnumeratorWithCancel(mod, player);
             (IEnumerator biomeEnumerator, Action biomeCancel) = BiomeDiscovery.CreateEnumeratorWithCancel(mod, player);
-            IEnumerator pipeline = FullDiscoveryPipeline(mod, player, biomeEnumerator, compileAtEnd);
-            return (pipeline, biomeCancel);
+            IEnumerator pipeline = FullDiscoveryPipeline(mod, player, placementEnumerator, biomeEnumerator, compileAtEnd);
+            return (pipeline, () =>
+            {
+                placementCancel();
+                biomeCancel();
+            });
         }
 
         /// <summary>Yields each discovery phase in order; compiles when <paramref name="compileAtEnd"/> is true.</summary>
-        private static IEnumerator FullDiscoveryPipeline(Mod mod, Player player, IEnumerator biomeEnumerator, bool compileAtEnd)
+        private static IEnumerator FullDiscoveryPipeline(
+            Mod mod,
+            Player player,
+            IEnumerator placementEnumerator,
+            IEnumerator biomeEnumerator,
+            bool compileAtEnd)
         {
             // --- Placement first (heavy), then lighter maps, biome/shimmer, then compile.
 
             TABLog.Info("Discovery: Placement...", "TileMapping");
-            IEnumerator placement = PlacementDiscovery.CreateEnumerator(mod, player);
-            while (placement.MoveNext())
-                yield return placement.Current;
+            while (placementEnumerator.MoveNext())
+                yield return placementEnumerator.Current;
 
             TABLog.Info("Discovery: Wand...", "TileMapping");
             WandDiscovery.Run(mod);

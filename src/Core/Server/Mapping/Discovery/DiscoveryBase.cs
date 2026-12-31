@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Microsoft.Xna.Framework;
 using TheArchitectsBlueprintMod.Debug;
+using Terraria;
+using Terraria.ModLoader;
 using Terraria.ObjectData;
 
 namespace TheArchitectsBlueprintMod.Core.TileMapping
@@ -38,6 +41,66 @@ namespace TheArchitectsBlueprintMod.Core.TileMapping
         /// <summary>Logs a discovery warning immediately.</summary>
         protected static void LogWarn(string message) =>
             TABLog.Warn(message, LogCategory);
+
+        /// <summary>Pins the discovery origin, opens a chamber stack, and stamps the DemoniteBrick work site.</summary>
+        internal static bool TryOpenDiscoveryChamber(
+            Mod mod,
+            Player player,
+            int extraRadius,
+            out ChamberStack? stack,
+            out Point origin)
+        {
+            // --- Require a pinned CHM, then snapshot and stamp the discovery ring on a fresh stack.
+
+            stack = null;
+            origin = Point.Zero;
+            if (!TestChamberSystem.Instance.EnsureOrigin(player, mod, out origin))
+            {
+                LogWarn("Player position is outside world bounds. Move in-world and retry.");
+                return false;
+            }
+
+            stack = TestChamberSystem.Instance.BeginStack();
+            stack.StampDiscoverySite(extraRadius);
+            return true;
+        }
+
+        /// <summary>Clears any frame scaffold, restores discovery snapshots, and drops the chamber stack.</summary>
+        internal static void CloseDiscoveryChamber(
+            ChamberStack? stack,
+            TestChamberSystem.FrameScaffoldCache? scaffoldCache)
+        {
+            // --- Scaffold cells sit on top of the ring; restore them before the stack snapshots.
+
+            scaffoldCache?.Clear();
+            if (stack is null)
+                return;
+
+            stack.RestoreLocal();
+            stack.Dispose();
+        }
+
+        /// <summary>Holds the active discovery stack so cancel and completion restore the same cells once.</summary>
+        internal sealed class DiscoveryChamberContext
+        {
+            public ChamberStack? Stack { get; set; }
+            public TestChamberSystem.FrameScaffoldCache? Scaffold { get; set; }
+            public bool Closed { get; private set; }
+
+            /// <summary>Restores the discovery sandbox if it is still open.</summary>
+            public void Close()
+            {
+                // --- Cancel can run before enumerator dispose; the second close is a no-op.
+
+                if (Closed)
+                    return;
+
+                Closed = true;
+                CloseDiscoveryChamber(Stack, Scaffold);
+                Stack = null;
+                Scaffold = null;
+            }
+        }
 
         /// <summary>Enumerates placement styles for a frame tile from TileObjectData random/wrap ranges.</summary>
         protected static IEnumerable<int> EnumeratePlacementStyles(int tileId)

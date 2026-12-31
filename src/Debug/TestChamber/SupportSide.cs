@@ -1,4 +1,3 @@
-#if DEBUG
 #nullable enable
 
 using System;
@@ -16,4 +15,3 @@ namespace TheArchitectsBlueprintMod.Debug
         Bottom = 8,
     }
 }
-#endif
