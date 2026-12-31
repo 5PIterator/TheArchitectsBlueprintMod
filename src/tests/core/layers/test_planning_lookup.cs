@@ -48,7 +48,13 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.Layers
             // Tile is a value wrapper. Empty cells both materialize as air from the shared empty tile.
             if (emptyA.PayloadTile.HasTile || emptyB.PayloadTile.HasTile)
             {
-                reporter.Fail(CaseId, "Empty payload cells did not materialize as air.");
+                reporter.Fail(
+                    CaseId,
+                    "Empty payload cells did not materialize as air. "
+                    + $"cellA empty={emptyA.PayloadCell.IsEmpty} hasTile={emptyA.PayloadCell.HasTile()} liquid={emptyA.PayloadCell.Liquid.Amount} "
+                    + $"tileA HasTile={emptyA.PayloadTile.HasTile} type={emptyA.PayloadTile.TileType} liquid={emptyA.PayloadTile.LiquidAmount}; "
+                    + $"cellB empty={emptyB.PayloadCell.IsEmpty} hasTile={emptyB.PayloadCell.HasTile()} liquid={emptyB.PayloadCell.Liquid.Amount} "
+                    + $"tileB HasTile={emptyB.PayloadTile.HasTile} type={emptyB.PayloadTile.TileType} liquid={emptyB.PayloadTile.LiquidAmount}.");
                 yield break;
             }
 

@@ -23,6 +23,7 @@ namespace TheArchitectsBlueprintMod.Core
             int w = size.X;
             int h = size.Y;
             var list = new PasteTile[w, h];
+            TilePool.ResetPersistent();
 
             for (int x = 0; x < w; x++)
             {

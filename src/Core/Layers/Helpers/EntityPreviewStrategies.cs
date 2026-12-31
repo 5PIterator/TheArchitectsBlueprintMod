@@ -384,7 +384,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
                 return false;
 
             Tile live = Main.tile[scratchX, scratchY];
-            Tile backup = new();
+            Tile backup = TilePool.Backup;
             backup.CopyFrom(live);
             args.OriginCell.CopyToWorldTile(scratchX, scratchY);
             te.Position = new Point16(scratchX, scratchY);

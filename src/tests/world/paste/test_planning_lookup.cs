@@ -159,12 +159,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
     [TestSubject]
     internal sealed class TestMassivePlanningLookupBudget
     {
-        private const string FixtureFileName = "SS_MassiveModded.tab";
+        private const string FixtureFileName = "SS_MassiveModded.tab.json";
         private const string CaseId = "paste_O13";
 
         [Other]
         [CaseTag("paste_O13")]
-        [Scenario("Times Build, Identify, and Manifest on SS_MassiveModded.tab")]
+        [Scenario("Times Build, Identify, and Manifest on SS_MassiveModded.tab.json")]
         public IEnumerator test_massive_planning_stages(Player player, ITestCaseReporter reporter)
         {
             // --- DefaultPaste → load massive fixture → time stages, or Abandon when the world cannot hold it.

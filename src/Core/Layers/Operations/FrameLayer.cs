@@ -75,7 +75,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             TABLog.Debug(
                 $"PlacementValid origin=({candidate.OriginWorld.X},{candidate.OriginWorld.Y}) "
                 + $"type={tile.PayloadCell.Block.Type} style={variant.Style} alt={variant.Alternate} "
-                + $"anchors={FormatAnchorKinds(tile.PayloadCell.ToTile())} valid={valid}",
+                + $"anchors={FormatAnchorKinds(tile.PayloadTile)} valid={valid}",
                 LogCategory);
             return valid;
         }
@@ -275,7 +275,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             return $"origin=({candidate.OriginWorld.X},{candidate.OriginWorld.Y}) "
                 + $"footprint={candidate.Tiles.Count} type={origin.PayloadCell.Block.Type} "
                 + $"style={variant.Style} alt={variant.Alternate} "
-                + $"anchors={FormatAnchorKinds(origin.PayloadCell.ToTile())}";
+                + $"anchors={FormatAnchorKinds(origin.PayloadTile)}";
         }
 
         private static string DescribeClearBlockers(IReadOnlyList<FrameOperations.FrameCandidate> candidates)

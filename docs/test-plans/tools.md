@@ -3,7 +3,7 @@
 ## Scope
 
 - **Feature slug:** `tool` (Cases: `src/tests/world/tools/`)
-- **In scope:** `ToolActionManager.Handle` for PIN, INCLUDE/EXCLUDE, COPY, PASTE, and RESET on a selection chamber, support off.
+- **In scope:** `ToolActionManager.Handle` for PIN, SET, INCLUDE/EXCLUDE, COPY, PASTE, and RESET on a selection chamber, support off. Stencil mode persistence is `tool_O15`.
 - **Out of scope:** One class per stick or wand. Those items call the same router.
 
 ## Test Cases
@@ -22,5 +22,8 @@
 | `tool_B10` | boundary | 1×1 COPY |
 | `tool_N11` | negative | PASTE on an empty cursor does nothing |
 | `tool_O12` | other | COPY twice leaves one projection |
+| `tool_P13` | positive | SET writes the selection corner |
+| `tool_N14` | negative | Right-click cancels an unfinished SET |
+| `tool_O15` | other | Stencil SaveData and LoadData restore Mode |
 
 Trigger: `/tab.test run <tag>`.

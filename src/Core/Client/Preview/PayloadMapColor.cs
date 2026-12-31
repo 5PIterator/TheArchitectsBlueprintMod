@@ -24,7 +24,7 @@ namespace TheArchitectsBlueprintMod.Core.Preview
                 return false;
 
             Tile live = Main.tile[scratchX, scratchY];
-            Tile backup = new();
+            Tile backup = TilePool.Backup;
             backup.CopyFrom(live);
             cell.CopyToWorldTile(scratchX, scratchY);
 

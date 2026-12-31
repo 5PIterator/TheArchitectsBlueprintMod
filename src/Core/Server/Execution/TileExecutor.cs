@@ -721,10 +721,21 @@ namespace TheArchitectsBlueprintMod.Core
             return false;
         }
 
+        /// <summary>Queues one clear mutation, or refuses a Store clear that no tracked inventory can accept.</summary>
         private static bool EnqueueClear(TileMutationKind kind, Point world, int itemType, int itemStack, in PasteContext ctx)
         {
+            // --- Store clears fail here so the layer can record ClearBlocked before any KillTile.
+
             if (!TryGetSession(in ctx, out TileEffectSession session))
                 return false;
+
+            // Refuse before enqueue when Store has a drop and no tracked inventory can take it.
+            if (ctx.ItemDropStyle == ClearItemDropStyle.Store
+                && itemType > 0
+                && (ctx.InventoryLookup is null || !ctx.InventoryLookup.CanAcceptStoreItem(itemType)))
+            {
+                return false;
+            }
 
             PasteProjectileMode? mode = ResolveClearProjectileMode(itemType, ctx.ItemDropStyle, in ctx);
             session.Enqueue(TileMutation.New(
@@ -1363,6 +1374,12 @@ namespace TheArchitectsBlueprintMod.Core
             if (mutation.ItemType <= 0 || ctx.InventoryLookup is null)
                 return ApplyMutation(mutation with { ProjectileMode = null }, in ctx);
 
+            if (!ctx.InventoryLookup.CanAcceptStoreItem(mutation.ItemType))
+            {
+                TileExecutorLog.LaunchFailed(in mutation, "store clear refused: no inventory can accept the drop");
+                return false;
+            }
+
             if (!ApplyMutation(mutation with { ItemDropStyle = ClearItemDropStyle.Void, ProjectileMode = null }, in ctx))
             {
                 TileExecutorLog.LaunchFailed(in mutation, "clear extraction failed");
@@ -1527,6 +1544,12 @@ namespace TheArchitectsBlueprintMod.Core
                         result = true;
                         break;
                     case ClearItemDropStyle.Store:
+                        if (mutation.ItemType > 0 && (inventory is null || !inventory.CanAcceptStoreItem(mutation.ItemType)))
+                        {
+                            result = false;
+                            break;
+                        }
+
                         SuppressTileDrop.KillTile(x, y);
                         if (mutation.ItemType > 0)
                             inventory?.ApplyStoreOnArrival(mutation.ItemType, mutation.ItemStack, mutation.World);
@@ -1556,6 +1579,12 @@ namespace TheArchitectsBlueprintMod.Core
                         result = true;
                         break;
                     case ClearItemDropStyle.Store:
+                        if (mutation.ItemType > 0 && (inventory is null || !inventory.CanAcceptStoreItem(mutation.ItemType)))
+                        {
+                            result = false;
+                            break;
+                        }
+
                         SuppressTileDrop.KillWall(x, y);
                         if (mutation.ItemType > 0)
                             inventory?.ApplyStoreOnArrival(mutation.ItemType, mutation.ItemStack, mutation.World);
@@ -1584,6 +1613,9 @@ namespace TheArchitectsBlueprintMod.Core
                     dropKill();
                     return true;
                 case ClearItemDropStyle.Store:
+                    if (itemId > 0 && (ctx.InventoryLookup is null || !ctx.InventoryLookup.CanAcceptStoreItem(itemId)))
+                        return false;
+
                     voidKill();
                     ctx.InventoryLookup?.ApplyStoreOnArrival(itemId, 1, mutation.World);
                     return true;

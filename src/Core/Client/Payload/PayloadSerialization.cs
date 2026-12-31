@@ -69,7 +69,7 @@ namespace TheArchitectsBlueprintMod.Core
             using FileStream stream = File.Create(fullPath);
             if (format == PayloadExportFormat.ReadableJson)
             {
-                PayloadExportMetadata meta = PayloadTagIO.CreateExportMetadata(displayName, playerName);
+                PayloadExportMetadata meta = PayloadTagIO.CreateExportMetadata(displayName, playerName, payload);
                 PayloadTagIO.WriteJsonDocument(stream, payload, meta);
                 return;
             }
@@ -89,7 +89,7 @@ namespace TheArchitectsBlueprintMod.Core
             try
             {
                 byte[]? png = PayloadTagIO.TryEncodeThumbnailPng(thumb);
-                return PayloadTagIO.CreateExportMetadata(displayName, playerName, png);
+                return PayloadTagIO.CreateExportMetadata(displayName, playerName, payload, png);
             }
             finally
             {

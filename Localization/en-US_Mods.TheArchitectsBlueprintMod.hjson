@@ -1400,6 +1400,11 @@ Configs: {
 				Store — route into adjacent inventories; overflow drops in the world.
 				'''
 		}
+
+		EntityItems: {
+			Label: Entity Items
+			Tooltip: ""
+		}
 	}
 
 	PlacePhaseStrategies: {
@@ -1428,6 +1433,11 @@ Configs: {
 		Style: {
 			Label: Placement style
 			Tooltip: Place (default) — normal placement. Replace — clear conflicts first. Host-owned.
+		}
+
+		EntityItems: {
+			Label: Entity Items
+			Tooltip: ""
 		}
 	}
 

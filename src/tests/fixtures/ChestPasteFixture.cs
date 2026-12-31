@@ -59,10 +59,35 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             error = null;
             TearDown(origin);
-            int chestIndex = WorldGen.PlaceChest(origin.X, origin.Y, TileID.Containers, notNearOtherChests: false, style: 0);
+            // PlaceChest takes the bottom-left tile. The chamber origin is the 2x2 top-left.
+            int placeX = origin.X;
+            int placeY = origin.Y + 1;
+            int chestIndex = WorldGen.PlaceChest(placeX, placeY, TileID.Containers, notNearOtherChests: false, style: 0);
             if (chestIndex < 0 || !TryFindChest(origin, out Chest? chest) || chest is null)
             {
-                error = $"Failed to place chest at ({origin.X},{origin.Y}).";
+                var footprint = new System.Text.StringBuilder();
+                footprint.Append("subject");
+                for (int dy = 0; dy < Size; dy++)
+                {
+                    for (int dx = 0; dx < Size; dx++)
+                    {
+                        int x = origin.X + dx;
+                        int y = origin.Y + dy;
+                        footprint.Append($" ({x},{y})={DescribeLiveCell(x, y)}");
+                    }
+                }
+
+                footprint.Append(" floor");
+                for (int dx = 0; dx < Size; dx++)
+                {
+                    int x = origin.X + dx;
+                    int y = origin.Y + Size;
+                    footprint.Append($" ({x},{y})={DescribeLiveCell(x, y)}");
+                }
+
+                error =
+                    $"Failed to place chest at top-left ({origin.X},{origin.Y}); PlaceChest({placeX},{placeY}) returned {chestIndex}. "
+                    + footprint;
                 return false;
             }
 
@@ -132,7 +157,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             if (TryFindChest(origin, out Chest? chest) && chest is not null)
             {
-                ClearItems(chest);
+                ClearChestItems(origin);
                 for (int i = 0; i < Main.chest.Length; i++)
                 {
                     if (ReferenceEquals(Main.chest[i], chest))
@@ -148,6 +173,19 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 for (int dx = 0; dx < Size; dx++)
                     TestChamberSystem.Instance.ClearCell(origin.X + dx, origin.Y + dy);
             }
+        }
+
+        /// <summary>Names one live tile, wall, and liquid for a chest placement failure.</summary>
+        private static string DescribeLiveCell(int x, int y)
+        {
+            // --- Out-of-world cells cannot hold a chest or its floor.
+
+            if (!WorldGen.InWorld(x, y))
+                return "out-of-world";
+
+            Tile tile = Main.tile[x, y];
+            string body = tile.HasTile ? $"type {tile.TileType}" : "air";
+            return $"{body} wall={tile.WallType} liquid={tile.LiquidAmount}";
         }
 
         /// <summary>Finds the live chest whose origin matches <paramref name="origin"/>.</summary>
@@ -169,6 +207,15 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             }
 
             return false;
+        }
+
+        /// <summary>Turns every slot of the chest at <paramref name="origin"/> to air.</summary>
+        public static void ClearChestItems(Point origin)
+        {
+            // --- Nearby source chests stay tracked inventories unless their stacks are removed after copy.
+
+            if (TryFindChest(origin, out Chest? chest) && chest is not null)
+                ClearItems(chest);
         }
 
         /// <summary>Turns every chest slot to air.</summary>

@@ -163,7 +163,7 @@ ChamberOrigin → DefaultPaste (PasteConfigFixture)
 - **Steps:** Occupy both target cells, paste empty air with Store, require completion and both stones.
 - **Expected Report:** Pass when the paste finishes and both stones remain.
 
-### paste_O13 — Times Build, Identify, and Manifest on SS_MassiveModded.tab
+### paste_O13 — Times Build, Identify, and Manifest on SS_MassiveModded.tab.json
 
 - **Category:** other
 - **Trigger:** `/tab.test run paste_O13`
@@ -195,6 +195,46 @@ ChamberOrigin → DefaultPaste (PasteConfigFixture)
 - **Steps:** Stock the source chest, strip Dirt Block, paste, assert destination slot 0 is not Dirt Block.
 - **Expected Report:** Pass when fill does not invent the item.
 
+### paste_B16 — Place with enough mana places the stone and spends mana
+
+- **Category:** boundary
+- **Trigger:** `/tab.test run paste_B16`
+- **Fixture join:** `DefaultPaste` → Place `ManaPerTile` 1
+- **Steps:** Give mana, paste one stone onto air, assert the stone and a one-mana spend.
+- **Expected Report:** Pass when the stone is placed and mana drops by one.
+
+### paste_N17 — Zero mana leaves the target air and the paste waiting
+
+- **Category:** negative
+- **Trigger:** `/tab.test run paste_N17`
+- **Fixture join:** `DefaultPaste` → Place `ManaPerTile` 1 → mana held at 0
+- **Steps:** Start the paste with zero mana, assert it stays active and the target stays air, restore mana, assert the stone.
+- **Expected Report:** Pass when the wait holds and the restored mana places the stone.
+
+### paste_N18 — Store clear with a full inventory records one skip
+
+- **Category:** negative
+- **Trigger:** `/tab.test run paste_N18`
+- **Fixture join:** `DefaultPaste` → Store → full inventory
+- **Steps:** Occupy the target, paste empty air with Store, require completion, leftover stone, and one recorded skip.
+- **Expected Report:** Pass when the paste finishes, the stone remains, and the placement summary starts with one failure.
+
+### paste_N19 — A paste wider than MaxPasteWidth is refused
+
+- **Category:** negative
+- **Trigger:** `/tab.test run paste_N19`
+- **Fixture join:** `DefaultPaste` → 2x1 projection → `MaxPasteWidth` 1
+- **Steps:** Start the paste and require `AreaLimit`, then assert the target is unchanged.
+- **Expected Report:** Pass when the paste is refused and the target stays unchanged.
+
+### paste_N20 — A paste whose volume exceeds VolumeLimit is refused
+
+- **Category:** negative
+- **Trigger:** `/tab.test run paste_N20`
+- **Fixture join:** `DefaultPaste` → 2x1 projection → `VolumeLimit` 1
+- **Steps:** Start the paste and require `VolumeLimit`, then assert the target is unchanged.
+- **Expected Report:** Pass when the paste is refused and the target stays unchanged.
+
 ### paste_O15 — Place EntityItems off still writes chest contents
 
 - **Category:** other
@@ -221,7 +261,9 @@ ChamberOrigin → DefaultPaste (PasteConfigFixture)
 | Inventory space | — | — | paste_N09 | — |
 | Chamber seats | — | — | — | paste_O10 |
 | Empty payload clear | paste_P11 | paste_B13 | — | paste_O14 |
-| Store clear finish | — | — | paste_N12, paste_N13 | — |
+| Store clear finish | — | — | paste_N12, paste_N13, paste_N18 | — |
+| Place mana | — | paste_B16 | paste_N17 | — |
+| Client paste limits | — | — | paste_N19, paste_N20 | — |
 | Chest entity paste | paste_P13, paste_P14 | — | paste_N14 | paste_O15 |
 | Plan/Identify cost | — | — | — | paste_F05, paste_O13 |
 

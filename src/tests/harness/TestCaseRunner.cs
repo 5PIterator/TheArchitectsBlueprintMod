@@ -17,7 +17,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
     /// <summary>Command-driven Test Case execution entrypoint.</summary>
     internal static class TestCaseRunner
     {
-        public const string Usage = "/tab.test list [feature] | /tab.test all | /tab.test run <CaseTag|feature|feature/Behavior>";
+        public const string Usage = "/tab.test list [feature] | /tab.test all | /tab.test run <CaseTag|feature|feature/Behavior|manifest>";
 
         /// <summary>Dispatches list / all / run subcommands from the chat args after the command name.</summary>
         public static void HandleCommand(CommandCaller caller, Player player, string[] args)
@@ -39,7 +39,10 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                     RunAll(reporter, player);
                     break;
                 case "run" when args.Length >= 2:
-                    RunSelection(reporter, player, args[1]);
+                    if (string.Equals(args[1], "manifest", StringComparison.OrdinalIgnoreCase))
+                        RunManifest(reporter, player);
+                    else
+                        RunSelection(reporter, player, args[1]);
                     break;
                 default:
                     caller.Reply(Usage, Color.Orange);
@@ -131,6 +134,101 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 return;
             }
 
+            RunResolved(reporter, player, suite, token, onComplete);
+        }
+
+        /// <summary>Starts one session for every token listed in the test manifest.</summary>
+        public static void RunManifest(
+            ITestCaseReporter reporter,
+            Player player,
+            Action<TestCaseRunSummary>? onComplete = null)
+        {
+            // --- Resolve the whole list first so an unknown token fails before any case runs.
+
+            ArgumentNullException.ThrowIfNull(reporter);
+            ArgumentNullException.ThrowIfNull(player);
+
+            if (!TryResolveManifest(out IReadOnlyList<ITestCase> suite, out string? error))
+            {
+                reporter.Fail("manifest", error ?? "Test manifest could not be resolved.");
+                onComplete?.Invoke(TestCaseRunSummary.LaunchFailed("manifest", error ?? "Test manifest could not be resolved."));
+                return;
+            }
+
+            RunResolved(reporter, player, suite, "manifest", onComplete);
+        }
+
+        /// <summary>True when <paramref name="token"/> is <c>all</c>, <c>manifest</c>, or a known selection.</summary>
+        public static bool TryResolveLaunchToken(string token, out string? error)
+        {
+            // --- Launch uses the same selection rules as /tab.test run, plus all and manifest.
+
+            error = null;
+            if (string.Equals(token, "all", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            if (string.Equals(token, "manifest", StringComparison.OrdinalIgnoreCase))
+                return TryResolveManifest(out _, out error);
+
+            return TryResolveSelection(token, out _, out error);
+        }
+
+        /// <summary>Loads the manifest and resolves every listed token to a de-duplicated case list.</summary>
+        internal static bool TryResolveManifest(out IReadOnlyList<ITestCase> suite, out string? error)
+        {
+            // --- Expand each token, keep first-seen order, and reject the list when any token is unknown.
+
+            suite = [];
+            error = null;
+            if (!TestCaseManifest.TryLoad(out IReadOnlyList<string> tokens, out error))
+                return false;
+
+            var resolved = new List<ITestCase>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                string token = tokens[i];
+                IReadOnlyList<ITestCase> matched;
+                if (string.Equals(token, "all", StringComparison.OrdinalIgnoreCase))
+                {
+                    matched = TestCaseRegistry.Cases;
+                }
+                else if (!TryResolveSelection(token, out matched, out string? tokenError))
+                {
+                    error = $"Manifest token '{token}': {tokenError ?? "Unknown Case Tag."}";
+                    return false;
+                }
+
+                for (int c = 0; c < matched.Count; c++)
+                {
+                    ITestCase testCase = matched[c];
+                    if (!seen.Add(testCase.Id))
+                        continue;
+
+                    resolved.Add(testCase);
+                }
+            }
+
+            if (resolved.Count == 0)
+            {
+                error = "Test manifest resolved to no Test Cases.";
+                return false;
+            }
+
+            suite = resolved;
+            return true;
+        }
+
+        /// <summary>Opens one dump session and runs the already resolved cases.</summary>
+        private static void RunResolved(
+            ITestCaseReporter reporter,
+            Player player,
+            IReadOnlyList<ITestCase> suite,
+            string token,
+            Action<TestCaseRunSummary>? onComplete)
+        {
+            // --- One label, one tree log, and one completion callback for the whole selection.
+
             string label = suite.Count == 1 ? suite[0].Id : token.Replace('/', '-');
             var dump = new FileDumpTestCaseReporter(reporter, label);
             var tally = new TallyingTestCaseReporter(dump);
@@ -139,18 +237,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 ? $"Running {suite[0].Id}..."
                 : $"Running {suite.Count} Test Case(s) for {token}...");
             StartCaseSession(dump, player, suite, session, tally, token, onComplete);
-        }
-
-        /// <summary>True when <paramref name="token"/> is <c>all</c> or a known Case Tag, feature, or behavior.</summary>
-        public static bool TryResolveLaunchToken(string token, out string? error)
-        {
-            // --- Launch uses the same selection rules as /tab.test run, plus the all token.
-
-            error = null;
-            if (string.Equals(token, "all", StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            return TryResolveSelection(token, out _, out error);
         }
 
         /// <summary>Resolves a run token to one case, one feature, or one behavior.</summary>

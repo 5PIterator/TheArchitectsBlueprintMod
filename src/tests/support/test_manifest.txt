@@ -1,0 +1,4 @@
+# Tokens match /tab.test run, plus all. One token per line; commas also split a line.
+# A copy at {SavePath}/TheArchitectsBlueprintMod/tests/test_manifest.txt overrides this file.
+# Launch: -tabtest manifest
+all

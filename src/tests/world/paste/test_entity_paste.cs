@@ -89,7 +89,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                 if (giveDirt)
                     InventoryHelpers.GiveItem(player, ItemID.DirtBlock, 1);
                 else
+                {
                     InventoryHelpers.RemoveItem(player, ItemID.DirtBlock, 9999);
+                    // Source chest sits in the destination reach ring and would otherwise supply Dirt Block.
+                    ChestPasteFixture.ClearChestItems(source);
+                }
 
                 bool pasted = false;
                 string? pasteError = null;

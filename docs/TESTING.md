@@ -27,16 +27,19 @@ Join a world (SP or multiplayer client for `paste_*`; multiplayer client for `pa
 - `/tab.test run <CaseTag>` — one case, for example `projection_P03`
 - `/tab.test run <feature>` — every case for that feature, for example `projection` or `payload`
 - `/tab.test run <feature>/<Behavior>` — every case for that behavior, for example `projection/TestMoveOrigin` or `projection/MoveOrigin`
+- `/tab.test run manifest` — every token listed in the test manifest, in one world session
 
 Debug Stick **TST** runs `/tab.test all` (one enumerator step per frame).
 
-Unattended DEBUG launch (same tokens as `/tab.test run`, plus `all`):
+The manifest is `src/tests/support/test_manifest.txt`. Each non-comment line is a Case Tag, feature, `feature/Behavior`, or `all`. A copy at `{SavePath}/TheArchitectsBlueprintMod/tests/test_manifest.txt` overrides the source file. Duplicate cases run once, in first-seen order. An unknown token fails the launch before any case starts.
+
+Unattended DEBUG launch (same tokens as `/tab.test run`, plus `all` and `manifest`):
 
 ```text
-start-tModLoader.bat -skipselect ":WorldName" -tabtest paste_F05
+start-tModLoader.bat -skipselect ":WorldName" -tabtest manifest
 ```
 
-`-tabtest` waits until the world, local player, and CHM origin are ready, runs the selection, writes `testResult.summary.json`, and exits the client. A missing token, unknown token, missing CHM origin, or world-ready timeout writes a failed summary and exits.
+`-tabtest` waits until the world, local player, and CHM origin are ready, runs the selection, writes `testResult.summary.json`, and exits the client. A missing token, unknown token, missing or empty manifest, missing CHM origin, or world-ready timeout writes a failed summary and exits.
 
 Test Report dumps, under `{SavePath}/TheArchitectsBlueprintMod/tests/`:
 

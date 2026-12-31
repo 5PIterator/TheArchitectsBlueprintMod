@@ -209,11 +209,14 @@ internal sealed class PasteProgressTracker
 {
     private readonly int _ownerPlayer;
     private readonly Dictionary<string, int> _failureCounts = new();
+    private readonly Dictionary<string, int> _lifetimeFailureCounts = new();
 
     public int PhaseTotal { get; private set; }
     public int PhaseProcessed { get; private set; }
     public int SuccessCount { get; private set; }
     public int FailedCount { get; private set; }
+    /// <summary>Failures recorded across every phase of this paste.</summary>
+    public int LifetimeFailedCount { get; private set; }
     public PasteInfoPhase Phase { get; private set; }
     public PlaceStyle PlacementStyle { get; set; } = PlaceStyle.Place;
     public int CorrelationId { get; set; }
@@ -311,6 +314,7 @@ internal sealed class PasteProgressTracker
             return;
 
         FailedCount++;
+        LifetimeFailedCount++;
         RecordFailureReason(failReason, detail);
     }
 
@@ -321,6 +325,7 @@ internal sealed class PasteProgressTracker
     {
         string key = FormatFailureKey(reason, detail);
         _failureCounts[key] = _failureCounts.TryGetValue(key, out int count) ? count + 1 : 1;
+        _lifetimeFailureCounts[key] = _lifetimeFailureCounts.TryGetValue(key, out int lifetime) ? lifetime + 1 : 1;
     }
 
     /// <summary>
@@ -347,11 +352,27 @@ internal sealed class PasteProgressTracker
     /// </summary>
     public string FormatFailureSummary()
     {
-        if (_failureCounts.Count == 0)
+        // --- Phase-end chat uses the current phase counts.
+        return FormatFailureCounts(_failureCounts);
+    }
+
+    /// <summary>Formats every failure recorded since this paste started.</summary>
+    public string FormatLifetimeFailureSummary()
+    {
+        // --- Paste-end status must keep clear skips after later phases reset the phase counters.
+        return FormatFailureCounts(_lifetimeFailureCounts);
+    }
+
+    /// <summary>Joins grouped failure totals into one summary line.</summary>
+    private static string FormatFailureCounts(Dictionary<string, int> counts)
+    {
+        // --- Empty maps stay empty so callers can treat a blank summary as success.
+
+        if (counts.Count == 0)
             return string.Empty;
 
         var sb = new StringBuilder();
-        foreach (KeyValuePair<string, int> pair in _failureCounts)
+        foreach (KeyValuePair<string, int> pair in counts)
         {
             if (sb.Length > 0)
                 sb.Append(", ");

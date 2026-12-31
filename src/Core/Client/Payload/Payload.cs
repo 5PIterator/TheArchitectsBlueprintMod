@@ -12,8 +12,9 @@ using TheArchitectsBlueprintMod.Utils;
 namespace TheArchitectsBlueprintMod.Core
 {
     /// <summary>
-    /// Detached tile cell for a projection: boxed <see cref="DetachedTileSnapshot"/> (tModLoader ECS tile slices).
+    /// Virtual payload cell for a projection: boxed <see cref="DetachedTileSnapshot"/> (tModLoader ECS tile slices).
     /// Default / <see cref="IsEmpty"/> matches former <c>PayloadFacets?</c> null (air).
+    /// Tile views of this snapshot are documented in <c>docs/PAYLOAD_TILES.md</c>.
     /// </summary>
     public readonly struct PayloadCell
     {
@@ -160,19 +161,23 @@ namespace TheArchitectsBlueprintMod.Core
         }
 
         /// <summary>
-        /// Creates a Tile data structure from a PayloadCell. Empty cells materialize as a fresh air tile (<see cref="Tile()"/>).
-        /// !Important: The returned Tile is a temporary tile, and will be overridden by the next call to ToTile().
+        /// Creates a Tile data structure from a PayloadCell. Empty cells materialize as air.
+        /// The returned Tile is a scratch view and is overwritten by the next <see cref="ToTile"/> call.
+        /// Cached Identify views must use <see cref="MaterializeCachedTile"/>.
         /// For world placement, prefer <see cref="CopyToWorldTile"/> instead of <see cref="Tile.CopyFrom"/>.
         /// </summary>
-        /// <param name="cell"></param>
         /// <returns>A Tile data structure from a PayloadCell.</returns>
         public Tile ToTile()
         {
-            if (IsEmpty)
-                return new Tile();
-            Tile t = new();
-            CopyTileDataOnto(t);
-            return t;
+            // --- Forward to TilePool so the detached scratch slot stays the only immediate view.
+            return TilePool.MaterializeScratch(in this);
+        }
+
+        /// <summary>Materializes a stable detached tile for Identify caches.</summary>
+        internal Tile MaterializeCachedTile()
+        {
+            // --- Forward to TilePool so empty and occupied caches use detached storage.
+            return TilePool.MaterializeCached(in this);
         }
 
         /// <summary>
@@ -188,7 +193,7 @@ namespace TheArchitectsBlueprintMod.Core
             CopyTileDataOnto(dest);
         }
 
-        private void CopyTileDataOnto(Tile dest)
+        internal void CopyTileDataOnto(Tile dest)
         {
             if (IsEmpty)
             {

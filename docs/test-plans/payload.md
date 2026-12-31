@@ -3,7 +3,7 @@
 ## Scope
 
 - **Feature slug:** `payload` (Cases: `src/tests/core/payload/`)
-- **In scope:** Import/export document roundtrips, JSON import, sparse bounds, validate/skip incompatible tiles, missing-mod reporting, modded `.tab` load, export `modsLoaded` content awareness.
+- **In scope:** Import/export document roundtrips, JSON import, sparse bounds, validate/skip incompatible tiles, missing-mod reporting, modded `.tab` load, export `modsLoaded` content awareness, `TilePool` scratch/cache/backup isolation.
 - **Out of scope:** World paste diffs (see paste plans); private TagIO field layout.
 - **Environment:** In-world with CHM origin set. No SP/MP paste required.
 
@@ -23,7 +23,7 @@
 PayloadCellStone ─────────────────────────┬→ payload_O18 / O19 / R09 / N08
                                           ├→ payload_P05 / P06 (+ UnresolvableCell)
 PayloadJsonEmbedded ──────────────────────┴→ payload_P03 / O20
-PayloadFixturePaths(.tab) ─────────→ payload_O07
+PayloadFixturePaths(.tab.json) ────→ payload_O07
 ```
 
 | Fixture | Purpose | Prerequisites | Side effects / teardown |
@@ -83,13 +83,13 @@ PayloadFixturePaths(.tab) ─────────→ payload_O07
 - **Steps:** Prepare with SkipIncompatible → assert stone kept and bad remapped.
 - **Expected Report:** Pass when remap behavior matches.
 
-### payload_O07 — Loads SS_MassiveModded.tab metadata and cells when style-valid
+### payload_O07 — Loads SS_MassiveModded.tab.json metadata and cells
 
 - **Type:** Other
 - **Trigger:** `/tab.test run payload_O07`
-- **Fixture join:** `TabFileResolved` (`SS_MassiveModded.tab`)
-- **Steps:** Read file → assert DocumentInfo / cells when style-valid.
-- **Expected Report:** Pass when load succeeds under style-valid conditions.
+- **Fixture join:** `TabFileResolved` (`SS_MassiveModded.tab.json`)
+- **Steps:** Full-parse the style-complete JSON fixture and assert DocumentInfo and cells.
+- **Expected Report:** Pass when the document loads, including cell `(2,2)` with `style` 0.
 
 ### payload_N08 — ComputeMissingMods flags unknown mods; ValidateOnly surfaces MissingModsFromMetadata
 
@@ -105,8 +105,7 @@ PayloadFixturePaths(.tab) ─────────→ payload_O07
 - **Trigger:** `/tab.test run payload_R09`
 - **Fixture join:** `PayloadCellStone`
 - **Steps:** CreateExportMetadata for vanilla stone → assert ModsLoaded empty/content-aware.
-- **Expected Report:** Pass when unused session mods are absent; currently expected red until per-tile tracking.
-- **Notes:** Known failing gate in TODO.
+- **Expected Report:** Pass when unused session mods are absent and vanilla stone lists no content mods.
 
 ### payload_N10 — Empty tag document is rejected
 
@@ -133,10 +132,59 @@ PayloadFixturePaths(.tab) ─────────→ payload_O07
 - **Category:** negative
 - **Trigger:** `/tab.test run payload_N14`
 
+### payload_P14 — A wall-only cell without style still loads
+
+- **Category:** positive
+- **Trigger:** `/tab.test run payload_P14`
+- **Steps:** Read a 1x1 document whose only cell is a wall with no style key.
+- **Expected Report:** Pass when the wall cell loads.
+
+### payload_N15 — A tile cell without style names the cell and the outdated-export cause
+
+- **Category:** negative
+- **Trigger:** `/tab.test run payload_N15`
+- **Steps:** Drop `style` from a stone cell and read the document.
+- **Expected Report:** Pass when the error names the cell, the tile, and that the structure was exported before place style was stored.
+
+### payload_N16 — A HasTile cell without a tile name or style still names its coordinates
+
+- **Category:** negative
+- **Trigger:** `/tab.test run payload_N16`
+- **Steps:** Drop both the tile name and style from a stone cell and read the document.
+- **Expected Report:** Pass when the error names the cell coordinates and the outdated-export cause.
+
 ### payload_O20 — Mirror JSON peek reads the metadata thumbnail without the payload cells
 
 - **Category:** other
 - **Trigger:** `/tab.test run payload_O20`
+
+### payload_P22 — ToTile writes scratch without changing world (0,0)
+
+- **Category:** positive
+- **Trigger:** `/tab.test run payload_P22`
+- **Steps:** Snapshot world `(0,0)`, materialize stone then air through `ToTile()`, and compare scratch plus origin.
+- **Expected Report:** Pass when scratch shows the latest cell and world `(0,0)` is unchanged.
+
+### payload_P23 — Cached payload tiles stay stable after a later ToTile
+
+- **Category:** positive
+- **Trigger:** `/tab.test run payload_P23`
+- **Steps:** Materialize empty and stone caches, overwrite scratch, and reread the caches plus `PasteTile.PayloadTile`.
+- **Expected Report:** Pass when empty cache stays air and stone cache stays stone.
+
+### payload_P24 — Preview backup restores the live cell and leaves world (0,0) unchanged
+
+- **Category:** positive
+- **Trigger:** `/tab.test run payload_P24`
+- **Steps:** Copy the live preview cell onto `TilePool.Backup`, write stone, restore, and compare the live cell plus world `(0,0)`.
+- **Expected Report:** Pass when the live preview cell is restored and world `(0,0)` is unchanged.
+
+### payload_B25 — Scratch, empty, and backup TileIds sit past the live world
+
+- **Category:** boundary
+- **Trigger:** `/tab.test run payload_B25`
+- **Steps:** Read reserved `TilePool` handles and compare TileIds to `Width*Height` and the next two indexes.
+- **Expected Report:** Pass when reserved TileIds sit past the live world and decode outside `WorldGen.InWorld`.
 
 ## Coverage matrix
 
@@ -145,12 +193,14 @@ PayloadFixturePaths(.tab) ─────────→ payload_O07
 | Tag/stream roundtrip | — | — | payload_N10, payload_N11 | payload_O18, payload_O19 |
 | JSON import | payload_P03 | — | payload_N12 | payload_O20 |
 | Sparse bounds | payload_P13 | payload_B04 | payload_N14 | — |
+| Tile style | payload_P14 | — | payload_N15, payload_N16 | — |
 | Compat / skip | payload_P05, payload_P06 | — | — | — |
 | Missing mods | — | — | payload_N08 | — |
 | Modded load | — | — | — | payload_O07 |
 | Massive clone/export | — | payload_B21 | — | — |
 | Massive planning timing | — | — | — | paste_O13 (see paste plan) |
 | Export mods list | payload_R09 | — | — | — |
+| TilePool scratch / cache / backup | payload_P22, payload_P23, payload_P24 | payload_B25 | — | — |
 
 ## Runbook
 

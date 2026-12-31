@@ -84,6 +84,46 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.BrowserTests
             }, "Browser was inactive after Close.");
         }
 
+        /// <summary>Export writes a document that reloads to the projection size.</summary>
+        [Positive]
+        [CaseTag("browser_P05")]
+        [Scenario("Export writes a document that reloads to the same width and height")]
+        public IEnumerator test_export_reloads_size(Player player, ITestCaseReporter reporter)
+        {
+            // --- Give the browser projection a 1x1 payload, export it, and read the size back.
+
+            return Run(player, reporter, "browser_P05", browser =>
+            {
+                Core.Projection? projection = null;
+                foreach (Core.Projection candidate in ModContent.GetInstance<BlueprintSystem>().GetProjections())
+                    projection = candidate;
+                if (projection is null)
+                    return "Browser has no projection.";
+                if (!PayloadCellFixture.TryCreateStonePayload(out Payload stone, out _, out string? cellError))
+                    return cellError ?? "Stone payload build failed.";
+                projection.SetPayload(stone);
+                if (!browser.Export("tab-suite-browser-export", out string? exportError))
+                    return exportError ?? "Export failed.";
+
+                string? exported = null;
+                string directory = PayloadSerialization.GetPayloadDirectory();
+                foreach (string path in Directory.GetFiles(directory, "tab-suite-browser-export*"))
+                    exported = path;
+                if (exported is null)
+                    return "Export did not write a file.";
+
+                if (!PayloadSerialization.TryReadPayloadFromFile(exported, out Payload loaded, out _, out string? readError)
+                    || !loaded.IsDefined)
+                {
+                    return readError ?? "Exported document did not reload.";
+                }
+
+                if (loaded.Width != stone.Width || loaded.Height != stone.Height)
+                    return $"Reloaded {loaded.Width}x{loaded.Height}; expected {stone.Width}x{stone.Height}.";
+                return null;
+            }, "Exported document reloaded to the same size.");
+        }
+
         /// <summary>Copies a fixture, opens the browser on a projection, runs the check, then deletes the copy.</summary>
         private static IEnumerator Run(
             Player player,
@@ -134,6 +174,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.BrowserTests
                 PayloadBrowser.Close();
                 if (File.Exists(destination))
                     File.Delete(destination);
+                foreach (string path in Directory.GetFiles(directory, "tab-suite-browser-export*"))
+                    File.Delete(path);
                 if (projection is not null)
                     ModContent.GetInstance<ProjectionSystem>().RemoveProjection(projection);
                 ModContent.GetInstance<SelectionSystem>().ClearSelection(player);

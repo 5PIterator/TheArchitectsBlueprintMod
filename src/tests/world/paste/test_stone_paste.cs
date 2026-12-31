@@ -1130,6 +1130,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
             while (paste.MoveNext())
                 yield return paste.Current;
 
+            bool stoneRemains = Main.tile[target.X, target.Y].HasTile
+                && Main.tile[target.X, target.Y].TileType == TileID.Stone;
             InventoryHelpers.RestoreInventory(player, before);
             StonePasteFixture.Cleanup(player, projection);
             IEnumerator clear = StonePasteFixture.ClearWorldCells(player, source, target, reporter, CaseId);
@@ -1142,7 +1144,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                 yield break;
             }
 
-            if (!Main.tile[target.X, target.Y].HasTile || Main.tile[target.X, target.Y].TileType != TileID.Stone)
+            if (!stoneRemains)
             {
                 reporter.Fail(CaseId, "Store clear removed the stone even though inventory was full.");
                 yield break;
@@ -1437,6 +1439,121 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                 StonePasteFixture.ClearTile(target);
                 StonePasteFixture.ClearTile(right);
             }
+        }
+    }
+
+    /// <summary>A stuck Store clear finishes, leaves the stone, and records one skip.</summary>
+    [TestSubject]
+    internal sealed class TestStoreClearRecordsOneSkip
+    {
+        private const string CaseId = "paste_N18";
+
+        [Negative]
+        [CaseTag("paste_N18")]
+        [Scenario("Store clear with a full inventory finishes, leaves the stone, and records one skip")]
+        public IEnumerator test_store_clear_records_one_skip(Player player, ITestCaseReporter reporter)
+        {
+            // --- DefaultPaste → Store → full inventory → empty paste → one recorded skip and leftover stone.
+
+            return FixtureEnumerators.Pump(
+                PasteConfigFixture.RunWith(
+                    PasteConfigProfile.DefaultPaste,
+                    StonePasteFixture.RunChamber(player, RunBody(player, reporter), reporter, CaseId, inRange: true),
+                    reporter,
+                    CaseId));
+        }
+
+        /// <summary>Occupies the target, refuses the Store clear, and requires one skip in the placement summary.</summary>
+        private IEnumerator RunBody(Player player, ITestCaseReporter reporter)
+        {
+            // --- The skip is the placement summary; the stone itself is paste_N12's leftover assertion.
+
+            Core.Projection? projection = null;
+            Point source = default;
+            Point target = default;
+            bool joined = false;
+            IEnumerator join = StonePasteFixture.JoinProjectionMoved(
+                player,
+                reporter,
+                CaseId,
+                (ok, proj, _, src, tgt, _) =>
+                {
+                    joined = ok;
+                    projection = proj;
+                    source = src;
+                    target = tgt;
+                });
+            while (join.MoveNext())
+                yield return join.Current;
+
+            if (!joined || projection is null)
+                yield break;
+
+            if (!StonePasteFixture.PlaceStone(target, out string? placeError))
+            {
+                reporter.Fail(CaseId, placeError ?? "Failed to occupy the target with stone.");
+                StonePasteFixture.Cleanup(player, projection);
+                yield break;
+            }
+
+            ClientPasteConfig client = ModContent.GetInstance<ClientPasteConfig>();
+            PastingConfig server = ModContent.GetInstance<PastingConfig>();
+            client.Clear.Strategy.ItemDrop = ClearItemDropStyle.Store;
+            server.Phases.Clear.Strategy.ItemDrop = ClearItemDropStyle.Store;
+            InventoryHelpers.InventorySnapshot before = InventoryHelpers.SnapshotInventory(player);
+            InventoryHelpers.FillMainInventory(player, ItemID.DirtBlock);
+            projection.SetPayload(PasteHelpers.CreateEmptyPayload(1, 1));
+
+            PastingSystem pastingSystem = ModContent.GetInstance<PastingSystem>();
+            if (!pastingSystem.StartPaste(projection, out PasteRejectReason rejectReason))
+            {
+                reporter.Fail(CaseId, $"Paste rejected: {rejectReason}.");
+                InventoryHelpers.RestoreInventory(player, before);
+                StonePasteFixture.Cleanup(player, projection);
+                yield break;
+            }
+
+            int steps = 0;
+            while (pastingSystem.HasActiveOperationFor(projection) && steps < 200)
+            {
+                steps++;
+                yield return null;
+            }
+
+            string? placementSummary = null;
+            bool pasted = !pastingSystem.HasActiveOperationFor(projection)
+                && pastingSystem.TryConsumePasteEnded(projection, out bool completed, out placementSummary)
+                && completed;
+            if (!pasted)
+            {
+                pastingSystem.StopPaste(projection);
+                reporter.Fail(CaseId, "Store clear hung or interrupted with a full inventory.");
+                InventoryHelpers.RestoreInventory(player, before);
+                StonePasteFixture.Cleanup(player, projection);
+                yield break;
+            }
+
+            bool stoneRemains = Main.tile[target.X, target.Y].HasTile
+                && Main.tile[target.X, target.Y].TileType == TileID.Stone;
+            InventoryHelpers.RestoreInventory(player, before);
+            StonePasteFixture.Cleanup(player, projection);
+            IEnumerator clear = StonePasteFixture.ClearWorldCells(player, source, target, reporter, CaseId);
+            while (clear.MoveNext())
+                yield return clear.Current;
+
+            if (!stoneRemains)
+            {
+                reporter.Fail(CaseId, "Store clear removed the stone even though inventory was full.");
+                yield break;
+            }
+
+            if (placementSummary is null || !placementSummary.StartsWith("1 ", System.StringComparison.Ordinal))
+            {
+                reporter.Fail(CaseId, $"Expected one recorded skip, got '{placementSummary ?? "none"}'.");
+                yield break;
+            }
+
+            reporter.Pass(CaseId, $"Store clear finished, left the stone, and recorded one skip ({placementSummary}).");
         }
     }
 }

@@ -6,6 +6,7 @@
 	<!-- General -->
 	<PropertyGroup>
 		<NoWarn>$(NoWarn);CS8632;CS8604;CS0169;CS0649</NoWarn>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<DefaultItemExcludes>$(DefaultItemExcludes);tools\**;.OtherTools\**</DefaultItemExcludes>
 	</PropertyGroup>
 

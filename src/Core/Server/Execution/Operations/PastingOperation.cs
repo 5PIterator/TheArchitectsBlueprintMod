@@ -112,7 +112,7 @@ namespace TheArchitectsBlueprintMod.Core
         internal PasteTerminalState TerminalState { get; private set; } = PasteTerminalState.Running;
 
         /// <summary>Grouped place and clear failures, or empty when every task succeeded.</summary>
-        internal string PlacementFailureSummary => _progress.FailedCount == 0 ? string.Empty : _progress.FormatFailureSummary();
+        internal string PlacementFailureSummary => _progress.LifetimeFailedCount == 0 ? string.Empty : _progress.FormatLifetimeFailureSummary();
 
         /// <summary>Current phase completion as a 0-100 percent for the Active browser row.</summary>
         internal int ProgressPercent

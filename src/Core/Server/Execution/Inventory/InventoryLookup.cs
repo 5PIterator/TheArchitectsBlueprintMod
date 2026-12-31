@@ -807,6 +807,24 @@ namespace TheArchitectsBlueprintMod.Core{
         public bool TryResolveStoreDestination(Player player, out Vector2 destination) =>
             TryResolveStoreDestinationForItem(itemId: 0, player, out destination, out _);
 
+        /// <summary>True when at least one tracked inventory has stack room or an empty slot for the item.</summary>
+        public bool CanAcceptStoreItem(int itemId)
+        {
+            // --- Destination fallback can still name a full inventory; Store clear must refuse that case.
+
+            if (itemId <= 0)
+                return false;
+
+            RebuildIfNeeded();
+            for (int i = 0; i < _inventories.Count; i++)
+            {
+                if (CanStoreInInventory(_inventories[i], itemId))
+                    return true;
+            }
+
+            return false;
+        }
+
         /// <summary>
         /// Resolves where a stored item will land and which tracked inventory owns that destination.
         /// </summary>
@@ -999,6 +1017,9 @@ namespace TheArchitectsBlueprintMod.Core{
             Item[] slots = inventory.Contents;
             for (int i = 0; i < slots.Length; i++)
             {
+                if (!SlotAllowsStore(inventory, i, itemId))
+                    continue;
+
                 Item slot = slots[i];
                 if (slot.type == itemId && slot.stack > 0 && slot.stack < slot.maxStack)
                     return true;
@@ -1006,6 +1027,9 @@ namespace TheArchitectsBlueprintMod.Core{
 
             for (int i = 0; i < slots.Length; i++)
             {
+                if (!SlotAllowsStore(inventory, i, itemId))
+                    continue;
+
                 Item slot = slots[i];
                 if (slot.type == ItemID.None || slot.stack <= 0)
                     return true;
@@ -1019,6 +1043,9 @@ namespace TheArchitectsBlueprintMod.Core{
             Item[] slots = inventory.Contents;
             for (int i = 0; i < slots.Length && stack > 0; i++)
             {
+                if (!SlotAllowsStore(inventory, i, itemId))
+                    continue;
+
                 Item slot = slots[i];
                 if (slot.type != itemId || slot.stack <= 0)
                     continue;
@@ -1035,6 +1062,9 @@ namespace TheArchitectsBlueprintMod.Core{
 
             for (int i = 0; i < slots.Length && stack > 0; i++)
             {
+                if (!SlotAllowsStore(inventory, i, itemId))
+                    continue;
+
                 Item slot = slots[i];
                 if (slot.type != ItemID.None && slot.stack > 0)
                     continue;
@@ -1048,6 +1078,24 @@ namespace TheArchitectsBlueprintMod.Core{
 
             _isDirty = true;
             return stack;
+        }
+
+        /// <summary>True when this inventory slot may receive the stored item.</summary>
+        private static bool SlotAllowsStore(Inventory inventory, int slotIndex, int itemId)
+        {
+            // --- Chests accept every slot. Players keep stone and other ordinary drops in the 50 main slots.
+
+            if (inventory.Chest is not null)
+                return true;
+
+            Item probe = new();
+            probe.SetDefaults(itemId);
+            if (probe.IsACoin)
+                return slotIndex >= 50 && slotIndex <= 53;
+            if (probe.ammo > 0 && !probe.notAmmo)
+                return slotIndex < 50 || (slotIndex >= 54 && slotIndex <= 57);
+
+            return slotIndex < 50;
         }
 
         private void LogTrackedInventories(string reason)

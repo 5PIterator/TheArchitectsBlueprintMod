@@ -1,10 +1,8 @@
 #if DEBUG
 #nullable enable
 
-using System;
 using System.Collections;
 using System.IO;
-using Terraria.ModLoader.IO;
 using Terraria;
 using TheArchitectsBlueprintMod.Core;
 
@@ -14,16 +12,16 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
     [TestSubject]
     internal sealed class TestMassiveModdedLoad
     {
-        private const string FixtureFileName = "SS_MassiveModded.tab";
+        private const string FixtureFileName = "SS_MassiveModded.tab.json";
 
         private const string CaseId = "payload_O07";
 
         [Other]
         [CaseTag("payload_O07")]
-        [Scenario("Loads SS_MassiveModded.tab metadata and cells when style-valid")]
+        [Scenario("Loads SS_MassiveModded.tab.json metadata and cells")]
         public IEnumerator test_modded_document_loads(Player player, ITestCaseReporter reporter)
         {
-            // --- Resolve path, require DocumentInfo, then prefer a full cell payload when the fixture has style.
+            // --- Resolve the style-complete JSON fixture and require a full cell parse.
 
             if (!PayloadFixturePaths.TryResolve(FixtureFileName, out string fixturePath, out string? pathError))
             {
@@ -31,49 +29,26 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
                 yield break;
             }
 
-            PayloadDocumentInfo info;
-            using (FileStream stream = File.OpenRead(fixturePath))
-            {
-                if (!PayloadTagIO.TryReadDocumentInfo(stream, out info, out string? infoError))
-                {
-                    reporter.Fail(CaseId, infoError ?? "Fixture document info read failed.");
-                    yield break;
-                }
-            }
-
-            if (info.Width <= 0 || info.Height <= 0)
-            {
-                reporter.Fail(CaseId, $"Modded fixture DocumentInfo has invalid size {info.Width}x{info.Height}.");
-                yield break;
-            }
-
-            if (PayloadSerialization.TryReadPayloadFromFile(
+            if (!PayloadSerialization.TryReadPayloadFromFile(
                     fixturePath,
                     out Payload payload,
-                    out PayloadDocumentInfo fullInfo,
+                    out PayloadDocumentInfo info,
                     out string? readError)
-                && payload.IsDefined)
+                || !payload.IsDefined)
             {
-                reporter.Pass(
-                    CaseId,
-                    $"Loaded {FixtureFileName} ({payload.Width}x{payload.Height}, sparse={payload.Entries.Count}, project={fullInfo.ProjectName}).");
+                reporter.Fail(CaseId, readError ?? "Fixture payload read failed.");
                 yield break;
             }
 
-            // Pre-style fixtures still validate as documents; cell bodies need a re-export with style.
-            bool styleGap = readError is not null
-                && readError.Contains("tile cells require style", StringComparison.Ordinal);
-            if (styleGap)
+            if (payload.Width <= 0 || payload.Height <= 0)
             {
-                reporter.Info(
-                    $"{CaseId}: full cell load blocked ({readError}); DocumentInfo OK ({info.Width}x{info.Height}, project={info.ProjectName}).");
-                reporter.Pass(
-                    CaseId,
-                    $"Document metadata loaded for {FixtureFileName} ({info.Width}x{info.Height}); re-export with style for full cell parse.");
+                reporter.Fail(CaseId, $"Modded fixture has invalid size {payload.Width}x{payload.Height}.");
                 yield break;
             }
 
-            reporter.Fail(CaseId, readError ?? "Fixture payload read failed.");
+            reporter.Pass(
+                CaseId,
+                $"Loaded {FixtureFileName} ({payload.Width}x{payload.Height}, sparse={payload.Entries.Count}, project={info.ProjectName}).");
             yield break;
         }
     }
@@ -82,7 +57,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
     [TestSubject]
     internal sealed class TestMassivePayloadExport
     {
-        private const string FixtureFileName = "SS_MassiveModded.tab";
+        private const string FixtureFileName = "SS_MassiveModded.tab.json";
         private const string CaseId = "payload_B21";
 
         [Boundary]
@@ -122,7 +97,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
                 yield break;
             }
 
-            PayloadExportMetadata meta = PayloadTagIO.CreateExportMetadata("CaseMassiveExport", player.name);
+            PayloadExportMetadata meta = PayloadTagIO.CreateExportMetadata("CaseMassiveExport", player.name, clone);
             using var stream = new MemoryStream();
             PayloadTagIO.WriteDocument(stream, clone, meta);
             stream.Position = 0;

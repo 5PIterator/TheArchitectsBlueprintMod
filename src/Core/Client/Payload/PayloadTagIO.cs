@@ -53,23 +53,16 @@ namespace TheArchitectsBlueprintMod.Core
             YellowWire = 1 << 13,
         }
 
-        public static PayloadExportMetadata CreateExportMetadata(string projectName, string playerName, byte[]? thumbnailPng = null)
+        /// <summary>Builds export metadata whose ModsLoaded lists only mods that own payload content.</summary>
+        public static PayloadExportMetadata CreateExportMetadata(
+            string projectName,
+            string playerName,
+            Payload payload,
+            byte[]? thumbnailPng = null)
         {
-            var mods = new List<string>();
-            try
-            {
-                for (int i = 0; i < ModLoader.Mods.Length; i++)
-                {
-                    Mod? m = ModLoader.Mods[i];
-                    if (m is not null && !string.IsNullOrEmpty(m.Name))
-                        mods.Add(m.Name);
-                }
-            }
-            catch
-            {
-                // ignore during early load
-            }
+            // --- Walk cells and entities; vanilla stone contributes no mod names.
 
+            List<string> mods = CollectContentMods(payload);
             return new PayloadExportMetadata(
                 projectName,
                 playerName,
@@ -78,6 +71,48 @@ namespace TheArchitectsBlueprintMod.Core
                 Main.versionNumber,
                 mods.Count > 0 ? mods : null,
                 thumbnailPng);
+        }
+
+        /// <summary>Collects distinct mod names that own tiles, walls, or entities in the payload.</summary>
+        private static List<string> CollectContentMods(Payload payload)
+        {
+            // --- Skip vanilla ids; record each owning mod once in first-seen order.
+
+            var mods = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            IReadOnlyList<Payload.Entry> entries = payload.Entries;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                PayloadCell cell = entries[i].Cell;
+                if (cell.Detail.HasTile && cell.Block.Type >= TileID.Count)
+                    AddContentMod(mods, seen, TileLoader.GetTile(cell.Block.Type)?.Mod?.Name);
+                if (cell.Wall.Type >= WallID.Count)
+                    AddContentMod(mods, seen, WallLoader.GetWall(cell.Wall.Type)?.Mod?.Name);
+            }
+
+            IReadOnlyList<PayloadEntity> entities = payload.Entities;
+            for (int i = 0; i < entities.Count; i++)
+            {
+                string fullName = entities[i].FullName;
+                int split = string.IsNullOrEmpty(fullName) ? -1 : fullName.IndexOf(':');
+                if (split <= 0)
+                    continue;
+
+                string modName = fullName.Substring(0, split);
+                if (!string.Equals(modName, "Terraria", StringComparison.Ordinal))
+                    AddContentMod(mods, seen, modName);
+            }
+
+            return mods;
+        }
+
+        /// <summary>Adds a mod name when it is non-empty and not already recorded.</summary>
+        private static void AddContentMod(List<string> mods, HashSet<string> seen, string? modName)
+        {
+            // --- Ignore blanks and duplicates so export metadata stays stable.
+            if (string.IsNullOrEmpty(modName) || !seen.Add(modName))
+                return;
+            mods.Add(modName);
         }
 
         public static byte[]? TryEncodeThumbnailPng(Texture2D? texture)

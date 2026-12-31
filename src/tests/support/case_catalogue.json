@@ -127,6 +127,38 @@
       "severity": "Medium",
       "priority": "Medium"
     },
+    "src/tests/client/browser/test_browser.cs::TestPayloadBrowser::test_export_reloads_size": {
+      "title": "Export writes a document that reloads to the same width and height",
+      "summary": "",
+      "expected": "Pass. The exported document reloads to the projection width and height",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Open the browser on a projection with a 1x1 payload",
+        "Export the payload",
+        "Reload the written file and compare width and height"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/tools/test_stencil_mode.cs::TestStencilMode::test_stencil_mode_roundtrip": {
+      "title": "Stencil SaveData and LoadData restore Mode",
+      "summary": "",
+      "expected": "Pass. A saved SET mode loads back as SET",
+      "preconditions": [
+        "A world is loaded."
+      ],
+      "steps": [
+        "Load SET onto a stencil",
+        "SaveData then LoadData on a fresh stencil",
+        "Assert Mode is SET"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
     "src/tests/core/blueprint/test_guard.cs::TestGuardReach::test_in_reach_unprotected": {
       "title": "An in-reach tile is not protected",
       "summary": "",
@@ -1095,6 +1127,38 @@
       "severity": "Medium",
       "priority": "Medium"
     },
+    "src/tests/world/tools/test_tool_actions.cs::TestSetGesture::test_set_writes_corner": {
+      "title": "SET writes the selection corner",
+      "summary": "",
+      "expected": "Pass. SET writes the selection corner",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "PIN a 2x2 selection",
+        "Aim the mouse at the bottom-right corner grip",
+        "Drag SET one tile out and assert the corner moved"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/tools/test_tool_actions.cs::TestSetGesture::test_set_right_click_cancels": {
+      "title": "Right-click cancels an unfinished SET",
+      "summary": "",
+      "expected": "Pass. Right-click restores the selection that existed before the SET drag",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "PIN a 2x2 selection",
+        "Start a SET corner drag",
+        "Right-click and assert the original rectangle remains"
+      ],
+      "fixtures": [],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
     "src/tests/client/architect/test_architect_session.cs::TestArchitectSession::test_session_opens": {
       "title": "Unlock and Toggle open Architect Mode",
       "summary": "",
@@ -1582,6 +1646,86 @@
       "severity": "Medium",
       "priority": "Medium"
     },
+    "src/tests/world/paste/test_stone_paste.cs::TestStoreClearRecordsOneSkip::test_store_clear_records_one_skip": {
+      "title": "Store clear with a full inventory records one skip",
+      "summary": "",
+      "expected": "Pass. The paste finishes, the stone remains, and the placement summary records one skip",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Occupy the target and fill the inventory",
+        "Paste empty air with Store",
+        "Assert completion, leftover stone, and one recorded skip"
+      ],
+      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/paste/test_paste_mana.cs::TestPlaceMana::test_place_spends_mana": {
+      "title": "Place with enough mana places the stone and spends mana",
+      "summary": "",
+      "expected": "Pass. One stone is placed and mana drops by one",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Set Place ManaPerTile to 1 and give the player mana",
+        "Paste one stone onto air",
+        "Assert the stone is placed and mana decreased by one"
+      ],
+      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/paste/test_paste_mana.cs::TestPlaceMana::test_place_waits_for_mana": {
+      "title": "Zero mana leaves the target air and the paste waiting",
+      "summary": "",
+      "expected": "Pass. The paste waits with the target air, then places after mana is restored",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Set Place ManaPerTile to 1 and hold mana at zero",
+        "Start the paste and assert it stays active with the target air",
+        "Restore mana and assert the stone is placed"
+      ],
+      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/paste/test_paste_limits.cs::TestPasteLimits::test_width_limit_refuses_paste": {
+      "title": "A paste wider than MaxPasteWidth is refused",
+      "summary": "",
+      "expected": "Pass. StartPaste rejects AreaLimit and the target stays unchanged",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Create a 2x1 projection",
+        "Set MaxPasteWidth to 1",
+        "Assert the paste is refused and the target is unchanged"
+      ],
+      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/world/paste/test_paste_limits.cs::TestPasteLimits::test_volume_limit_refuses_paste": {
+      "title": "A paste whose volume exceeds VolumeLimit is refused",
+      "summary": "",
+      "expected": "Pass. StartPaste rejects VolumeLimit and the target stays unchanged",
+      "preconditions": [
+        "A world is loaded and the test chamber origin is pinned."
+      ],
+      "steps": [
+        "Create a 2x1 projection",
+        "Set VolumeLimit to 1",
+        "Assert the paste is refused and the target is unchanged"
+      ],
+      "fixtures": ["PasteConfigFixture", "StonePasteFixture"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
     "src/tests/core/payload/test_modded_document.cs::TestMassivePayloadExport::test_massive_clone_and_export": {
       "title": "Massive payload clone and export keep the source size",
       "summary": "",
@@ -1768,6 +1912,70 @@
         "Assert destination slot 0 holds Dirt Block"
       ],
       "fixtures": ["PasteConfigFixture", "ChestPasteFixture"],
+      "severity": "Medium",
+      "priority": "Medium"
+    },
+    "src/tests/core/payload/test_tile_pool.cs::TestScratchMaterialize::test_scratch_leaves_world_origin_unchanged": {
+      "title": "ToTile writes scratch without changing world (0,0)",
+      "summary": "",
+      "expected": "Pass. Scratch shows the latest cell and world (0,0) is unchanged",
+      "preconditions": [
+        "A world is loaded."
+      ],
+      "steps": [
+        "Snapshot world (0,0)",
+        "Materialize stone then air through ToTile",
+        "Assert scratch shows the latest cell and world (0,0) is unchanged"
+      ],
+      "fixtures": ["PayloadCellFixture"],
+      "severity": "High",
+      "priority": "High"
+    },
+    "src/tests/core/payload/test_tile_pool.cs::TestCachedMaterialize::test_cached_tile_survives_later_scratch_write": {
+      "title": "Cached payload tiles stay stable after a later ToTile",
+      "summary": "",
+      "expected": "Pass. Empty cache stays air and stone cache stays stone",
+      "preconditions": [
+        "A world is loaded."
+      ],
+      "steps": [
+        "Materialize empty and stone caches",
+        "Overwrite scratch with later ToTile calls",
+        "Assert empty cache stays air and stone cache stays stone"
+      ],
+      "fixtures": ["PayloadCellFixture"],
+      "severity": "High",
+      "priority": "High"
+    },
+    "src/tests/core/payload/test_tile_pool.cs::TestPreviewBackup::test_backup_restores_preview_cell": {
+      "title": "Preview backup restores the live cell and leaves world (0,0) unchanged",
+      "summary": "",
+      "expected": "Pass. Live preview cell is restored and world (0,0) is unchanged",
+      "preconditions": [
+        "A world is loaded."
+      ],
+      "steps": [
+        "Copy the live preview cell onto TilePool.Backup",
+        "Write stone onto the live preview cell",
+        "Restore from Backup and assert the live cell and world (0,0) are unchanged"
+      ],
+      "fixtures": ["PayloadCellFixture"],
+      "severity": "High",
+      "priority": "High"
+    },
+    "src/tests/core/payload/test_tile_pool.cs::TestReservedTileIds::test_reserved_ids_are_out_of_world": {
+      "title": "Scratch, empty, and backup TileIds sit past the live world",
+      "summary": "",
+      "expected": "Pass. Reserved TileIds sit past the live world and decode outside WorldGen.InWorld",
+      "preconditions": [
+        "A world is loaded."
+      ],
+      "steps": [
+        "Read TilePool scratch, empty, and backup handles",
+        "Compare TileIds to Width*Height and the next two indexes",
+        "Assert decoded coordinates are outside WorldGen.InWorld"
+      ],
+      "fixtures": [],
       "severity": "Medium",
       "priority": "Medium"
     }

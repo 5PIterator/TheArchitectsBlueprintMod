@@ -11,7 +11,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
 {
     /// <summary>
     /// Desired: export modsLoaded tracks content-owning mods only (vanilla stone → none).
-    /// Fails while CreateExportMetadata still dumps the full session mod list.
+    /// Vanilla stone export must omit unused session mods.
     /// </summary>
     [TestSubject]
     internal sealed class TestVanillaExportMods
@@ -33,7 +33,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
 
             PayloadExportMetadata meta = PayloadTagIO.CreateExportMetadata(
                 projectName: "CaseExportMods",
-                playerName: player.name);
+                playerName: player.name,
+                payload: stonePayload);
 
             IReadOnlyList<string>? modsLoaded = meta.ModsLoaded;
             if (modsLoaded is null || modsLoaded.Count == 0)
@@ -67,7 +68,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PayloadTests
                 detail.Append(unexpected[i]);
             }
 
-            detail.Append(". Expected null/empty until per-tile export tracking lands.");
+            detail.Append(". Expected null or empty ModsLoaded for vanilla-only content.");
             reporter.Fail(CaseId, detail.ToString());
             yield break;
         }

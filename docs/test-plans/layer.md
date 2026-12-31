@@ -100,7 +100,7 @@ RequireInteractionMapLoadable → MapFixturePaths → InteractionMapPathFixture
 - **Category:** positive
 - **Trigger:** `/tab.test run layer_P07`
 - **Steps:** Build two empty PasteTiles and one stone PasteTile; assert empty tiles are air and stone stays stone across two reads.
-- **Expected Report:** Pass when PayloadTile materialization is stable.
+- **Expected Report:** Pass when PayloadTile materialization is stable. Background: [Payload tiles](../PAYLOAD_TILES.md).
 
 ### layer_B08 — Target Identify reports items and placement valid with an empty inventory
 

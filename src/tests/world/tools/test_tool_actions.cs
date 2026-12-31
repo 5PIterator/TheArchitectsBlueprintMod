@@ -357,5 +357,69 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ToolTests
             }, "COPY twice left one projection.");
         }
     }
+
+    /// <summary>SET writes a selection corner and right-click cancels an unfinished drag.</summary>
+    [TestSubject]
+    internal sealed class TestSetGesture
+    {
+        /// <summary>Dragging the bottom-right corner grows the selection.</summary>
+        [Positive]
+        [CaseTag("tool_P13")]
+        [Scenario("SET writes the selection corner")]
+        public IEnumerator test_set_writes_corner(Player player, ITestCaseReporter reporter)
+        {
+            // --- PIN a 2x2, then drag its bottom-right corner one tile out.
+
+            Point origin = TestChamberSystem.Instance.SubjectOrigin(4, 3);
+            Point end = new(origin.X + 1, origin.Y + 1);
+            Point grown = new(end.X + 1, end.Y + 1);
+            return TestPinGesture.Run(player, reporter, "tool_P13", () =>
+            {
+                TestPinGesture.Gesture(player, ToolActionManager.ToolAction.PIN, origin, end);
+                Aim(end);
+                TestPinGesture.Gesture(player, ToolActionManager.ToolAction.SET, end, grown);
+                Core.Selection selection = ModContent.GetInstance<SelectionSystem>().GetSelection();
+                if (selection is not { IsDefined: true })
+                    return "SET left the selection undefined.";
+                if (selection.Area.Right != grown.X + 1 || selection.Area.Bottom != grown.Y + 1)
+                    return $"SET corner stayed {selection.Area}; expected bottom-right ({grown.X},{grown.Y}).";
+                return null;
+            }, "SET wrote the selection corner.");
+        }
+
+        /// <summary>Right-click during SET restores the selection that existed before the drag.</summary>
+        [Negative]
+        [CaseTag("tool_N14")]
+        [Scenario("Right-click cancels an unfinished SET")]
+        public IEnumerator test_set_right_click_cancels(Player player, ITestCaseReporter reporter)
+        {
+            // --- Start a corner drag, then right-click before release.
+
+            Point origin = TestChamberSystem.Instance.SubjectOrigin(4, 3);
+            Point end = new(origin.X + 1, origin.Y + 1);
+            return TestPinGesture.Run(player, reporter, "tool_N14", () =>
+            {
+                TestPinGesture.Gesture(player, ToolActionManager.ToolAction.PIN, origin, end);
+                Rectangle before = ModContent.GetInstance<SelectionSystem>().GetSelection().Area;
+                Aim(end);
+                ToolActionManager tools = TestPinGesture.Tool();
+                tools.Handle(ToolActionManager.ToolAction.SET, ToolActionManager.ToolActionKey.LeftClick, player, end);
+                tools.Handle(ToolActionManager.ToolAction.SET, ToolActionManager.ToolActionKey.LeftHold, player, new Point(end.X + 1, end.Y + 1));
+                tools.Handle(ToolActionManager.ToolAction.SET, ToolActionManager.ToolActionKey.RightClick, player, end);
+                Core.Selection selection = ModContent.GetInstance<SelectionSystem>().GetSelection();
+                if (selection is not { IsDefined: true } || selection.Area != before)
+                    return "Right-click did not keep the SET selection.";
+                return null;
+            }, "Right-click cancelled the unfinished SET.");
+        }
+
+        /// <summary>Aims the UI mouse at the bottom-right corner grip of a tile.</summary>
+        private static void Aim(Point tile)
+        {
+            // --- The grip sits on the tile's outer pixel corner.
+            Main.mouseX = tile.X * 16 + 15 - (int)Main.screenPosition.X;
+            Main.mouseY = tile.Y * 16 + 15 - (int)Main.screenPosition.Y;
+        }
+    }
 }
 #endif

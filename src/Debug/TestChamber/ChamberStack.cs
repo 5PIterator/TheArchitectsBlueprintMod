@@ -315,13 +315,10 @@ namespace TheArchitectsBlueprintMod.Debug
             }
         }
 
-        /// <summary>Writes paste-mp_B04 chamber coordinates and the tile currently in each cell.</summary>
+        /// <summary>Writes chamber site depth, cell state, and overlap checks for the current phase.</summary>
         private void LogPlacement(ITestCaseReporter reporter, string caseTag, Point? seat, string phase)
         {
-            // --- One line per subject and support cell, then overlap and chest-reach checks.
-
-            if (caseTag != "paste-mp_B04")
-                return;
+            // --- Site depth first, then one line per subject and support cell, then overlap and chest-reach checks.
 
             Point origin = new(_originX, _originY);
             Point playerTile = Main.LocalPlayer.Center.ToTileCoordinates();
@@ -330,6 +327,7 @@ namespace TheArchitectsBlueprintMod.Debug
                 : "none";
             reporter.Info(
                 $"{caseTag}: {phase} origin ({origin.X},{origin.Y}) player ({playerTile.X},{playerTile.Y}) offset ({playerTile.X - origin.X},{playerTile.Y - origin.Y}) seat {seatText}");
+            LogSite(reporter, caseTag, phase);
 
             bool overlap = false;
             for (int i = 0; i < _chambers.Count; i++)
@@ -397,22 +395,93 @@ namespace TheArchitectsBlueprintMod.Debug
             if (TryGet("chest", out chest) && chest is not null && TryGet("targetB", out Chamber? targetB) && targetB is not null)
                 LogReach(reporter, caseTag, phase, "targetB", targetB.Subject, chest);
 
-            /// <summary>Names the live tile at one chamber cell.</summary>
+            /// <summary>Names the live tile, wall, and liquid at one chamber cell.</summary>
             string TileText(int x, int y)
             {
-                // --- Air, obsidian brick, or the raw tile type so a foreign cell is visible in the log.
+                // --- Air or tile type, plus wall and liquid so an underground leak is visible.
 
                 if (!WorldGen.InWorld(x, y))
                     return "out-of-world";
 
                 Tile tile = Main.tile[x, y];
+                string body;
                 if (!tile.HasTile)
-                    return "air";
-                if (tile.TileType == TileID.ObsidianBrick)
-                    return "ObsidianBrick";
+                    body = "air";
+                else if (tile.TileType == TileID.ObsidianBrick)
+                    body = "ObsidianBrick";
+                else
+                    body = $"type {tile.TileType}";
 
-                return $"type {tile.TileType}";
+                return $"{body} wall={tile.WallType} liquid={tile.LiquidAmount}/{tile.LiquidType}";
             }
+        }
+
+        /// <summary>Writes world depth and the halo around the packed chambers.</summary>
+        private void LogSite(ITestCaseReporter reporter, string caseTag, string phase)
+        {
+            // --- Compare origin Y to surface and rock layer, then count halo walls, liquid, and solid tiles.
+
+            double surface = Main.worldSurface;
+            double rock = Main.rockLayer;
+            string band;
+            if (_originY < surface)
+                band = "surface";
+            else if (_originY < rock)
+                band = "underground";
+            else if (_originY < Main.maxTilesY - 200)
+                band = "cavern";
+            else
+                band = "underworld";
+
+            int minX = _originX;
+            int minY = _originY;
+            int maxX = _originX;
+            int maxY = _originY;
+            for (int i = 0; i < _chambers.Count; i++)
+            {
+                Rectangle subject = _chambers[i].Subject;
+                if (subject.Width <= 0 || subject.Height <= 0)
+                    continue;
+
+                minX = Math.Min(minX, subject.Left);
+                minY = Math.Min(minY, subject.Top);
+                maxX = Math.Max(maxX, subject.Right - 1);
+                maxY = Math.Max(maxY, subject.Bottom - 1);
+                for (int c = 0; c < _chambers[i].SupportCells.Count; c++)
+                {
+                    Point cell = _chambers[i].SupportCells[c];
+                    minX = Math.Min(minX, cell.X);
+                    minY = Math.Min(minY, cell.Y);
+                    maxX = Math.Max(maxX, cell.X);
+                    maxY = Math.Max(maxY, cell.Y);
+                }
+            }
+
+            int haloWalls = 0;
+            int haloLiquid = 0;
+            int haloSolid = 0;
+            int haloCells = 0;
+            for (int y = minY - 1; y <= maxY + 1; y++)
+            {
+                for (int x = minX - 1; x <= maxX + 1; x++)
+                {
+                    bool inside = x >= minX && x <= maxX && y >= minY && y <= maxY;
+                    if (inside || !WorldGen.InWorld(x, y))
+                        continue;
+
+                    haloCells++;
+                    Tile tile = Main.tile[x, y];
+                    if (tile.WallType != WallID.None)
+                        haloWalls++;
+                    if (tile.LiquidAmount > 0)
+                        haloLiquid++;
+                    if (tile.HasTile && Main.tileSolid[tile.TileType])
+                        haloSolid++;
+                }
+            }
+
+            reporter.Info(
+                $"{caseTag}: {phase} site origin=({_originX},{_originY}) worldSurface={surface:0.##} rockLayer={rock:0.##} band={band} depthBelowSurface={_originY - surface:0.##} halo walls={haloWalls}/{haloCells} liquid={haloLiquid}/{haloCells} solid={haloSolid}/{haloCells}");
         }
 
         /// <summary>Writes whether the inflated target still contains every chest cell.</summary>

@@ -11,7 +11,7 @@ using TheArchitectsBlueprintMod.Debug;
 namespace TheArchitectsBlueprintMod.Core.TestCases
 {
     /// <summary>
-    /// DEBUG launch trigger: <c>-tabtest &lt;token&gt;</c> waits for a world, runs the selected cases, writes a summary, and exits.
+    /// DEBUG launch trigger: <c>-tabtest &lt;token&gt;</c> waits for a world, runs the selected cases or the manifest, writes a summary, and exits.
     /// </summary>
     internal sealed class TestCaseLaunchSystem : ModSystem
     {
@@ -93,6 +93,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             var reporter = new ChatTestCaseReporter((message, color) => Main.NewText(message, color));
             if (string.Equals(_token, "all", StringComparison.OrdinalIgnoreCase))
                 TestCaseRunner.RunAll(reporter, player, FinishAndExit);
+            else if (string.Equals(_token, "manifest", StringComparison.OrdinalIgnoreCase))
+                TestCaseRunner.RunManifest(reporter, player, FinishAndExit);
             else
                 TestCaseRunner.RunSelection(reporter, player, _token, FinishAndExit);
         }
@@ -114,7 +116,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 {
                     token = arg[(arg.IndexOf('=') + 1)..].Trim();
                     if (string.IsNullOrWhiteSpace(token))
-                        error = "-tabtest requires a Case Tag, feature, behavior, or all.";
+                        error = "-tabtest requires a Case Tag, feature, behavior, manifest, or all.";
                     return true;
                 }
 
@@ -127,7 +129,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 if (i + 1 >= args.Length || args[i + 1].StartsWith('-') || args[i + 1].StartsWith('/'))
                 {
                     token = FlagName;
-                    error = "-tabtest requires a Case Tag, feature, behavior, or all.";
+                    error = "-tabtest requires a Case Tag, feature, behavior, manifest, or all.";
                     return true;
                 }
 
@@ -140,7 +142,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             {
                 token = string.IsNullOrWhiteSpace(parameter) ? FlagName : parameter.Trim();
                 if (string.IsNullOrWhiteSpace(parameter))
-                    error = "-tabtest requires a Case Tag, feature, behavior, or all.";
+                    error = "-tabtest requires a Case Tag, feature, behavior, manifest, or all.";
                 return true;
             }
 

@@ -679,7 +679,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             GetOriginTile(
                 tiles,
                 static tile => tile.PayloadCell.HasTile(),
-                static tile => tile.PayloadCell.ToTile(),
+                static tile => tile.PayloadTile,
                 forClear: false);
 
         public static PasteTile GetClearingOriginTile(IReadOnlyList<PasteTile> tiles) =>
@@ -970,7 +970,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
         {
             // --- Derive alternate-aware TileObjectData origin offset and map it to world coordinates.
             bool hasTile = forClear ? tile.Target.HasTile : tile.PayloadCell.HasTile();
-            Tile framing = forClear ? tile.Target : tile.PayloadCell.ToTile();
+            Tile framing = forClear ? tile.Target : tile.PayloadTile;
             if (!hasTile || !TileLoaderSupport.IsKnownTileType(framing.TileType))
                 return tile.World;
 
@@ -1431,7 +1431,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
                 return false;
 
             FramePlacementVariant variant = ResolveFramePlacementVariant(supported.OriginTile.PayloadCell);
-            Tile framing = supported.OriginTile.PayloadCell.ToTile();
+            Tile framing = supported.OriginTile.PayloadTile;
             return IsSupportedByAnchorFootprint(framing, variant.Data, supported.OriginWorld, supporter);
         }
 
