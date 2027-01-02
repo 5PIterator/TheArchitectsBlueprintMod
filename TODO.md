@@ -4,16 +4,25 @@ Engineering tracker for 0.3.1. Shipped and planned features: [ROADMAP.md](ROADMA
 
 GUI defects and chrome work: [ISSUES.md](ISSUES.md).
 
+## Quick notes:
+
 ## Open
 
-- [ ] Execution Wand hell base — a pre-hardmode Underworld handle, not gated behind a boss. The other handles are locked: Wand of Frosting (Selection), Staff of Regrowth (Projection), Storm Spear (Inclusion)
-- [ ] Very large payloads — `payload_B21` covers clone and export of the 536×303 fixture. Move of a live projection at that size is still untested in a world
-- [ ] Multiplayer paste playtest — `paste-mp_P01` through `paste-mp_O05` are written. Dedicated server, host-and-play, and a remote client are not signed off
-- [ ] Clear pickaxe power — Clear currently instantly destroys any selected tile. Clear should instead use pickaxe power. The specific mechanics are to be determined.
-- [ ] Falling support — Falling blocks are too reliant on support that could come in a later layer. Add a behavior that stops placement without support, using similar behavior in Frame.
+- [ ] Client preferences and server limits — Clarify the relationship between client preferences and server limits.
+    - Client preferences are settings that can be freely manipulated by the client. They will be sent to the server alongside a paste request and verified by the server's preferences.
+    - The server will verify using its own per-client limits and server-wide limits. If verification fails, send the client the appropriate error message.
+    - Policy refers to options the client can control to some extent. Limits are strictly enforced by the server. Keep three separate categories:
+        - Client Preferences: Settings that can be freely manipulated by the client, and verified later by the server.
+        - Paste Policy: Server-side settings that act as server preferences/defaults for verification. Each should be able to be selectively configured to override the client preference.
+        - Global Limits: Server-side hard limits that act as the bulk of verification.
+    - Change the config order to: Client Preferences, Paste Policy, Global Limits, Tile Mapping, Diagnostic.
+- [ ] Client-side admin override — A client-side admin override that forces the server to accept the client's preferences and limits.
 
 ## Done (archive)
 
+- Paste Reach — one host Global Limit, default 5000, range 0–99999. 0 means no limit. Clients cannot change it.
+- Blueprint possession — Architect's Blueprint grants Architect Mode and Hand of Creation effects while it is in inventory or an open Void Bag, using `UpdateInventory`. The panic-clear config is gone.
+- Architect Mode toolbar input — opening the session selects COPY. Number keys, scroll wheel, and hotbar-cycle keys go to the toolbar.
 - Planning lookup — payload tiles are materialized once in `PasteTile`, and clear Identify skips place-time item checks
 - Stuck clear — a failed clear leaves the queue on the first failure and the owner gets one chat line
 - Empty payload — vacant cells stay in the transparent clear footprint, so an empty payload clears the target (`paste_P11`)
@@ -25,7 +34,7 @@ GUI defects and chrome work: [ISSUES.md](ISSUES.md).
 - CUT toggle — toolbox-only (`BlueprintCommands.ToggleCut`); Debug Stick CUT removed; chat warns on no projection / no payload
 - Architect Mode session tests — open/close, toolbar hotkeys, map PIN/cursor (`architect_P11`–`architect_O22`); inventory give preflight + restore; compact layer-sample for `paste_P04`
 - Fullscreen map controls — Camera Mode's map button, drag gate, map-frame cursor, and session-only map overlays.
-- Hand of Creation effects — the Hand grants them while equipped; the Blueprint makes them permanent. Reach and item pickup toggle in Architect Settings. Auto-paint uses the vanilla paint button.
+- Hand of Creation effects — the Hand grants them while equipped; the Blueprint grants them while carried. Reach and item pickup toggle in Architect Settings. Auto-paint uses the vanilla paint button.
 - Architect Mode entry tab — fourth inventory page slot, one stride left of Capture (`ArchitectModeHud.GetEntryTabRect`). Overlay-minimap shift, short-screen accessory squeeze, and the 0.9 draw scale. A held item does not hover or open the tab.
 - Map overlays + map cursor input — [ArchitectOverlayMapLayer.cs](src/UI/ArchitectOverlayMapLayer.cs), [ArchitectSystem.cs](src/Core/Client/Architect/ArchitectSystem.cs)
 - Projection sprite preview overlay — `PayloadPreview`, `ProjectionSystem`

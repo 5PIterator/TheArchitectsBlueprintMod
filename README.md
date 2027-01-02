@@ -40,7 +40,7 @@ Copy a region of your world, refine which tiles belong in the build, and paste a
 | **Blueprint Core** | Crafting ingredient for the Stencil |
 | **Architect's Stencil** | All-in-one tool: PIN, SET, INC, EXC, CPY, PST, RST |
 | **Architect's Hand** | Accessory. While equipped, opens Architect Mode and grants the Hand of Creation effects. Crafted at a Hellforge; shimmers into Architect's Blueprint |
-| **Architect's Blueprint** | Consumable. Permanently unlocks Architect Mode and those effects. |
+| **Architect's Blueprint** | Carried item. While it is in inventory or an open Void Bag, opens Architect Mode and grants those effects. |
 
 Crafting progresses from tier-1 sticks → tier-2 wands + Blueprint Core → Architect's Stencil → Architect's Hand → Architect's Blueprint.
 

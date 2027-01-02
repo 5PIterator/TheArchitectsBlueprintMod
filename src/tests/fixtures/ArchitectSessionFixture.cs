@@ -8,6 +8,7 @@ using Terraria;
 using Terraria.GameInput;
 using Terraria.Graphics.Capture;
 using Terraria.ModLoader;
+using TheArchitectsBlueprintMod.Content.Items;
 using TheArchitectsBlueprintMod.Core.Architect;
 using TheArchitectsBlueprintMod.Core.TestCases.ToolTests;
 using TheArchitectsBlueprintMod.Debug;
@@ -58,7 +59,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             ArchitectSystem architect = ModContent.GetInstance<ArchitectSystem>();
             ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
-            SessionSnapshot previous = Snapshot(architect, mode);
+            SessionSnapshot previous = Snapshot(player, architect);
 
             return Workflow.Run(
                 reporter,
@@ -68,12 +69,12 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                     requireChamberOrigin && !TestChamberSystem.Instance.HasOrigin
                         ? "Test chamber origin is not set."
                         : null,
-                forward: () => Forward(architect, mode, openMode, enableMap),
+                forward: () => Forward(player, architect, mode, openMode, enableMap),
                 setupPostcondition: () => DescribeSetupMismatch(architect, mode, openMode, enableMap),
                 teardown: () =>
                 {
                     ClearBlueprints(player);
-                    Restore(architect, mode, previous);
+                    Restore(player, architect, mode, previous);
                 },
                 restorationPostcondition: () => DescribeRestoreMismatch(architect, previous));
         }
@@ -155,6 +156,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         }
 
         private static void Forward(
+            Player player,
             ArchitectSystem architect,
             ArchitectModePlayer mode,
             OpenMode openMode,
@@ -168,16 +170,17 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             CaptureManager.Instance.Active = false;
             mode.ResetEffects();
             architect.ResetToolbarPairMemory();
-            architect.SelectedAction = ToolActionManager.ToolAction.PIN;
 
             if (openMode == OpenMode.Denied)
             {
-                mode.ClearPermanentUnlock();
+                StripBlueprint(player);
+                mode.ResetEffects();
                 architect.Toggle(true);
                 return;
             }
 
-            mode.UnlockArchitectGuiPermanently();
+            EnsureBlueprint(player);
+            mode.NotifyBlueprintPossessed();
             architect.Toggle(true);
 
             if (openMode == OpenMode.Ready)
@@ -221,9 +224,14 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return null;
         }
 
-        private static SessionSnapshot Snapshot(ArchitectSystem architect, ArchitectModePlayer mode) =>
+        private static SessionSnapshot Snapshot(Player player, ArchitectSystem architect) =>
             new(
-                mode.ArchitectGuiUnlocked,
+                InventoryHelpers.SnapshotInventory(player),
+                SnapshotBank(player.bank),
+                SnapshotBank(player.bank2),
+                SnapshotBank(player.bank3),
+                SnapshotBank(player.bank4),
+                SnapshotMouseItem(),
                 architect.Active,
                 architect.SelectedAction,
                 architect.JustActivated,
@@ -240,20 +248,23 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 CaptureManager.Instance.Active);
 
         private static void Restore(
+            Player player,
             ArchitectSystem architect,
             ArchitectModePlayer mode,
             SessionSnapshot previous)
         {
-            // --- Close first, then put unlock, tool, map, mouse, and Capture back.
+            // --- Close first, then put inventories, tool, map, mouse, and Capture back.
 
             if (architect.Active)
                 architect.Toggle(false);
 
+            InventoryHelpers.RestoreInventory(player, previous.Inventory);
+            RestoreBank(player.bank, previous.Piggy);
+            RestoreBank(player.bank2, previous.Safe);
+            RestoreBank(player.bank3, previous.Forge);
+            RestoreBank(player.bank4, previous.VoidVault);
+            RestoreMouseItem(previous.MouseItem);
             mode.ResetEffects();
-            if (previous.Unlock)
-                mode.UnlockArchitectGuiPermanently();
-            else
-                mode.ClearPermanentUnlock();
 
             architect.SelectedAction = previous.SelectedAction;
             Main.mapFullscreen = previous.MapFullscreen;
@@ -275,8 +286,125 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             TestPinGesture.Clear(player);
         }
 
+        /// <summary>Gives Architect's Blueprint when the player is not already carrying one.</summary>
+        private static void EnsureBlueprint(Player player)
+        {
+            // --- UpdateInventory only sees a real carried item, so the session has to hold one.
+
+            if (player.HasItemInInventoryOrOpenVoidBag(ModContent.ItemType<ArchitectsBlueprint>()))
+                return;
+
+            InventoryHelpers.GiveItem(player, ModContent.ItemType<ArchitectsBlueprint>(), 1);
+        }
+
+        /// <summary>Removes Architect's Blueprint from inventory, banks, and the mouse item.</summary>
+        private static void StripBlueprint(Player player)
+        {
+            // --- Denied opens must stay denied after the next possession scan.
+
+            int blueprintType = ModContent.ItemType<ArchitectsBlueprint>();
+            StripItem(player.inventory, blueprintType);
+            StripItem(player.bank?.item, blueprintType);
+            StripItem(player.bank2?.item, blueprintType);
+            StripItem(player.bank3?.item, blueprintType);
+            StripItem(player.bank4?.item, blueprintType);
+            if (Main.mouseItem is { IsAir: false } mouseItem && mouseItem.type == blueprintType)
+                Main.mouseItem.TurnToAir();
+        }
+
+        /// <summary>Turns every matching stack in <paramref name="items"/> to air.</summary>
+        private static void StripItem(Item[]? items, int itemType)
+        {
+            // --- Walk the slot array and clear Blueprint stacks.
+
+            if (items is null)
+                return;
+
+            for (int i = 0; i < items.Length; i++)
+            {
+                Item item = items[i];
+                if (item is not null && !item.IsAir && item.type == itemType)
+                    item.TurnToAir();
+            }
+        }
+
+        /// <summary>Captures type and stack for one bank.</summary>
+        private static InventoryHelpers.InventorySnapshot SnapshotBank(Chest? bank)
+        {
+            // --- Banks use the same slot snapshot shape as the main inventory.
+
+            Item[] items = bank?.item ?? [];
+            var slots = new InventoryHelpers.InventorySlotSnapshot[items.Length];
+            for (int i = 0; i < items.Length; i++)
+            {
+                Item slot = items[i];
+                slots[i] = slot is null || slot.IsAir
+                    ? InventoryHelpers.InventorySlotSnapshot.Air
+                    : new InventoryHelpers.InventorySlotSnapshot(slot.type, slot.stack);
+            }
+
+            return new InventoryHelpers.InventorySnapshot(slots);
+        }
+
+        /// <summary>Writes a bank snapshot back onto the chest slots.</summary>
+        private static void RestoreBank(Chest? bank, InventoryHelpers.InventorySnapshot snapshot)
+        {
+            // --- Recreate each saved stack so a denied strip does not leak into the live player.
+
+            if (bank?.item is null)
+                return;
+
+            int slotCount = Math.Min(bank.item.Length, snapshot.Slots.Length);
+            for (int i = 0; i < slotCount; i++)
+            {
+                InventoryHelpers.InventorySlotSnapshot saved = snapshot.Slots[i];
+                bank.item[i] ??= new Item();
+                if (saved.IsAir)
+                {
+                    bank.item[i].TurnToAir();
+                    continue;
+                }
+
+                bank.item[i].SetDefaults(saved.Type);
+                bank.item[i].stack = saved.Stack;
+            }
+        }
+
+        /// <summary>Captures the local mouse item.</summary>
+        private static InventoryHelpers.InventorySlotSnapshot SnapshotMouseItem()
+        {
+            // --- Possession also counts the cursor stack.
+
+            Item mouseItem = Main.mouseItem;
+            if (mouseItem is null || mouseItem.IsAir)
+                return InventoryHelpers.InventorySlotSnapshot.Air;
+
+            return new InventoryHelpers.InventorySlotSnapshot(mouseItem.type, mouseItem.stack);
+        }
+
+        /// <summary>Writes the saved mouse item back.</summary>
+        private static void RestoreMouseItem(InventoryHelpers.InventorySlotSnapshot saved)
+        {
+            // --- Denied strips may have cleared a Blueprint held on the cursor.
+
+            Main.mouseItem ??= new Item();
+            if (saved.IsAir)
+            {
+                Main.mouseItem.TurnToAir();
+                return;
+            }
+
+            Main.mouseItem.SetDefaults(saved.Type);
+            Main.mouseItem.stack = saved.Stack;
+        }
+
         private readonly record struct SessionSnapshot(
-            bool Unlock,
+            InventoryHelpers.InventorySnapshot Inventory,
+            InventoryHelpers.InventorySnapshot Piggy,
+            InventoryHelpers.InventorySnapshot Safe,
+            InventoryHelpers.InventorySnapshot Forge,
+            InventoryHelpers.InventorySnapshot VoidVault,
+            InventoryHelpers.InventorySlotSnapshot MouseItem,
             bool Active,
             ToolActionManager.ToolAction SelectedAction,
             bool JustActivated,

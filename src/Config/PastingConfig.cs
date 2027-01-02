@@ -6,7 +6,7 @@ using TheArchitectsBlueprintMod.Core.Phases;
 
 namespace TheArchitectsBlueprintMod.Config
 {
-    /// <summary>Per-client paste caps and safeguard gates enforced on requests and during server validation.</summary>
+    /// <summary>Per-client paste caps and the reveal safeguard gate enforced on requests and during server validation.</summary>
     public sealed class ClientPasteLimitsConfig
     {
         [DefaultValue(200)]
@@ -30,17 +30,6 @@ namespace TheArchitectsBlueprintMod.Config
 
         [DefaultValue(true)]
         public bool RestrictCopyAndPasteToRevealedTiles = true;
-
-        [DefaultValue(true)]
-        public bool LimitCopyAndPasteToPlayerReach = true;
-
-        [DefaultValue(200)]
-        [Range(16, 5000)]
-        public int MaxReachDistanceTiles = 200;
-
-        [DefaultValue(5000)]
-        [Range(16, 5000)]
-        public int MaxReachDistanceTilesCap = 5000;
     }
 
     /// <summary>Server-wide paste execution caps.</summary>
@@ -66,6 +55,10 @@ namespace TheArchitectsBlueprintMod.Config
     /// <summary>Global paste limits grouped by enforcement scope.</summary>
     public sealed class GlobalLimitsConfig
     {
+        [DefaultValue(5000)]
+        [Range(0, 99999)]
+        public int PasteReach = 5000;
+
         [Expand(false)]
         public ClientPasteLimitsConfig Client = new();
 

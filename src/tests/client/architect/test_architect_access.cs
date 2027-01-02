@@ -12,26 +12,25 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
     [TestSubject]
     internal sealed class TestArchitectAccess
     {
-        /// <summary>Hand or a permanent unlock allows the GUI.</summary>
+        /// <summary>Hand or carried Architect's Blueprint allows the GUI.</summary>
         [Positive]
         [CaseTag("architect_P01")]
         [TestPartition("hand-equipped")]
-        [TestPartition("permanent-unlock")]
-        [Scenario("Hand or a permanent unlock allows Architect Mode")]
+        [TestPartition("blueprint-possessed")]
+        [Scenario("Hand or carried Architect's Blueprint allows Architect Mode")]
         public IEnumerator test_access_allowed(Player player, ITestCaseReporter reporter, string partitionId)
         {
             // --- Each partition turns on one of the two access paths.
 
             ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
-            bool saved = mode.ArchitectGuiUnlocked;
+            bool saved = mode.BlueprintPossessed;
             try
             {
-                mode.ClearPermanentUnlock();
                 mode.ResetEffects();
                 if (partitionId == "hand-equipped")
                     mode.NotifyHandEquipped();
                 else
-                    mode.UnlockArchitectGuiPermanently();
+                    mode.NotifyBlueprintPossessed();
 
                 if (!mode.CanAccessArchitectGui)
                 {
@@ -49,28 +48,28 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             yield break;
         }
 
-        /// <summary>Calling unlock when it is already set keeps access.</summary>
+        /// <summary>Notifying possession when it is already set keeps access.</summary>
         [Boundary]
         [CaseTag("architect_B02")]
-        [Scenario("Unlocking an already unlocked player keeps access")]
+        [Scenario("Notifying Blueprint possession twice keeps access")]
         public IEnumerator test_unlock_when_already_unlocked(Player player, ITestCaseReporter reporter)
         {
-            // --- The second unlock is the edge. Access must stay on.
+            // --- The second notify is the edge. Access must stay on.
 
             ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
-            bool saved = mode.ArchitectGuiUnlocked;
+            bool saved = mode.BlueprintPossessed;
             try
             {
                 mode.ResetEffects();
-                mode.UnlockArchitectGuiPermanently();
-                mode.UnlockArchitectGuiPermanently();
+                mode.NotifyBlueprintPossessed();
+                mode.NotifyBlueprintPossessed();
                 if (!mode.CanAccessArchitectGui)
                 {
-                    reporter.Fail("architect_B02", "Second unlock removed access.");
+                    reporter.Fail("architect_B02", "Second possession notify removed access.");
                     yield break;
                 }
 
-                reporter.Pass("architect_B02", "Second unlock kept access.");
+                reporter.Pass("architect_B02", "Second possession notify kept access.");
             }
             finally
             {
@@ -80,19 +79,18 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             yield break;
         }
 
-        /// <summary>No hand and no unlock denies access.</summary>
+        /// <summary>No hand and no Blueprint denies access.</summary>
         [Negative]
         [CaseTag("architect_N03")]
-        [Scenario("No hand and no unlock denies Architect Mode")]
+        [Scenario("No hand and no Blueprint denies Architect Mode")]
         public IEnumerator test_access_denied(Player player, ITestCaseReporter reporter)
         {
             // --- Both paths are cleared before the check.
 
             ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
-            bool saved = mode.ArchitectGuiUnlocked;
+            bool saved = mode.BlueprintPossessed;
             try
             {
-                mode.ClearPermanentUnlock();
                 mode.ResetEffects();
                 if (mode.CanAccessArchitectGui)
                 {
@@ -148,28 +146,28 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             yield break;
         }
 
-        /// <summary>Clearing the unlock denies access, and a second clear stays denied.</summary>
+        /// <summary>Clearing possession denies access, and a second clear stays denied.</summary>
         [Other]
         [CaseTag("architect_O05")]
-        [Scenario("Clearing the unlock twice stays denied")]
+        [Scenario("Clearing Blueprint possession twice stays denied")]
         public IEnumerator test_clear_twice_stays_locked(Player player, ITestCaseReporter reporter)
         {
             // --- The first clear removes access. The second must not grant it.
 
             ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
-            bool saved = mode.ArchitectGuiUnlocked;
+            bool saved = mode.BlueprintPossessed;
             try
             {
                 mode.ResetEffects();
-                mode.UnlockArchitectGuiPermanently();
-                mode.ClearPermanentUnlock();
+                mode.NotifyBlueprintPossessed();
+                mode.ResetEffects();
                 if (mode.CanAccessArchitectGui)
                 {
                     reporter.Fail("architect_O05", "Clear did not remove access.");
                     yield break;
                 }
 
-                mode.ClearPermanentUnlock();
+                mode.ResetEffects();
                 if (mode.CanAccessArchitectGui)
                 {
                     reporter.Fail("architect_O05", "Second clear granted access.");
@@ -186,17 +184,15 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             yield break;
         }
 
-        /// <summary>Puts the permanent unlock and the hand flag back.</summary>
-        private static void Restore(Player player, bool savedUnlock)
+        /// <summary>Puts Blueprint possession and the hand flag back.</summary>
+        private static void Restore(Player player, bool savedPossession)
         {
-            // --- Hand is a per-frame flag. Unlock is saved with the player.
+            // --- Hand and Blueprint flags last one frame. Restore the possession bit the case saved.
 
             ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
             mode.ResetEffects();
-            if (savedUnlock)
-                mode.UnlockArchitectGuiPermanently();
-            else
-                mode.ClearPermanentUnlock();
+            if (savedPossession)
+                mode.NotifyBlueprintPossessed();
         }
     }
 }

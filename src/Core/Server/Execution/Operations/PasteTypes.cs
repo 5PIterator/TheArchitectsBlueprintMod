@@ -16,9 +16,7 @@ namespace TheArchitectsBlueprintMod.Core
         int arrowSpeed,
         float arrowMinSpeed,
         float arrowMaxSpeed,
-        bool restrictToRevealedTiles,
-        bool limitToPlayerReach,
-        int maxReachDistanceTiles)
+        bool restrictToRevealedTiles)
     {
         public bool RetryOnMissingItems { get; } = retryOnMissingItems;
         public bool RetryOnInvalidPlacement { get; } = retryOnInvalidPlacement;
@@ -28,8 +26,6 @@ namespace TheArchitectsBlueprintMod.Core
         public float ArrowMinSpeed { get; } = arrowMinSpeed;
         public float ArrowMaxSpeed { get; } = arrowMaxSpeed;
         public bool RestrictToRevealedTiles { get; } = restrictToRevealedTiles;
-        public bool LimitToPlayerReach { get; } = limitToPlayerReach;
-        public int MaxReachDistanceTiles { get; } = maxReachDistanceTiles;
 
         /// <summary>Reads local client ModConfig values for outbound paste requests.</summary>
         public static PasteClientHints FromClientConfig()
@@ -45,9 +41,7 @@ namespace TheArchitectsBlueprintMod.Core
                 client.Arrow.Speed,
                 client.Arrow.MinSpeed,
                 client.Arrow.MaxSpeed,
-                client.Safeguards.RestrictCopyAndPasteToRevealedTiles,
-                client.Safeguards.LimitCopyAndPasteToPlayerReach,
-                client.Safeguards.MaxReachDistanceTiles);
+                client.Safeguards.RestrictCopyAndPasteToRevealedTiles);
         }
     }
 
@@ -61,10 +55,10 @@ namespace TheArchitectsBlueprintMod.Core
         /// <summary>True when either reach or reveal policy can change without blueprint geometry changing.</summary>
         public bool NeedsDynamicRefresh => LimitToPlayerReach || RestrictToRevealedTiles;
 
-        /// <summary>Merges server safeguard gates with optional client hints and clamps reach to the host ceiling.</summary>
+        /// <summary>Merges server safeguard gates with optional client hints. Paste Reach stays a host limit.</summary>
         public static EffectiveSafeguardPolicy Resolve(PastingConfig server, in PasteClientHints hints)
         {
-            // --- Prefer client toggles when allowed; always clamp reach to the server cap.
+            // --- Prefer the client reveal toggle when allowed. Reach comes only from the server Paste Reach.
 
             ClientPasteLimitsConfig limits = server.Limits.Client;
             bool allowPrefs = limits.AllowClientSafeguardPreferences;
@@ -72,23 +66,18 @@ namespace TheArchitectsBlueprintMod.Core
             bool restrict = allowPrefs
                 ? hints.RestrictToRevealedTiles
                 : limits.RestrictCopyAndPasteToRevealedTiles;
-            bool reach = allowPrefs
-                ? hints.LimitToPlayerReach
-                : limits.LimitCopyAndPasteToPlayerReach;
-            int maxReach = allowPrefs
-                ? hints.MaxReachDistanceTiles
-                : limits.MaxReachDistanceTiles;
 
-            if (maxReach > limits.MaxReachDistanceTilesCap)
-                maxReach = limits.MaxReachDistanceTilesCap;
-            if (maxReach < 16)
-                maxReach = 16;
+            int pasteReach = server.Limits.PasteReach;
+            if (pasteReach < 0)
+                pasteReach = 0;
+            if (pasteReach > 99999)
+                pasteReach = 99999;
 
             return new EffectiveSafeguardPolicy
             {
                 RestrictToRevealedTiles = restrict,
-                LimitToPlayerReach = reach,
-                MaxReachDistanceTiles = maxReach,
+                LimitToPlayerReach = pasteReach > 0,
+                MaxReachDistanceTiles = pasteReach,
             };
         }
 

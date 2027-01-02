@@ -2,6 +2,16 @@
 
 Open GUI defects and chrome work, in priority order. Non-GUI tasks and paste defects live in [TODO.md](TODO.md). Planned work stays in [ROADMAP.md](ROADMAP.md).
 
+## Quick notes:
+    - Add strategy to CUT. whether to drop, void, reuse, plus defer to clear strategy.
+    - Change settings descriptions to be more uniform.
+
+- [ ] Clear pickaxe power — Clear currently instantly destroys any selected tile. Clear should instead use pickaxe power. The specific mechanics are to be determined.
+- [ ] Falling support — Falling blocks are too reliant on support that could come in a later layer. Add a behavior that stops placement without support, using similar behavior in Frame.
+- [ ] Execution Wand hell base — a pre-hardmode Underworld handle, not gated behind a boss. The other handles are locked: Wand of Frosting (Selection), Staff of Regrowth (Projection), Storm Spear (Inclusion)
+- [ ] Very large payloads — `payload_B21` covers clone and export of the 536×303 fixture. Move of a live projection at that size is still untested in a world
+- [ ] Multiplayer paste playtest — `paste-mp_P01` through `paste-mp_O05` are written. Dedicated server, host-and-play, and a remote client are not signed off
+
 ## Toolbox
 - [ ] The toolbox slot should evade the immediate player location so to not obscure the player.
 - [ ] Add indicator for whether the player is close enough to accept their items.

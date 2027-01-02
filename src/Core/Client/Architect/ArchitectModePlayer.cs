@@ -1,30 +1,27 @@
 using Terraria;
 using Terraria.GameInput;
 using Terraria.ModLoader;
-using Terraria.ModLoader.IO;
+using TheArchitectsBlueprintMod.UI.TmodGUI;
 
 namespace TheArchitectsBlueprintMod.Core.Architect
 {
     /// <summary>Tracks Architect Mode access and reapplies the Hand of Creation effects that access grants.</summary>
     public sealed class ArchitectModePlayer : ModPlayer
     {
-        /// <summary>Permanent unlock from using Architect's Blueprint.</summary>
-        public bool ArchitectGuiUnlocked { get; private set; }
+        /// <summary>Set each frame by <see cref="Content.Items.ArchitectsBlueprint"/> via <c>UpdateInventory</c>.</summary>
+        public bool BlueprintPossessed { get; private set; }
 
-        /// <summary>Set each frame by <see cref="Content.Items.ArchitectsHand"/> via <see cref="UpdateAccessory"/>.</summary>
+        /// <summary>Set each frame by <see cref="ArchitectsHand"/> via <see cref="UpdateAccessory"/>.</summary>
         public bool HandEquipped { get; private set; }
 
         /// <summary>Pixel lift of the Hand of Creation step stool, applied to every stool stat.</summary>
         internal const int StepStoolLift = 26;
 
-        /// <summary>True when the Hand is equipped or the Blueprint has been used.</summary>
-        public bool CanAccessArchitectGui => ArchitectGuiUnlocked || HandEquipped;
+        /// <summary>True when the Hand is equipped or Architect's Blueprint is carried.</summary>
+        public bool CanAccessArchitectGui => BlueprintPossessed || HandEquipped;
 
-        /// <summary>Marks Architect Mode as permanently unlocked for this character.</summary>
-        public void UnlockArchitectGuiPermanently() => ArchitectGuiUnlocked = true;
-
-        /// <summary>Clears the permanent Architect Mode unlock for this character (config panic button).</summary>
-        public void ClearPermanentUnlock() => ArchitectGuiUnlocked = false;
+        /// <summary>Marks Architect's Blueprint as carried for this frame.</summary>
+        internal void NotifyBlueprintPossessed() => BlueprintPossessed = true;
 
         /// <summary>Called from Architect's Hand while the accessory is equipped.</summary>
         internal void NotifyHandEquipped() => HandEquipped = true;
@@ -35,13 +32,21 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         /// <summary>Previous frame's hotbar keys, so each press activates one Architect toolbar slot.</summary>
         private readonly bool[] _hotbarWasDown = new bool[10];
 
+        /// <summary>Previous frame's hotbar-cycle keys, so each press moves the toolbar once.</summary>
+        private bool _hotbarPlusWasDown;
+
+        /// <summary>Previous frame's hotbar-cycle keys, so each press moves the toolbar once.</summary>
+        private bool _hotbarMinusWasDown;
+
         /// <summary>Hotbar index frozen while Architect Mode owns the number keys.</summary>
         private int _frozenSelectedItem;
 
         /// <summary>Previous frame's Architect session ownership, used to pin the hotbar when the session opens.</summary>
         private bool _wasSessionOwningHotbar;
 
-        /// <summary>Reapplies the Hand of Creation effects while the Hand is worn or the Blueprint has been used.</summary>
+        public override void PreUpdate() => HoldSelectedItem();
+
+        /// <summary>Reapplies the Hand of Creation effects while the Hand is worn or Architect's Blueprint is carried.</summary>
         public override void UpdateEquips()
         {
             // --- Set the same flags the Hand of Creation sets, and let vanilla turn them into numbers.
@@ -66,9 +71,12 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                 Player.portableStoolInfo.SetStats(StepStoolLift, StepStoolLift, StepStoolLift);
         }
 
-        public override void ResetEffects() => HandEquipped = false;
-
-        public override void PreUpdate() => HoldSelectedItem();
+        public override void ResetEffects()
+        {
+            // --- Hand and Blueprint flags last one frame. The next accessory and inventory update set them again.
+            HandEquipped = false;
+            BlueprintPossessed = false;
+        }
 
         public override void PostUpdate() => HoldSelectedItem();
 
@@ -126,6 +134,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
             // Number keys select Architect toolbar slots instead of the inventory hotbar.
             RouteHotbarToToolbar(architect, triggersSet);
+            RouteCycleToToolbar(architect, triggersSet);
         }
 
         /// <summary>Maps rising hotbar presses to toolbar slots, then clears the hotbar triggers.</summary>
@@ -167,6 +176,40 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             triggersSet.Hotbar10 = false;
         }
 
+        /// <summary>Sends scroll wheel and hotbar-cycle keys to the Architect toolbar.</summary>
+        private void RouteCycleToToolbar(ArchitectSystem architect, TriggersSet triggersSet)
+        {
+            // --- Convert vanilla hotbar cycle input into a toolbar step, then consume it.
+
+            bool plusDown = triggersSet.HotbarPlus;
+            bool minusDown = triggersSet.HotbarMinus;
+            int offset = 0;
+            if (plusDown && !_hotbarPlusWasDown)
+                offset++;
+            if (minusDown && !_hotbarMinusWasDown)
+                offset--;
+
+            _hotbarPlusWasDown = plusDown;
+            _hotbarMinusWasDown = minusDown;
+
+            if (!Main.inFancyUI && !Main.ingameOptionsWindow)
+                offset += PlayerInput.ScrollWheelDelta / -120;
+
+            triggersSet.HotbarPlus = false;
+            triggersSet.HotbarMinus = false;
+
+            // An open TmodGUI window keeps the wheel for its own lists.
+            if (TmodGUI.IsOpen)
+                return;
+
+            if (offset == 0)
+                return;
+
+            architect.CycleToolbarTool(offset);
+            PlayerInput.ScrollWheelDelta = 0;
+            PlayerInput.LockVanillaMouseScroll(nameof(ArchitectModePlayer));
+        }
+
         /// <summary>Clears hotbar edge memory so a held key does not fire when Architect Mode reopens.</summary>
         private void ClearHotbarEdgeState()
         {
@@ -174,18 +217,9 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
             for (int i = 0; i < _hotbarWasDown.Length; i++)
                 _hotbarWasDown[i] = false;
-        }
 
-        public override void SaveData(TagCompound tag) => tag["architectGuiUnlocked"] = ArchitectGuiUnlocked;
-
-        public override void LoadData(TagCompound tag)
-        {
-            // --- Prefer the current key; fall back to the legacy blueprint unlock flag.
-
-            if (tag.ContainsKey("architectGuiUnlocked"))
-                ArchitectGuiUnlocked = tag.GetBool("architectGuiUnlocked");
-            else if (tag.ContainsKey("blueprintGuiUnlocked"))
-                ArchitectGuiUnlocked = tag.GetBool("blueprintGuiUnlocked");
+            _hotbarPlusWasDown = false;
+            _hotbarMinusWasDown = false;
         }
     }
 }

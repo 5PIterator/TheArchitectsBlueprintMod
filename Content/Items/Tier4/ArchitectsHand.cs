@@ -12,7 +12,7 @@ namespace TheArchitectsBlueprintMod.Content.Items
 	{
 		public override void SetStaticDefaults()
 		{
-			// --- Shimmer upgrades the Hand into the permanent Architect Mode unlock.
+			// --- Shimmer upgrades the Hand into Architect's Blueprint.
 			ItemID.Sets.ShimmerTransformToItem[Type] = ModContent.ItemType<ArchitectsBlueprint>();
 		}
 

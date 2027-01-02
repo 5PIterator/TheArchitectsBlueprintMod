@@ -301,9 +301,7 @@ namespace TheArchitectsBlueprintMod.Core.Server
                     request.ArrowSpeed,
                     request.ArrowMinSpeed,
                     request.ArrowMaxSpeed,
-                    request.RestrictToRevealedTiles,
-                    request.LimitToPlayerReach,
-                    request.MaxReachDistanceTiles);
+                    request.RestrictToRevealedTiles);
                 var policy = EffectivePastePolicy.Resolve(config, hints);
                 var safeguards = EffectiveSafeguardPolicy.Resolve(config, hints);
                 var pastingSystem = ModContent.GetInstance<PastingSystem>();

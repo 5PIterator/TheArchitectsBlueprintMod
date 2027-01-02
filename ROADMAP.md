@@ -45,6 +45,8 @@ Architect's Hand, Architect's Blueprint, and Architect Mode are in the build. Th
 
 ### 0.3.1 — Browser UX, mana, paste quality
 
+- Architect's Blueprint grants Architect Mode while carried in inventory or an open Void Bag. Architect Mode opens on COPY, and scroll plus hotbar-cycle input go to the toolbar.
+- Paste Reach is one host Global Limit: default 5000 tiles, 0–99999, and 0 means no limit. Clients cannot change it.
 - Action color palette: COPY is sapphire; SET is obsidian; RESET is amethyst.
 - Unified browser ABCFKNQXAD: Active, Local, reserved Remote, and Manifest tabs, with the selected projection always visible
 - Improve the remaining browser UX: selected/previewed/applied overhaul; an export target picker; export still always uses the selected projection

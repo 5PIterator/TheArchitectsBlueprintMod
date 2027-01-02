@@ -88,18 +88,11 @@ namespace TheArchitectsBlueprintMod.Config
         public int NearbyRadiusTiles = 48;
     }
 
-    /// <summary>Client copy/paste safeguard preferences honored when the server allows them.</summary>
+    /// <summary>Client copy/paste map-exploration preference honored when the server allows it.</summary>
     public sealed class BlueprintSafeguardPreference
     {
         [DefaultValue(true)]
         public bool RestrictCopyAndPasteToRevealedTiles = true;
-
-        [DefaultValue(true)]
-        public bool LimitCopyAndPasteToPlayerReach = true;
-
-        [DefaultValue(200)]
-        [Range(16, 5000)]
-        public int MaxReachDistanceTiles = 200;
     }
 
     /// <summary>Client-side paste preferences carried with each paste request. Server policy decides which are honored.</summary>

@@ -2,42 +2,42 @@
   "version": 1,
   "cases": {
     "src/tests/client/architect/test_architect_access.cs::TestArchitectAccess::test_access_allowed": {
-      "title": "Hand or a permanent unlock allows Architect Mode",
+      "title": "Hand or carried Architect's Blueprint allows Architect Mode",
       "summary": "",
-      "expected": "Pass. Hand or a permanent unlock allows Architect Mode",
+      "expected": "Pass. Hand or carried Architect's Blueprint allows Architect Mode",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "Hand or a permanent unlock allows Architect Mode"
+        "Hand or carried Architect's Blueprint allows Architect Mode"
       ],
       "fixtures": [],
       "severity": "Medium",
       "priority": "Medium"
     },
     "src/tests/client/architect/test_architect_access.cs::TestArchitectAccess::test_unlock_when_already_unlocked": {
-      "title": "Unlocking an already unlocked player keeps access",
+      "title": "Notifying Blueprint possession twice keeps access",
       "summary": "",
-      "expected": "Pass. Unlocking an already unlocked player keeps access",
+      "expected": "Pass. Notifying Blueprint possession twice keeps access",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "Unlocking an already unlocked player keeps access"
+        "Notifying Blueprint possession twice keeps access"
       ],
       "fixtures": [],
       "severity": "Medium",
       "priority": "Medium"
     },
     "src/tests/client/architect/test_architect_access.cs::TestArchitectAccess::test_access_denied": {
-      "title": "No hand and no unlock denies Architect Mode",
+      "title": "No hand and no Blueprint denies Architect Mode",
       "summary": "",
-      "expected": "Pass. No hand and no unlock denies Architect Mode",
+      "expected": "Pass. No hand and no Blueprint denies Architect Mode",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "No hand and no unlock denies Architect Mode"
+        "No hand and no Blueprint denies Architect Mode"
       ],
       "fixtures": [],
       "severity": "Medium",
@@ -58,14 +58,14 @@
       "priority": "Medium"
     },
     "src/tests/client/architect/test_architect_access.cs::TestArchitectAccess::test_clear_twice_stays_locked": {
-      "title": "Clearing the unlock twice stays denied",
+      "title": "Clearing Blueprint possession twice stays denied",
       "summary": "",
-      "expected": "Pass. Clearing the unlock twice stays denied",
+      "expected": "Pass. Clearing Blueprint possession twice stays denied",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "Clearing the unlock twice stays denied"
+        "Clearing Blueprint possession twice stays denied"
       ],
       "fixtures": [],
       "severity": "Medium",
@@ -1354,7 +1354,7 @@
       ],
       "steps": [
         "Clear sources and toggles",
-        "Apply Hand or permanent unlock",
+        "Apply Hand or carried Blueprint",
         "UpdateEquips",
         "Assert flags and unchanged tile range"
       ],
@@ -1370,7 +1370,7 @@
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "Enable Hand and permanent unlock",
+        "Enable Hand and carried Blueprint",
         "UpdateEquips",
         "Assert each flag once and unchanged tile range"
       ],
@@ -1429,14 +1429,14 @@
       "priority": "Medium"
     },
     "src/tests/client/architect/test_hand_of_creation.cs::TestHandOfCreation::test_update_equips_twice_keeps_flags": {
-      "title": "Second UpdateEquips with permanent unlock keeps Hand of Creation flags",
+      "title": "Second UpdateEquips with Blueprint possession keeps Hand of Creation flags",
       "summary": "",
-      "expected": "Pass. Second UpdateEquips with permanent unlock keeps Hand of Creation flags",
+      "expected": "Pass. Second UpdateEquips with Blueprint possession keeps Hand of Creation flags",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "Unlock permanently",
+        "Notify Blueprint possession",
         "UpdateEquips",
         "UpdateEquips again",
         "Assert flags and tile range unchanged"

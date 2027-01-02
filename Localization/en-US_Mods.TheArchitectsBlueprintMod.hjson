@@ -72,11 +72,6 @@ UI: {
 		Header: Architect Mode
 		EntryOpen: Architect Mode
 		EntryClose: Close Architect Mode
-		UnlockChat: Architect's Blueprint permanently unlocks Architect Mode and the Hand of Creation's building effects.
-		PanicNeedsWorld: Enter a world before clearing permanent Architect Mode unlock.
-		PanicCleared: Permanent Architect Mode unlock cleared for this character.
-		PanicAlreadyCleared: This character did not have a permanent Architect Mode unlock.
-
 		Toolbar: {
 			Pin: Pin selection (PIN/SET)
 			Set: Edit selection (PIN/SET)
@@ -205,7 +200,8 @@ Items: {
 		DisplayName: Architect's Blueprint
 		Tooltip:
 			'''
-			[c/FFDC78:Makes the following effects permanent:]
+			[c/FFDC78:Works while carried in inventory or an open Void Bag.]
+			[c/FFDC78:Enables Architect Mode.]
 			[c/FFDC78:Increases tile and wall placement speed.]
 			Increases placement and tool reach.
 			Increases mining speed by 25%.
@@ -552,9 +548,10 @@ Configs: {
 			Label: Safeguards
 			Tooltip:
 				'''
-				Local copy/paste reach and map-exploration limits.
-				Honored when Paste policy → Client limits → Allow client safeguard preferences is on; otherwise the host defaults apply.
+				Local copy/paste map-exploration limit.
+				Honored when Paste policy → Client limits → Allow client safeguard preferences is on; otherwise the host default applies.
 				Out-of-world tiles are always blocked. Reveal checks use your explored map (strongest in single-player / listen-server).
+				Paste Reach is a host Global Limit and cannot be changed here.
 				'''
 
 			RestrictCopyAndPasteToRevealedTiles: {
@@ -563,24 +560,6 @@ Configs: {
 					'''
 					When enabled (default), copy and paste fail if any included cell is on an unexplored map tile.
 					Client preference; host may override via Paste policy client limits.
-					'''
-			}
-
-			LimitCopyAndPasteToPlayerReach: {
-				Label: Limit to player reach
-				Tooltip:
-					'''
-					When enabled (default), copy and paste fail if any included cell is farther than Max reach distance from the player.
-					Client preference; host may override and always clamps reach to Max reach distance cap.
-					'''
-			}
-
-			MaxReachDistanceTiles: {
-				Label: Max reach distance (tiles)
-				Tooltip:
-					'''
-					Chebyshev tile distance from the player center when player reach limit is enabled.
-					Default 200. Clamped by the host Max reach distance cap (default 5000).
 					'''
 			}
 		}
@@ -670,6 +649,15 @@ Configs: {
 			Label: Global limits
 			Tooltip: Global caps enforced for all paste phases and operations. Server / host owned in multiplayer.
 
+			PasteReach: {
+				Label: Paste Reach
+				Tooltip:
+					'''
+					Chebyshev tile distance from the player center for copy and paste.
+					Default 5000. 0 means no limit. Range 0–99999. Server / host. Clients cannot change this.
+					'''
+			}
+
 			Client: {
 				Label: Client limits
 				Tooltip: Per-client caps and safeguard gates enforced on paste requests and during server validation. Server / host owned.
@@ -698,8 +686,9 @@ Configs: {
 					Label: Allow client safeguard preferences
 					Tooltip:
 						'''
-						When enabled (default), each client's Safeguards prefs (reach / reveal) are honored and clamped by Max reach distance cap.
-						When disabled, the host defaults below are used for every player.
+						When enabled (default), each client's Safeguards reveal preference is honored.
+						When disabled, the host default below is used for every player.
+						Paste Reach is always the host Global Limit.
 						Server / host only in multiplayer.
 						'''
 				}
@@ -712,25 +701,6 @@ Configs: {
 						When enabled (default), copy and paste fail on unexplored map tiles.
 						Reveal checks use each player's explored map (strongest in single-player / listen-server).
 						'''
-				}
-
-				LimitCopyAndPasteToPlayerReach: {
-					Label: Limit to player reach (host default)
-					Tooltip:
-						'''
-						Host default when Allow client safeguard preferences is off.
-						When enabled (default), copy and paste fail beyond Max reach distance.
-						'''
-				}
-
-				MaxReachDistanceTiles: {
-					Label: Max reach distance (host default)
-					Tooltip: Chebyshev tile distance used when host safeguard defaults apply. Default 200. Still clamped by Max reach distance cap.
-				}
-
-				MaxReachDistanceTilesCap: {
-					Label: Max reach distance cap
-					Tooltip: Absolute ceiling for any client's Max reach distance preference. Server / host. Default 5000.
 				}
 			}
 
@@ -1116,25 +1086,6 @@ Configs: {
 		}
 	}
 
-	ArchitectModeConfig: {
-		DisplayName: Architect Mode
-		Tooltip:
-			'''
-			Client utilities for Architect Mode.
-			Use the panic toggle if you unlocked the unstable Mode by mistake.
-			'''
-		Headers.Panic: Panic
-
-		ClearPermanentArchitectModeUnlock: {
-			Label: Clear permanent Architect Mode unlock
-			Tooltip:
-				'''
-				One-shot action. Save this config while in a world to remove the permanent unlock from the current character.
-				Closes Architect Mode if it is open. Architect's Hand still grants temporary access while equipped.
-				'''
-		}
-	}
-
 	TileMappingConfig: {
 		DisplayName: Tile Mapping
 		Tooltip:
@@ -1487,6 +1438,11 @@ Configs: {
 	GlobalLimitsConfig: {
 		Tooltip: Global paste caps grouped by client vs server enforcement. Server / host.
 
+		PasteReach: {
+			Label: Paste Reach
+			Tooltip: Chebyshev tile distance from the player for copy and paste. Default 5000. 0 means no limit. Range 0–99999.
+		}
+
 		Client: {
 			Label: Client
 			Tooltip: Per-client caps and safeguard gates enforced on requests and validation.
@@ -1523,27 +1479,12 @@ Configs: {
 
 		AllowClientSafeguardPreferences: {
 			Label: Allow client safeguard preferences
-			Tooltip: When enabled (default), honor each client's Safeguards prefs clamped by Max reach distance cap.
+			Tooltip: When enabled (default), honor each client's Safeguards reveal preference.
 		}
 
 		RestrictCopyAndPasteToRevealedTiles: {
 			Label: Require explored map tiles
 			Tooltip: Host default when client safeguard prefs are disallowed. Default on.
-		}
-
-		LimitCopyAndPasteToPlayerReach: {
-			Label: Limit to player reach
-			Tooltip: Host default when client safeguard prefs are disallowed. Default on.
-		}
-
-		MaxReachDistanceTiles: {
-			Label: Max reach distance
-			Tooltip: Host default reach distance in tiles. Default 200.
-		}
-
-		MaxReachDistanceTilesCap: {
-			Label: Max reach distance cap
-			Tooltip: Absolute ceiling for client Max reach distance. Default 5000.
 		}
 	}
 
@@ -1942,21 +1883,11 @@ Configs: {
 	}
 
 	BlueprintSafeguardPreference: {
-		Tooltip: Client copy/paste reach and map-exploration prefs. Honored when the host allows safeguard preferences.
+		Tooltip: Client copy/paste map-exploration pref. Honored when the host allows safeguard preferences.
 
 		RestrictCopyAndPasteToRevealedTiles: {
 			Label: Require explored map tiles
 			Tooltip: When enabled (default), copy and paste fail on unexplored map tiles.
-		}
-
-		LimitCopyAndPasteToPlayerReach: {
-			Label: Limit to player reach
-			Tooltip: When enabled (default), copy and paste fail beyond Max reach distance.
-		}
-
-		MaxReachDistanceTiles: {
-			Label: Max reach distance
-			Tooltip: Chebyshev tile distance from the player. Default 200. Clamped by the host cap.
 		}
 	}
 

@@ -1,13 +1,13 @@
 {
   "version": 2,
-  "dgSpecHash": "A/JTSl02K48=",
+  "dgSpecHash": "d8yKW3MrE4A=",
   "success": true,
-  "projectFilePath": "R:\\Documents\\My Games\\Terraria\\tModLoader\\ModSources\\TheArchitectsBlueprintMod\\TheArchitectsBlueprintMod.csproj",
+  "projectFilePath": "r:\\Documents\\My Games\\Terraria\\tModLoader\\ModSources\\TheArchitectsBlueprintMod\\TheArchitectsBlueprintMod.csproj",
   "expectedPackageFiles": [
-    "C:\\Users\\theiterator\\AppData\\Local\\Temp\\cursor-sandbox-cache\\046a8636a0b31a5550e3766076186071\\nuget\\newtonsoft.json\\13.0.3\\newtonsoft.json.13.0.3.nupkg.sha512",
-    "C:\\Users\\theiterator\\AppData\\Local\\Temp\\cursor-sandbox-cache\\046a8636a0b31a5550e3766076186071\\nuget\\microsoft.netcore.app.ref\\8.0.34\\microsoft.netcore.app.ref.8.0.34.nupkg.sha512",
-    "C:\\Users\\theiterator\\AppData\\Local\\Temp\\cursor-sandbox-cache\\046a8636a0b31a5550e3766076186071\\nuget\\microsoft.windowsdesktop.app.ref\\8.0.34\\microsoft.windowsdesktop.app.ref.8.0.34.nupkg.sha512",
-    "C:\\Users\\theiterator\\AppData\\Local\\Temp\\cursor-sandbox-cache\\046a8636a0b31a5550e3766076186071\\nuget\\microsoft.aspnetcore.app.ref\\8.0.34\\microsoft.aspnetcore.app.ref.8.0.34.nupkg.sha512"
+    "C:\\Users\\theiterator\\AppData\\Local\\Temp\\cursor-sandbox-cache\\3c93a1e2b7580a584dacec5185228dc3\\nuget\\newtonsoft.json\\13.0.3\\newtonsoft.json.13.0.3.nupkg.sha512",
+    "C:\\Users\\theiterator\\AppData\\Local\\Temp\\cursor-sandbox-cache\\3c93a1e2b7580a584dacec5185228dc3\\nuget\\microsoft.netcore.app.ref\\8.0.34\\microsoft.netcore.app.ref.8.0.34.nupkg.sha512",
+    "C:\\Users\\theiterator\\AppData\\Local\\Temp\\cursor-sandbox-cache\\3c93a1e2b7580a584dacec5185228dc3\\nuget\\microsoft.windowsdesktop.app.ref\\8.0.34\\microsoft.windowsdesktop.app.ref.8.0.34.nupkg.sha512",
+    "C:\\Users\\theiterator\\AppData\\Local\\Temp\\cursor-sandbox-cache\\3c93a1e2b7580a584dacec5185228dc3\\nuget\\microsoft.aspnetcore.app.ref\\8.0.34\\microsoft.aspnetcore.app.ref.8.0.34.nupkg.sha512"
   ],
   "logs": []
 }

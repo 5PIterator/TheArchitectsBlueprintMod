@@ -16,14 +16,14 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
         [Positive]
         [CaseTag("architect_P06")]
         [TestPartition("hand-equipped")]
-        [TestPartition("permanent-unlock")]
+        [TestPartition("blueprint-possessed")]
         [Scenario("Hand or Blueprint grants Hand of Creation effects")]
         public IEnumerator test_effects_granted(Player player, ITestCaseReporter reporter, string partitionId)
         {
             // --- One source, both toggles on. Flags set. Static reach unchanged.
 
             ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
-            bool savedUnlock = mode.ArchitectGuiUnlocked;
+            bool savedUnlock = mode.BlueprintPossessed;
             int savedReach = Toggle(player, reach: true);
             int savedMagnet = Toggle(player, reach: false);
             int savedRangeX = Player.tileRangeX;
@@ -31,7 +31,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             try
             {
                 // Start from neither source and both switches on.
-                mode.ClearPermanentUnlock();
                 mode.ResetEffects();
                 ClearBenefits(player);
                 SetToggle(player, reach: true, state: 0);
@@ -39,14 +38,14 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
                 if (partitionId == "hand-equipped")
                     mode.NotifyHandEquipped();
                 else
-                    mode.UnlockArchitectGuiPermanently();
+                    mode.NotifyBlueprintPossessed();
 
                 mode.UpdateEquips();
 
                 // The unlock partition must not pretend the accessory is worn.
-                if (partitionId == "permanent-unlock" && mode.HandEquipped)
+                if (partitionId == "blueprint-possessed" && mode.HandEquipped)
                 {
-                    reporter.Fail($"architect_P06[{partitionId}]", "Permanent unlock left the Hand equipped.");
+                    reporter.Fail($"architect_P06[{partitionId}]", "Blueprint possession left the Hand equipped.");
                     yield break;
                 }
 
@@ -82,7 +81,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             // --- Apply twice with both sources. Bool flags stay on and static reach stays put.
 
             ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
-            bool savedUnlock = mode.ArchitectGuiUnlocked;
+            bool savedUnlock = mode.BlueprintPossessed;
             int savedReach = Toggle(player, reach: true);
             int savedMagnet = Toggle(player, reach: false);
             int savedRangeX = Player.tileRangeX;
@@ -93,7 +92,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
                 ClearBenefits(player);
                 SetToggle(player, reach: true, state: 0);
                 SetToggle(player, reach: false, state: 0);
-                mode.UnlockArchitectGuiPermanently();
+                mode.NotifyBlueprintPossessed();
                 mode.NotifyHandEquipped();
 
                 // A second pass would accumulate if the hook added to tile range itself.
@@ -134,7 +133,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             // --- Pre-set the switched-off flag, then confirm UpdateEquips left it on.
 
             ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
-            bool savedUnlock = mode.ArchitectGuiUnlocked;
+            bool savedUnlock = mode.BlueprintPossessed;
             int savedReach = Toggle(player, reach: true);
             int savedMagnet = Toggle(player, reach: false);
             int savedRangeX = Player.tileRangeX;
@@ -142,7 +141,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             bool reachPartition = partitionId == "reach";
             try
             {
-                mode.ClearPermanentUnlock();
                 mode.ResetEffects();
                 ClearBenefits(player);
                 mode.NotifyHandEquipped();
@@ -189,14 +187,13 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             // --- Clear both sources and the flags, then confirm the hook does not turn them back on.
 
             ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
-            bool savedUnlock = mode.ArchitectGuiUnlocked;
+            bool savedUnlock = mode.BlueprintPossessed;
             int savedReach = Toggle(player, reach: true);
             int savedMagnet = Toggle(player, reach: false);
             int savedRangeX = Player.tileRangeX;
             int savedRangeY = Player.tileRangeY;
             try
             {
-                mode.ClearPermanentUnlock();
                 mode.ResetEffects();
                 ClearBenefits(player);
                 SetToggle(player, reach: true, state: 0);
@@ -268,7 +265,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             // --- Hand equipped, one switch off. That flag stays clear and the rest turn on.
 
             ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
-            bool savedUnlock = mode.ArchitectGuiUnlocked;
+            bool savedUnlock = mode.BlueprintPossessed;
             int savedReach = Toggle(player, reach: true);
             int savedMagnet = Toggle(player, reach: false);
             int savedRangeX = Player.tileRangeX;
@@ -276,7 +273,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             bool reachOff = partitionId == "reach";
             try
             {
-                mode.ClearPermanentUnlock();
                 mode.ResetEffects();
                 ClearBenefits(player);
                 mode.NotifyHandEquipped();
@@ -302,28 +298,27 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             yield break;
         }
 
-        /// <summary>A second UpdateEquips with permanent unlock leaves the flags unchanged.</summary>
+        /// <summary>A second UpdateEquips with Blueprint possession leaves the flags unchanged.</summary>
         [Other]
         [CaseTag("architect_O23")]
-        [Scenario("Second UpdateEquips with permanent unlock keeps Hand of Creation flags")]
+        [Scenario("Second UpdateEquips with Blueprint possession keeps Hand of Creation flags")]
         public IEnumerator test_update_equips_twice_keeps_flags(Player player, ITestCaseReporter reporter)
         {
             // --- Idempotent apply: the second call must not clear or double-change flags.
 
             ArchitectModePlayer mode = player.GetModPlayer<ArchitectModePlayer>();
-            bool savedUnlock = mode.ArchitectGuiUnlocked;
+            bool savedUnlock = mode.BlueprintPossessed;
             int savedReach = Toggle(player, reach: true);
             int savedMagnet = Toggle(player, reach: false);
             int savedRangeX = Player.tileRangeX;
             int savedRangeY = Player.tileRangeY;
             try
             {
-                mode.ClearPermanentUnlock();
                 mode.ResetEffects();
                 ClearBenefits(player);
                 SetToggle(player, reach: true, state: 0);
                 SetToggle(player, reach: false, state: 0);
-                mode.UnlockArchitectGuiPermanently();
+                mode.NotifyBlueprintPossessed();
                 mode.UpdateEquips();
                 string? first = Mismatch(player, reach: true, magnet: true);
                 if (first is not null)
@@ -430,9 +425,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             Player.tileRangeX = savedRangeX;
             Player.tileRangeY = savedRangeY;
             if (savedUnlock)
-                mode.UnlockArchitectGuiPermanently();
-            else
-                mode.ClearPermanentUnlock();
+                mode.NotifyBlueprintPossessed();
         }
     }
 }

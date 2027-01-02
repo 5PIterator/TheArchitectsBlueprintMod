@@ -120,7 +120,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         public bool Active { get; private set; }
 
         /// <summary>Toolbar-selected tool action for world/map gestures.</summary>
-        public ToolAction SelectedAction { get; set; } = ToolAction.PIN;
+        public ToolAction SelectedAction { get; set; } = ToolAction.COPY;
 
         /// <summary>Suppresses the first click after opening, matching Camera Mode.</summary>
         public bool JustActivated { get; private set; }
@@ -286,6 +286,8 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
                 Active = true;
                 JustActivated = true;
+                SelectedAction = ToolAction.COPY;
+                ResetToolbarPairMemory();
                 _uiPrevLeftDown = true;
                 SoundEngine.PlaySound(SoundID.MenuOpen);
                 return;
@@ -348,7 +350,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             if (Active)
             {
                 Player player = Main.LocalPlayer;
-                if (player is not { active: true } || player.dead)
+                if (player is not { active: true } || player.dead || !CanOpen(player))
                 {
                     _uiPrevLeftDown = Main.mouseLeft;
                     Toggle(false);
@@ -559,7 +561,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
             Active = false;
             JustActivated = false;
-            SelectedAction = ToolAction.PIN;
+            SelectedAction = ToolAction.COPY;
             _pinSetIsSet = false;
             _inclusionIsExclude = false;
             ResetSessionState();
@@ -791,6 +793,41 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                 return;
 
             ActivateToolbarButton(index);
+        }
+
+        /// <summary>Moves the toolbar tool selection by <paramref name="offset"/> slots.</summary>
+        internal void CycleToolbarTool(int offset)
+        {
+            // --- Wrap across COPY, PASTE, RESET, PIN/SET, and INCLUDE/EXCLUDE. Utility slots stay click-only.
+
+            if (!Active || JustActivated || Main.inFancyUI || offset == 0)
+                return;
+
+            const int toolCount = 5;
+            int current = SelectedAction switch
+            {
+                ToolAction.COPY => ToolbarCopy,
+                ToolAction.PASTE => ToolbarPaste,
+                ToolAction.RESET => ToolbarReset,
+                ToolAction.PIN or ToolAction.SET => ToolbarPinSet,
+                ToolAction.INCLUDE or ToolAction.EXCLUDE => ToolbarIncludeExclude,
+                _ => ToolbarCopy
+            };
+            int next = current + offset;
+            next %= toolCount;
+            if (next < 0)
+                next += toolCount;
+
+            // Pair slots restore the stored side. Direct tools write SelectedAction.
+            SelectedAction = next switch
+            {
+                ToolbarPaste => ToolAction.PASTE,
+                ToolbarReset => ToolAction.RESET,
+                ToolbarPinSet => _pinSetIsSet ? ToolAction.SET : ToolAction.PIN,
+                ToolbarIncludeExclude => _inclusionIsExclude ? ToolAction.EXCLUDE : ToolAction.INCLUDE,
+                _ => ToolAction.COPY
+            };
+            SoundEngine.PlaySound(SoundID.MenuTick);
         }
 
         private void ActivateToolbarButton(int index)

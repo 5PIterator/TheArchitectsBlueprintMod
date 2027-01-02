@@ -31,7 +31,7 @@ ChamberOrigin → RequireMultiplayerClient
 
 | Fixture | Purpose | Prerequisites | Side effects / teardown |
 |---------|---------|---------------|-------------------------|
-| `DefaultPaste` | Pins all paste ModConfigs (reach/map limits off; no place retries; PlayerOperationLimit=1) | MP client | restores prior ModConfigs |
+| `DefaultPaste` | Pins all paste ModConfigs (Paste Reach 0, map limit off; no place retries; PlayerOperationLimit=1) | MP client | restores prior ModConfigs |
 | `RetryOnMissing` | Same as DefaultPaste + `RetryOnMissingItems=true` | MP client | restores prior ModConfigs |
 | `ChamberStack` | Source, target, and chest chambers; player on the bottom platform | ChamberOrigin | teleport restore + tile restore |
 | `AuthorityWorldPrepared` | Auth place/clear stone cells | MP client + chamber | RequestCleanup |

@@ -37,7 +37,7 @@ ChamberOrigin → DefaultPaste (PasteConfigFixture)
 
 | Fixture | Purpose | Prerequisites | Side effects / teardown |
 |---------|---------|---------------|-------------------------|
-| `DefaultPaste` | Pins all ClientPasteConfig + PastingConfig (reach/map safeguards off; no place retries) | ChamberOrigin | restores prior ModConfigs |
+| `DefaultPaste` | Pins all ClientPasteConfig + PastingConfig (Paste Reach 0, map safeguard off; no place retries) | ChamberOrigin | restores prior ModConfigs |
 | `ChamberStack` in range | Source and target 1×1 chambers, bottom platform, player on that platform; apply clears subject tiles, walls, and frames | ChamberOrigin | teleport restore + tile restore |
 | `ChamberStack` out of range | Same chambers; player more than the reach inflate below the platform | ChamberOrigin | teleport restore + tile restore |
 | `Payload chamber` | Subject the size of the payload, bottom platform, player on that platform | ChamberOrigin + payload area | teleport restore + tile restore |

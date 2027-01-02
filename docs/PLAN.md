@@ -56,7 +56,7 @@ Source of truth: `src/UI/Style/Palette.cs`.
 - **Tier 2:** `SelectionWand`, `InclusionWand`, `ProjectionWand`, `ExecutionWand`, `BlueprintCore` (crafting ingredient)
 - **Tier 3:** `ArchitectsStencil`, `DebugStick`
 - **Tier 4:** `ArchitectsHand` (accessory; temporary Architect Mode access while equipped)
-- **Tier 5:** `ArchitectsBlueprint` (consumable; permanent Architect Mode unlock)
+- **Tier 5:** `ArchitectsBlueprint` (carried item; Architect Mode while in inventory or an open Void Bag)
 
 ### PIN STICK — PIN
 
@@ -124,15 +124,15 @@ Source of truth: `src/UI/Style/Palette.cs`.
 ### ARCHITECT'S HAND / ARCHITECT'S BLUEPRINT
 
 - **Hand:** Accessory. While equipped, the player can open Architect Mode and gains the Hand of Creation's reach, tile and wall placement speed, auto-paint, mining speed, item pickup range, and step stool. Reach, item pickup, and the step stool toggle in Architect Settings. Auto-paint uses the vanilla paint button. Crafted at a Hellforge from the Stencil, Hand of Creation, wood, and Aetherium Blocks. Shimmer transforms it into Architect's Blueprint.
-- **Blueprint:** Consumable obtained by shimmering Architect's Hand. Using it permanently unlocks Architect Mode and those same effects.
+- **Blueprint:** Obtained by shimmering Architect's Hand. While it is in inventory or an open Void Bag, the player can open Architect Mode and gains those same effects.
 
 ## Architect Mode
 
 Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Architect/`): equip-page tab, a session that hides the HUD without closing it, dedicated toolbar, fullscreen-map interaction, TmodGUI hosting, overlays, toolbox, and action wheel. Held sticks/wands do not fire while the session is open.
 
-**Entry:** Equip-page tab (inventory open) or the Toggle Architect Mode key (default F5) when `ArchitectModePlayer.CanAccessArchitectGui` is true (Hand equipped or Blueprint unlock). The session stops the interface walk, so the inventory, fancy UI, and modded UI stay open in state and are only hidden. F5 closes Camera Mode and opens Architect Mode; the camera key closes Architect Mode so Camera Mode can open on that draw. Esc or the inventory key leaves the session and does not collapse the inventory. The same keybind also exits. The tab hides itself while the session is open.
+**Entry:** Equip-page tab (inventory open) or the Toggle Architect Mode key (default F5) when `ArchitectModePlayer.CanAccessArchitectGui` is true (Hand equipped or Architect's Blueprint carried). The session stops the interface walk, so the inventory, fancy UI, and modded UI stay open in state and are only hidden. F5 closes Camera Mode and opens Architect Mode; the camera key closes Architect Mode so Camera Mode can open on that draw. Esc or the inventory key leaves the session and does not collapse the inventory. The same keybind also exits. The tab hides itself while the session is open.
 
-**Toolbar:** COPY, PASTE, RESET, PIN/SET toggle, Include/Exclude toggle, fullscreen map, Settings (`TmodArchitectSettingsWidget`), exit. The map button uses Camera Mode's slot, icons, and tooltips. World tool clicks select `ToolAction` and feed mouse edges through `ToolActionManager.Handle` (same path as held sticks/wands).
+**Toolbar:** COPY, PASTE, RESET, PIN/SET toggle, Include/Exclude toggle, fullscreen map, Settings (`TmodArchitectSettingsWidget`), exit. Opening the session selects COPY. Number keys, the scroll wheel, and hotbar-cycle keys go to the toolbar. The map button uses Camera Mode's slot, icons, and tooltips. World tool clicks select `ToolAction` and feed mouse edges through `ToolActionManager.Handle` (same path as held sticks/wands).
 
 **Map:** The toolbar map button toggles the fullscreen map the same way Camera Mode does, and the vanilla map key still works. Tool use on that map runs only while Architect Mode is active. Left-drag pans unless a selection, inclusion, or projection gesture is in progress, or the pointer is on the toolbar or a TmodGUI window. Map overlays draw during the session only. Held items do not edit on the map.
 
@@ -143,7 +143,6 @@ Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Archite
 ## Temporary implementation (current build)
 
 - **CUT** player toggle is the world toolbox (`BlueprintCommands`). `EnableCutPasteProcess` remains a host paste-policy debug override.
-- **Panic button:** client config `Architect Mode` → *Clear permanent Architect Mode unlock* (one-shot; save while in a world) clears accidental permanent unlocks from the Blueprint item.
 
 ## Notes / future optimizations
 

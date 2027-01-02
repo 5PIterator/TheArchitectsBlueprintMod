@@ -11,7 +11,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 {
     /// <summary>
     /// Test Fixture node that pins every paste-related ModConfig field for Case runs, then restores.
-    /// Covers ClientPasteConfig and PastingConfig (including client safeguard prefs and server gates).
+    /// Covers ClientPasteConfig and PastingConfig (including the client reveal pref, Paste Reach, and server gates).
     /// </summary>
     internal static class PasteConfigFixture
     {
@@ -59,7 +59,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             bool retry = profile == PasteConfigProfile.RetryOnMissing;
             bool reach = profile == PasteConfigProfile.ReachClamped;
             ApplyServerDefaults(server, retry, reach);
-            ApplyClientDefaults(client, retry, reach);
+            ApplyClientDefaults(client, retry);
         }
 
         /// <summary>Returns why the live config does not match the profile, or null when it does.</summary>
@@ -84,12 +84,14 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             if (profile == PasteConfigProfile.ReachClamped)
             {
-                if (!client.Safeguards.LimitCopyAndPasteToPlayerReach)
-                    return "Reach limit was not enabled.";
-                if (client.Safeguards.MaxReachDistanceTiles != 16)
-                    return "Reach clamp was not 16.";
+                if (server.Limits.PasteReach != 16)
+                    return "Paste Reach was not 16.";
                 if (server.Limits.Client.VolumeLimit != 1)
                     return "Volume limit was not tightened to 1.";
+            }
+            else if (server.Limits.PasteReach != 0)
+            {
+                return "Paste Reach was not unlimited.";
             }
 
             return null;
@@ -104,9 +106,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             clientLimits.PlayerOperationLimit = 1;
             clientLimits.AllowClientSafeguardPreferences = true;
             clientLimits.RestrictCopyAndPasteToRevealedTiles = false;
-            clientLimits.LimitCopyAndPasteToPlayerReach = reachClamped;
-            clientLimits.MaxReachDistanceTiles = reachClamped ? 16 : 5000;
-            clientLimits.MaxReachDistanceTilesCap = reachClamped ? 16 : 5000;
+            server.Limits.PasteReach = reachClamped ? 16 : 0;
 
             ServerPasteLimitsConfig serverLimits = server.Limits.Server;
             serverLimits.ServerOperationLimit = 8;
@@ -172,17 +172,15 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             custom.Tree = true;
         }
 
-        private static void ApplyClientDefaults(ClientPasteConfig client, bool retryOnMissingItems, bool reachClamped)
+        private static void ApplyClientDefaults(ClientPasteConfig client, bool retryOnMissingItems)
         {
-            // --- Chamber Cases must not depend on map reveal or a tight copy/paste reach radius.
+            // --- Chamber Cases must not depend on map reveal.
 
             client.Plan.Strategy.Style = ClearStyle.Transparent;
             client.Clear.Strategy.ItemDrop = ClearItemDropStyle.Void;
             client.Place.Strategy.RetryOnMissingItems = retryOnMissingItems;
             client.Place.Strategy.RetryOnInvalidPlacement = false;
             client.Safeguards.RestrictCopyAndPasteToRevealedTiles = false;
-            client.Safeguards.LimitCopyAndPasteToPlayerReach = reachClamped;
-            client.Safeguards.MaxReachDistanceTiles = reachClamped ? 16 : 5000;
             client.Arrow.Speed = 48;
             client.Arrow.MinSpeed = 2.5f;
             client.Arrow.MaxSpeed = 24f;
@@ -205,8 +203,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 client.Place.Strategy.RetryOnMissingItems,
                 client.Place.Strategy.RetryOnInvalidPlacement,
                 client.Safeguards.RestrictCopyAndPasteToRevealedTiles,
-                client.Safeguards.LimitCopyAndPasteToPlayerReach,
-                client.Safeguards.MaxReachDistanceTiles,
                 client.Arrow.Speed,
                 client.Arrow.MinSpeed,
                 client.Arrow.MaxSpeed,
@@ -219,8 +215,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             client.Place.Strategy.RetryOnMissingItems = s.RetryOnMissingItems;
             client.Place.Strategy.RetryOnInvalidPlacement = s.RetryOnInvalidPlacement;
             client.Safeguards.RestrictCopyAndPasteToRevealedTiles = s.RestrictToRevealedTiles;
-            client.Safeguards.LimitCopyAndPasteToPlayerReach = s.LimitToPlayerReach;
-            client.Safeguards.MaxReachDistanceTiles = s.MaxReachDistanceTiles;
             client.Arrow.Speed = s.ArrowSpeed;
             client.Arrow.MinSpeed = s.ArrowMinSpeed;
             client.Arrow.MaxSpeed = s.ArrowMaxSpeed;
@@ -235,9 +229,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
                 server.Limits.Client.PlayerOperationLimit,
                 server.Limits.Client.AllowClientSafeguardPreferences,
                 server.Limits.Client.RestrictCopyAndPasteToRevealedTiles,
-                server.Limits.Client.LimitCopyAndPasteToPlayerReach,
-                server.Limits.Client.MaxReachDistanceTiles,
-                server.Limits.Client.MaxReachDistanceTilesCap,
+                server.Limits.PasteReach,
                 server.Limits.Server.ServerOperationLimit,
                 server.Limits.Server.MaxPhaseTickSize,
                 server.Limits.Server.MaxTilesPerCategory,
@@ -294,9 +286,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             server.Limits.Client.PlayerOperationLimit = s.PlayerOperationLimit;
             server.Limits.Client.AllowClientSafeguardPreferences = s.AllowClientSafeguardPreferences;
             server.Limits.Client.RestrictCopyAndPasteToRevealedTiles = s.RestrictToRevealedTiles;
-            server.Limits.Client.LimitCopyAndPasteToPlayerReach = s.LimitToPlayerReach;
-            server.Limits.Client.MaxReachDistanceTiles = s.MaxReachDistanceTiles;
-            server.Limits.Client.MaxReachDistanceTilesCap = s.MaxReachDistanceTilesCap;
+            server.Limits.PasteReach = s.PasteReach;
             server.Limits.Server.ServerOperationLimit = s.ServerOperationLimit;
             server.Limits.Server.MaxPhaseTickSize = s.MaxPhaseTickSize;
             server.Limits.Server.MaxTilesPerCategory = s.MaxTilesPerCategory;
@@ -362,8 +352,6 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             bool RetryOnMissingItems,
             bool RetryOnInvalidPlacement,
             bool RestrictToRevealedTiles,
-            bool LimitToPlayerReach,
-            int MaxReachDistanceTiles,
             int ArrowSpeed,
             float ArrowMinSpeed,
             float ArrowMaxSpeed,
@@ -376,9 +364,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             int PlayerOperationLimit,
             bool AllowClientSafeguardPreferences,
             bool RestrictToRevealedTiles,
-            bool LimitToPlayerReach,
-            int MaxReachDistanceTiles,
-            int MaxReachDistanceTilesCap,
+            int PasteReach,
             int ServerOperationLimit,
             int MaxPhaseTickSize,
             int MaxTilesPerCategory,
@@ -432,7 +418,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
     internal enum PasteConfigProfile
     {
         /// <summary>
-        /// Full deterministic paste config: map/reach limits off, all layers on, RequireItems,
+        /// Full deterministic paste config: Paste Reach 0, map limit off, all layers on, RequireItems,
         /// transparent/void strategies, no place retries, PlayerOperationLimit=1.
         /// </summary>
         DefaultPaste,
@@ -444,7 +430,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         RetryOnMissing,
 
         /// <summary>
-        /// Reach limit on at the resolver floor (16) and volume limit 1, so a 1×1 paste is the volume edge.
+        /// Paste Reach 16 and volume limit 1, so a 1×1 paste is the volume edge.
         /// </summary>
         ReachClamped,
     }
