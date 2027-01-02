@@ -29,13 +29,13 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         /// <summary>Previous frame's camera key, so a press can close this session before Camera Mode's own edge runs.</summary>
         private bool _cameraKeyWasDown;
 
-        /// <summary>Previous frame's hotbar keys, so each press activates one Architect toolbar slot.</summary>
+        /// <summary>Previous frame's hotbar keys, so each press activates one ActionBar slot.</summary>
         private readonly bool[] _hotbarWasDown = new bool[10];
 
-        /// <summary>Previous frame's hotbar-cycle keys, so each press moves the toolbar once.</summary>
+        /// <summary>Previous frame's hotbar-cycle keys, so each press moves the ActionBar once.</summary>
         private bool _hotbarPlusWasDown;
 
-        /// <summary>Previous frame's hotbar-cycle keys, so each press moves the toolbar once.</summary>
+        /// <summary>Previous frame's hotbar-cycle keys, so each press moves the ActionBar once.</summary>
         private bool _hotbarMinusWasDown;
 
         /// <summary>Hotbar index frozen while Architect Mode owns the number keys.</summary>
@@ -132,15 +132,15 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
             triggersSet.Inventory = false;
 
-            // Number keys select Architect toolbar slots instead of the inventory hotbar.
-            RouteHotbarToToolbar(architect, triggersSet);
-            RouteCycleToToolbar(architect, triggersSet);
+            // Number keys select ActionBar slots instead of the inventory hotbar.
+            RouteHotbarToActionBar(architect, triggersSet);
+            RouteCycleToActionBar(architect, triggersSet);
         }
 
-        /// <summary>Maps rising hotbar presses to toolbar slots, then clears the hotbar triggers.</summary>
-        private void RouteHotbarToToolbar(ArchitectSystem architect, TriggersSet triggersSet)
+        /// <summary>Maps rising hotbar presses to ActionBar slots, then clears the hotbar triggers.</summary>
+        private void RouteHotbarToActionBar(ArchitectSystem architect, TriggersSet triggersSet)
         {
-            // --- Edge-detect each hotbar key, activate the matching toolbar slot, then eat every hotbar trigger.
+            // --- Edge-detect each hotbar key, activate the matching ActionBar slot, then eat every hotbar trigger.
 
             bool[] down =
             [
@@ -159,7 +159,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             for (int i = 0; i < down.Length; i++)
             {
                 if (down[i] && !_hotbarWasDown[i])
-                    architect.TryActivateToolbarHotkey(i);
+                    architect.Actions.TryActivateHotkey(i);
 
                 _hotbarWasDown[i] = down[i];
             }
@@ -176,10 +176,10 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             triggersSet.Hotbar10 = false;
         }
 
-        /// <summary>Sends scroll wheel and hotbar-cycle keys to the Architect toolbar.</summary>
-        private void RouteCycleToToolbar(ArchitectSystem architect, TriggersSet triggersSet)
+        /// <summary>Sends scroll wheel and hotbar-cycle keys to the ActionBar.</summary>
+        private void RouteCycleToActionBar(ArchitectSystem architect, TriggersSet triggersSet)
         {
-            // --- Convert vanilla hotbar cycle input into a toolbar step, then consume it.
+            // --- Convert vanilla hotbar cycle input into an ActionBar step, then consume it.
 
             bool plusDown = triggersSet.HotbarPlus;
             bool minusDown = triggersSet.HotbarMinus;
@@ -205,7 +205,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             if (offset == 0)
                 return;
 
-            architect.CycleToolbarTool(offset);
+            architect.Actions.CycleTool(offset);
             PlayerInput.ScrollWheelDelta = 0;
             PlayerInput.LockVanillaMouseScroll(nameof(ArchitectModePlayer));
         }

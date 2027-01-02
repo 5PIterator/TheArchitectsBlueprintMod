@@ -10,6 +10,7 @@ using Terraria.Graphics.Capture;
 using Terraria.ModLoader;
 using TheArchitectsBlueprintMod.Content.Items;
 using TheArchitectsBlueprintMod.Core.Architect;
+using TheArchitectsBlueprintMod.UI;
 using TheArchitectsBlueprintMod.Core.TestCases.ToolTests;
 using TheArchitectsBlueprintMod.Debug;
 
@@ -20,22 +21,22 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
     /// </summary>
     internal static class ArchitectSessionFixture
     {
-        /// <summary>Toolbar COPY slot index.</summary>
-        public const int ToolbarCopy = 0;
+        /// <summary>ActionBar COPY slot index.</summary>
+        public const int ActionBarCopy = ActionBar.Copy;
 
-        /// <summary>Toolbar PIN/SET slot index.</summary>
-        public const int ToolbarPinSet = 3;
+        /// <summary>ActionBar PIN/SET slot index.</summary>
+        public const int ActionBarPinSet = ActionBar.PinSet;
 
-        /// <summary>Toolbar map toggle slot index.</summary>
-        public const int ToolbarMap = 5;
+        /// <summary>ActionBar map toggle slot index.</summary>
+        public const int ActionBarMap = ActionBar.Map;
 
-        /// <summary>Toolbar EXIT slot index.</summary>
-        public const int ToolbarExit = 7;
+        /// <summary>ActionBar EXIT slot index.</summary>
+        public const int ActionBarExit = ActionBar.Exit;
 
         /// <summary>Session open modes for Case setup.</summary>
         public enum OpenMode
         {
-            /// <summary>Unlock, open, and clear JustActivated so toolbar and world input are live.</summary>
+            /// <summary>Unlock, open, and clear JustActivated so ActionBar and world input are live.</summary>
             Ready,
 
             /// <summary>Unlock and open, but leave JustActivated set.</summary>
@@ -169,7 +170,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 
             CaptureManager.Instance.Active = false;
             mode.ResetEffects();
-            architect.ResetToolbarPairMemory();
+            architect.Actions.ResetPairMemory();
 
             if (openMode == OpenMode.Denied)
             {

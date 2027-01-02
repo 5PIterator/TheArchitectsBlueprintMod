@@ -149,15 +149,15 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
         }
     }
 
-    /// <summary>Toolbar hotkeys while an Architect Mode session is open.</summary>
+    /// <summary>ActionBar hotkeys while an Architect Mode session is open.</summary>
     [TestSubject]
-    internal sealed class TestArchitectToolbar
+    internal sealed class TestArchitectActionBar
     {
         /// <summary>Hotkey 0 selects COPY.</summary>
         [Positive]
         [CaseTag("architect_P15")]
-        [Scenario("Toolbar hotkey selects COPY")]
-        public IEnumerator test_toolbar_selects_copy(Player player, ITestCaseReporter reporter)
+        [Scenario("ActionBar hotkey selects COPY")]
+        public IEnumerator test_action_bar_selects_copy(Player player, ITestCaseReporter reporter)
         {
             // --- Ready session, then activate the COPY slot.
 
@@ -172,22 +172,22 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
         private static IEnumerator BodyCopy(ITestCaseReporter reporter)
         {
             ArchitectSystem architect = ModContent.GetInstance<ArchitectSystem>();
-            architect.TryActivateToolbarHotkey(ArchitectSessionFixture.ToolbarCopy);
+            architect.Actions.TryActivateHotkey(ArchitectSessionFixture.ActionBarCopy);
             if (architect.SelectedAction != ToolAction.COPY)
             {
                 reporter.Fail("architect_P15", $"Expected COPY, got {architect.SelectedAction}.");
                 yield break;
             }
 
-            reporter.Pass("architect_P15", "Toolbar hotkey selected COPY.");
+            reporter.Pass("architect_P15", "ActionBar hotkey selected COPY.");
             yield break;
         }
 
         /// <summary>Hotkey 3 selects PIN, then flips to SET.</summary>
         [Boundary]
         [CaseTag("architect_B16")]
-        [Scenario("Toolbar PIN/SET hotkey flips the remembered pair")]
-        public IEnumerator test_toolbar_pin_set_flips(Player player, ITestCaseReporter reporter)
+        [Scenario("ActionBar PIN/SET hotkey flips the remembered pair")]
+        public IEnumerator test_action_bar_pin_set_flips(Player player, ITestCaseReporter reporter)
         {
             // --- First press restores PIN; second press flips to SET.
 
@@ -203,29 +203,29 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
         {
             ArchitectSystem architect = ModContent.GetInstance<ArchitectSystem>();
             architect.SelectedAction = ToolAction.COPY;
-            architect.TryActivateToolbarHotkey(ArchitectSessionFixture.ToolbarPinSet);
+            architect.Actions.TryActivateHotkey(ArchitectSessionFixture.ActionBarPinSet);
             if (architect.SelectedAction != ToolAction.PIN)
             {
                 reporter.Fail("architect_B16", $"First PIN/SET press expected PIN, got {architect.SelectedAction}.");
                 yield break;
             }
 
-            architect.TryActivateToolbarHotkey(ArchitectSessionFixture.ToolbarPinSet);
+            architect.Actions.TryActivateHotkey(ArchitectSessionFixture.ActionBarPinSet);
             if (architect.SelectedAction != ToolAction.SET)
             {
                 reporter.Fail("architect_B16", $"Second PIN/SET press expected SET, got {architect.SelectedAction}.");
                 yield break;
             }
 
-            reporter.Pass("architect_B16", "Toolbar PIN/SET hotkey flipped PIN to SET.");
+            reporter.Pass("architect_B16", "ActionBar PIN/SET hotkey flipped PIN to SET.");
             yield break;
         }
 
         /// <summary>Hotkeys are ignored while JustActivated, and the map slot no-ops when the map is disabled.</summary>
         [Negative]
         [CaseTag("architect_N17")]
-        [Scenario("Toolbar hotkeys ignore JustActivated and a disabled map")]
-        public IEnumerator test_toolbar_ignored_while_just_activated(Player player, ITestCaseReporter reporter)
+        [Scenario("ActionBar hotkeys ignore JustActivated and a disabled map")]
+        public IEnumerator test_action_bar_ignored_while_just_activated(Player player, ITestCaseReporter reporter)
         {
             // --- JustActivated blocks COPY; a disabled map blocks the map toggle.
 
@@ -241,7 +241,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
         {
             ArchitectSystem architect = ModContent.GetInstance<ArchitectSystem>();
             architect.SelectedAction = ToolAction.PIN;
-            architect.TryActivateToolbarHotkey(ArchitectSessionFixture.ToolbarCopy);
+            architect.Actions.TryActivateHotkey(ArchitectSessionFixture.ActionBarCopy);
             if (architect.SelectedAction != ToolAction.PIN)
             {
                 reporter.Fail("architect_N17", "Hotkey ran while JustActivated.");
@@ -253,7 +253,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             bool savedFullscreen = Main.mapFullscreen;
             Main.mapEnabled = false;
             Main.mapFullscreen = false;
-            architect.TryActivateToolbarHotkey(ArchitectSessionFixture.ToolbarMap);
+            architect.Actions.TryActivateHotkey(ArchitectSessionFixture.ActionBarMap);
             bool mapFlipped = Main.mapFullscreen;
             Main.mapEnabled = savedMapEnabled;
             Main.mapFullscreen = savedFullscreen;
@@ -271,8 +271,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
         /// <summary>Hotkey 7 exits the session.</summary>
         [Other]
         [CaseTag("architect_O18")]
-        [Scenario("Toolbar EXIT hotkey closes Architect Mode")]
-        public IEnumerator test_toolbar_exit_closes(Player player, ITestCaseReporter reporter)
+        [Scenario("ActionBar EXIT hotkey closes Architect Mode")]
+        public IEnumerator test_action_bar_exit_closes(Player player, ITestCaseReporter reporter)
         {
             // --- Ready session, then EXIT.
 
@@ -287,7 +287,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
         private static IEnumerator BodyExit(ITestCaseReporter reporter)
         {
             ArchitectSystem architect = ModContent.GetInstance<ArchitectSystem>();
-            architect.TryActivateToolbarHotkey(ArchitectSessionFixture.ToolbarExit);
+            architect.Actions.TryActivateHotkey(ArchitectSessionFixture.ActionBarExit);
             if (architect.Active)
             {
                 reporter.Fail("architect_O18", "EXIT hotkey left Architect Mode open.");
@@ -435,7 +435,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
         /// <summary>Map hotkey toggles UsingMap while the session stays open.</summary>
         [Other]
         [CaseTag("architect_O22")]
-        [Scenario("Toolbar map hotkey toggles UsingMap")]
+        [Scenario("ActionBar map hotkey toggles UsingMap")]
         public IEnumerator test_map_button_toggles_using_map(Player player, ITestCaseReporter reporter)
         {
             // --- Ready session with the map enabled, then toggle fullscreen twice.
@@ -456,14 +456,14 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.ArchitectTests
             if (Main.mapFullscreenScale <= 0f)
                 Main.mapFullscreenScale = 1f;
 
-            architect.TryActivateToolbarHotkey(ArchitectSessionFixture.ToolbarMap);
+            architect.Actions.TryActivateHotkey(ArchitectSessionFixture.ActionBarMap);
             if (!architect.UsingMap)
             {
                 reporter.Fail("architect_O22", "Map hotkey did not set UsingMap.");
                 yield break;
             }
 
-            architect.TryActivateToolbarHotkey(ArchitectSessionFixture.ToolbarMap);
+            architect.Actions.TryActivateHotkey(ArchitectSessionFixture.ActionBarMap);
             if (architect.UsingMap || !architect.Active || Main.mapFullscreen)
             {
                 reporter.Fail("architect_O22", "Second map hotkey did not clear UsingMap while keeping the session.");

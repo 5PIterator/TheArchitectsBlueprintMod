@@ -19,7 +19,6 @@ using TheArchitectsBlueprintMod.Content.Items;
 using TheArchitectsBlueprintMod.Core;
 using TheArchitectsBlueprintMod.Core.Preview;
 using TheArchitectsBlueprintMod.UI;
-using TheArchitectsBlueprintMod.UI.Style;
 using TheArchitectsBlueprintMod.UI.TmodGUI;
 using TheArchitectsBlueprintMod.UI.TmodGUI.Elements;
 using TheArchitectsBlueprintMod.UI.TmodGUI.Widgets;
@@ -28,79 +27,31 @@ using static TheArchitectsBlueprintMod.Core.ToolActionManager;
 
 namespace TheArchitectsBlueprintMod.Core.Architect
 {
-    /// <summary>Client owner of Architect Mode, TmodGUI, overlays, toolbox, action wheel, and fullscreen-map interaction.</summary>
+    /// <summary>Client owner of Architect Mode, TmodGUI, overlays, toolbox, action bar, action wheel, and fullscreen-map interaction.</summary>
     [Autoload(Side = ModSide.Client)]
     public sealed class ArchitectSystem : ModSystem
     {
-        private const int ToolbarButtonCount = 8;
-        private const int ToolbarCopy = 0;
-        private const int ToolbarPaste = 1;
-        private const int ToolbarReset = 2;
-        private const int ToolbarPinSet = 3;
-        private const int ToolbarIncludeExclude = 4;
-        private const int ToolbarMap = 5;
-        private const int ToolbarSettings = 6;
-        private const int ToolbarExit = 7;
-        private const int ToolbarButtonSize = 42;
-        private const int ToolbarButtonSpacing = 46;
-        private const int ToolbarOriginX = 24;
-        private const int ToolbarOriginY = 24;
-        private const string IconsRoot = "Content/Icons";
-        private const string EntryIconAssetPath = "Content/Icons/ArchitectMode";
-        internal const string SearchIconPath = "Content/Icons/Button_Search";
-        internal const string ActiveIconPath = "Content/Icons/BrowserActive";
-        internal const string LocalIconPath = "Content/Icons/BrowserLocal";
-        internal const string RemoteIconPath = "Content/Icons/BrowserRemote";
-        internal const string ManifestIconPath = "Content/Icons/BrowserManifest";
-        internal const string RefreshIconPath = "Content/Icons/BrowserRefresh";
-        internal const string CutIconPath = "Content/Icons/Cut";
-        internal const string SettingsIconPath = "Content/Icons/settings";
-
-        private static readonly string[] ToolbarIconPaths =
-        [
-            "Content/Icons/Copy",
-            "Content/Icons/Paste",
-            "Content/Icons/Reset",
-            "Content/Icons/PIN",
-            "Content/Icons/Include",
-            "",
-            SettingsIconPath,
-            "Content/Icons/EXIT",
-        ];
+        private const string EntryIconAssetPath = "Content/Icons/ArchitectMode/ArchitectMode";
+        internal const string SearchIconPath = "Content/Icons/Browser/Button_Search";
+        internal const string BrowserIconPath = "Content/Icons/Toolbox/Browser";
+        internal const string RefreshIconPath = "Content/Icons/Browser/BrowserRefresh";
+        internal const string CutIconPath = "Content/Icons/Toolbox/Cut";
+        internal const string SettingsIconPath = "Content/Icons/Toolbox/settings";
 
         private static readonly string[] PreloadIconPaths =
         [
             EntryIconAssetPath,
             SearchIconPath,
-            ActiveIconPath,
-            LocalIconPath,
-            RemoteIconPath,
-            ManifestIconPath,
+            BrowserIconPath,
             RefreshIconPath,
-            "Content/Icons/PIN",
-            "Content/Icons/SET",
-            "Content/Icons/Include",
-            "Content/Icons/Exclude",
-            "Content/Icons/Copy",
-            "Content/Icons/Paste",
-            "Content/Icons/Reset",
             SettingsIconPath,
             CutIconPath,
-            "Content/Icons/EXIT",
         ];
 
         private bool _consumeMapDrag;
 
         private bool _entryHovered;
         private bool _uiPrevLeftDown;
-
-        private int _toolbarHoveredIndex = -1;
-
-        /// <summary>Remembered PIN/SET side. False is pin.</summary>
-        private bool _pinSetIsSet;
-
-        /// <summary>Remembered INC/EXC side. False is include.</summary>
-        private bool _inclusionIsExclude;
 
         private readonly Dictionary<string, Asset<Texture2D>> _iconAssets = new(StringComparer.OrdinalIgnoreCase);
 
@@ -111,6 +62,9 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         /// <summary>World toolbox attached to the frontmost defined selection or projection.</summary>
         internal ProjectionToolboxControl Toolbox { get; } = new();
 
+        /// <summary>Architect Mode action bar for tools, map, settings, and exit.</summary>
+        internal ActionBar Actions { get; } = new();
+
         internal bool PrevLeftDown;
         internal bool LeftDragSeenDown;
         internal bool PrevRightDown;
@@ -119,7 +73,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         /// <summary>True while the Architect Mode session is open.</summary>
         public bool Active { get; private set; }
 
-        /// <summary>Toolbar-selected tool action for world/map gestures.</summary>
+        /// <summary>Action-bar-selected tool action for world/map gestures.</summary>
         public ToolAction SelectedAction { get; set; } = ToolAction.COPY;
 
         /// <summary>Suppresses the first click after opening, matching Camera Mode.</summary>
@@ -134,17 +88,20 @@ namespace TheArchitectsBlueprintMod.Core.Architect
         /// <summary>Vanilla hover-text draw. It is private, and Camera Mode calls it after stopping the interface walk.</summary>
         private static MethodInfo? _drawPendingMouseText;
 
-        /// <summary>True when the pointer is over the top toolbar.</summary>
-        public bool IsToolbarHovered => _toolbarHoveredIndex >= 0;
+        /// <summary>True when the pointer is over the action bar.</summary>
+        public bool IsActionBarHovered => Actions.IsHovered;
 
         /// <summary>True when the pointer is over the equip-page entry tab.</summary>
         public bool IsEntryHovered => _entryHovered;
 
         public override void Load()
         {
-            // --- Preload toolbar icons, register chat tags, and create the TmodGUI UserInterface host.
+            // --- Preload action-bar and chrome icons, register chat tags, and create the TmodGUI UserInterface host.
 
             foreach (string path in PreloadIconPaths)
+                TryLoadIconAsset(path);
+
+            foreach (string path in ActionBar.PreloadIconPaths)
                 TryLoadIconAsset(path);
 
             if (Main.dedServ)
@@ -287,7 +244,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                 Active = true;
                 JustActivated = true;
                 SelectedAction = ToolAction.COPY;
-                ResetToolbarPairMemory();
+                Actions.ResetPairMemory();
                 _uiPrevLeftDown = true;
                 SoundEngine.PlaySound(SoundID.MenuOpen);
                 return;
@@ -384,7 +341,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
 
             _consumeMapDrag = Active
                 && Main.mapFullscreen
-                && (IsToolbarHovered
+                && (IsActionBarHovered
                     || Toolbox.IsHovering
                     || IsMapGestureActive(player)
                     || TmodWindowPanel.BlocksFullscreenMapDrag);
@@ -430,13 +387,14 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             if (Active)
                 return true;
 
-            // Late fills are world zoom. This layer's batch is UI.
+            // Late fills are world zoom. This layer's batch is UI, including the toolbox.
             Main.spriteBatch.End();
             BeginWorldBatch();
             OverlaySystem.DrawOverlayLate();
 
             Main.spriteBatch.End();
             BeginUiBatch();
+            Toolbox.DrawToolbox();
             DrawEntryTab();
             DrawTmodGui();
             ActionWheelRuntime.DrawInterface();
@@ -486,7 +444,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             BeginWorldBatch();
             OverlaySystem.DrawOverlayLate();
 
-            // Toolbar, windows, and the cursor are UI scale.
+            // Action bar, windows, and the cursor are UI scale.
             Main.spriteBatch.End();
             BeginUiBatch();
             DrawSessionWidgets();
@@ -513,7 +471,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             Main.spriteBatch.Begin(SpriteSortMode.Deferred, null, null, null, null, null, Main.GameViewMatrix.ZoomMatrix);
         }
 
-        /// <summary>Opens a UI-scale sprite batch for the toolbar and windows.</summary>
+        /// <summary>Opens a UI-scale sprite batch for the action bar and windows.</summary>
         private static void BeginUiBatch()
         {
             // --- Match LegacyGameInterfaceLayer's UI scale batch.
@@ -522,14 +480,15 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             Main.spriteBatch.Begin(SpriteSortMode.Deferred, null, null, null, null, null, Main.UIScaleMatrix);
         }
 
-        /// <summary>Draws the toolbar, title, and open windows. The caller has a UI-scale batch open.</summary>
+        /// <summary>Draws the action bar, title, and open windows. The caller has a UI-scale batch open.</summary>
         private void DrawSessionWidgets()
         {
-            // --- Hearts and mana first, then the toolbar and any open window.
+            // --- Toolbox first so session chrome stays above it, then hearts, the action bar, and any open window.
 
+            Toolbox.DrawToolbox();
             Main.mouseText = false;
             Main.instance.GUIBarsDraw();
-            DrawToolbar();
+            Actions.Draw();
 
             string title = Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Header");
             Terraria.Utils.DrawBorderStringBig(
@@ -562,29 +521,19 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             Active = false;
             JustActivated = false;
             SelectedAction = ToolAction.COPY;
-            _pinSetIsSet = false;
-            _inclusionIsExclude = false;
+            Actions.ResetPairMemory();
             ResetSessionState();
             RequestCloseAllOnMainThread();
             OverlaySystem.ClearCatalog();
             Toolbox.OnWorldUnload();
         }
 
-        /// <summary>Clears remembered PIN/SET and INCLUDE/EXCLUDE toolbar pair sides.</summary>
-        internal void ResetToolbarPairMemory()
-        {
-            // --- Session open and tests start from the primary side of each pair.
-
-            _pinSetIsSet = false;
-            _inclusionIsExclude = false;
-        }
-
         private void UpdateSession(bool uiClicked)
         {
-            // --- Prefer toolbar hits over world/map gestures. JustActivated is cleared in UpdateUI before this runs.
+            // --- Prefer action-bar hits over world/map gestures. JustActivated is cleared in UpdateUI before this runs.
 
-            // Toolbar hit-tests stay in UI zoom (set at the start of UpdateUI).
-            if (UpdateToolbar(uiClicked))
+            // Action-bar hit-tests stay in UI zoom (set at the start of UpdateUI).
+            if (Actions.Update(uiClicked))
                 return;
 
             // World/map tools and SelectionControl screen hit-tests need matching mouse zoom.
@@ -683,31 +632,9 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             return null;
         }
 
-        private Texture2D? TryGetToolbarIconTexture(int index)
-        {
-            // --- Resolve the slot icon, swapping each combined slot to its remembered side.
-
-            if (index < 0 || index >= ToolbarIconPaths.Length)
-                return null;
-
-            if (ToolbarIconPaths[index].Length == 0)
-                return null;
-
-            string? swapped = index switch
-            {
-                ToolbarPinSet when _pinSetIsSet => $"{IconsRoot}/SET",
-                ToolbarIncludeExclude when _inclusionIsExclude => $"{IconsRoot}/Exclude",
-                _ => null
-            };
-            if (swapped is not null)
-                return TryGetIconTexture(swapped);
-
-            return TryGetIconTexture(ToolbarIconPaths[index]);
-        }
-
         private void TryLoadIconAsset(string assetPath)
         {
-            // --- Request each toolbar/entry icon once during mod load when the asset exists.
+            // --- Request each action-bar or entry icon once during mod load when the asset exists.
 
             if (_iconAssets.ContainsKey(assetPath))
                 return;
@@ -732,238 +659,6 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             }
 
             return asset.IsLoaded ? asset.Value : null;
-        }
-
-        private bool UpdateToolbar(bool uiClicked)
-        {
-            // --- Hit-test toolbar slots; activate the hovered button on a fresh click.
-
-            _toolbarHoveredIndex = -1;
-
-            Point mouse = new(Main.mouseX, Main.mouseY);
-            for (int i = 0; i < ToolbarButtonCount; i++)
-            {
-                if (!GetToolbarButtonRect(i).Contains(mouse))
-                    continue;
-
-                _toolbarHoveredIndex = i;
-                Main.LocalPlayer.mouseInterface = true;
-                Main.instance.MouseText(GetToolbarTooltip(i));
-
-                if (uiClicked && IsToolbarButtonEnabled(i))
-                {
-                    ActivateToolbarButton(i);
-                    Main.mouseLeftRelease = false;
-                }
-
-                return true;
-            }
-
-            return false;
-        }
-
-        private void DrawToolbar()
-        {
-            // --- Draw each slot as a blueprint plate, then the icon and a disabled mark.
-
-            for (int i = 0; i < ToolbarButtonCount; i++)
-            {
-                Rectangle rect = GetToolbarButtonRect(i);
-                bool hovered = i == _toolbarHoveredIndex;
-                bool enabled = IsToolbarButtonEnabled(i);
-                bool selected = IsToolbarButtonSelected(i);
-
-                BlueprintButtonChrome.Draw(rect, hovered, selected, enabled);
-                DrawToolbarButtonIcon(i, rect, hovered && enabled);
-
-                if (!enabled)
-                    Main.spriteBatch.Draw(TextureAssets.Cd.Value, rect, Color.White * 0.65f);
-            }
-        }
-
-        /// <summary>Activates a toolbar slot from a hotbar key when the session owns input.</summary>
-        internal void TryActivateToolbarHotkey(int index)
-        {
-            // --- Ignore the opening frame, then run the same path a toolbar click uses.
-
-            if (!Active || JustActivated || Main.inFancyUI)
-                return;
-
-            if (index < 0 || index >= ToolbarButtonCount || !IsToolbarButtonEnabled(index))
-                return;
-
-            ActivateToolbarButton(index);
-        }
-
-        /// <summary>Moves the toolbar tool selection by <paramref name="offset"/> slots.</summary>
-        internal void CycleToolbarTool(int offset)
-        {
-            // --- Wrap across COPY, PASTE, RESET, PIN/SET, and INCLUDE/EXCLUDE. Utility slots stay click-only.
-
-            if (!Active || JustActivated || Main.inFancyUI || offset == 0)
-                return;
-
-            const int toolCount = 5;
-            int current = SelectedAction switch
-            {
-                ToolAction.COPY => ToolbarCopy,
-                ToolAction.PASTE => ToolbarPaste,
-                ToolAction.RESET => ToolbarReset,
-                ToolAction.PIN or ToolAction.SET => ToolbarPinSet,
-                ToolAction.INCLUDE or ToolAction.EXCLUDE => ToolbarIncludeExclude,
-                _ => ToolbarCopy
-            };
-            int next = current + offset;
-            next %= toolCount;
-            if (next < 0)
-                next += toolCount;
-
-            // Pair slots restore the stored side. Direct tools write SelectedAction.
-            SelectedAction = next switch
-            {
-                ToolbarPaste => ToolAction.PASTE,
-                ToolbarReset => ToolAction.RESET,
-                ToolbarPinSet => _pinSetIsSet ? ToolAction.SET : ToolAction.PIN,
-                ToolbarIncludeExclude => _inclusionIsExclude ? ToolAction.EXCLUDE : ToolAction.INCLUDE,
-                _ => ToolAction.COPY
-            };
-            SoundEngine.PlaySound(SoundID.MenuTick);
-        }
-
-        private void ActivateToolbarButton(int index)
-        {
-            // --- Map toolbar slots to utilities, remembered tool pairs, or session exit.
-
-            SoundEngine.PlaySound(SoundID.MenuTick);
-
-            switch (index)
-            {
-                case ToolbarCopy:
-                    SelectedAction = ToolAction.COPY;
-                    break;
-                case ToolbarPaste:
-                    SelectedAction = ToolAction.PASTE;
-                    break;
-                case ToolbarReset:
-                    SelectedAction = ToolAction.RESET;
-                    break;
-                case ToolbarPinSet:
-                    SelectRememberedPair(ref _pinSetIsSet, ToolAction.PIN, ToolAction.SET);
-                    break;
-                case ToolbarIncludeExclude:
-                    SelectRememberedPair(ref _inclusionIsExclude, ToolAction.INCLUDE, ToolAction.EXCLUDE);
-                    break;
-                case ToolbarMap:
-                    Main.mapFullscreen = !Main.mapFullscreen;
-                    break;
-                case ToolbarSettings:
-                    BlueprintCommands.OpenArchitectSettings();
-                    break;
-                case ToolbarExit:
-                    Toggle(false);
-                    Main.blockMouse = true;
-                    Main.mouseLeftRelease = false;
-                    break;
-            }
-        }
-
-        /// <summary>Selects a remembered tool, or flips that memory when the pair is already the active tool.</summary>
-        private void SelectRememberedPair(ref bool alternate, ToolAction primary, ToolAction secondary)
-        {
-            // --- A click on the active pair flips the stored side. Any other click restores the stored side.
-
-            bool pairActive = SelectedAction == primary || SelectedAction == secondary;
-            if (pairActive)
-                alternate = !alternate;
-
-            SelectedAction = alternate ? secondary : primary;
-        }
-
-        private bool IsToolbarButtonEnabled(int index)
-        {
-            // --- Camera Mode owns the screen. The map button also follows vanilla's map-disabled rule.
-
-            if (CaptureManager.Instance.Active)
-                return false;
-
-            if (index == ToolbarMap)
-                return Main.mapEnabled;
-
-            return true;
-        }
-
-        private bool IsToolbarButtonSelected(int index) => index switch
-        {
-            ToolbarCopy => SelectedAction == ToolAction.COPY,
-            ToolbarPaste => SelectedAction == ToolAction.PASTE,
-            ToolbarReset => SelectedAction == ToolAction.RESET,
-            ToolbarPinSet => SelectedAction is ToolAction.PIN or ToolAction.SET,
-            ToolbarIncludeExclude => SelectedAction is ToolAction.INCLUDE or ToolAction.EXCLUDE,
-            _ => false
-        };
-
-        private string GetToolbarTooltip(int index)
-        {
-            // --- Map button uses Camera Mode's vanilla lines, including the disabled reason.
-
-            if (index == ToolbarMap)
-            {
-                string text = Main.mapFullscreen ? Lang.inter[109].Value : Lang.inter[108].Value;
-                if (!Main.mapEnabled)
-                    text += "\n" + Lang.inter[114].Value;
-
-                return text;
-            }
-
-            return index switch
-            {
-                ToolbarCopy => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Copy"),
-                ToolbarPaste => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Paste"),
-                ToolbarReset => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Reset"),
-                ToolbarPinSet => Language.GetTextValue(_pinSetIsSet
-                    ? "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Set"
-                    : "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Pin"),
-                ToolbarIncludeExclude => Language.GetTextValue(_inclusionIsExclude
-                    ? "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Exclude"
-                    : "Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Include"),
-                ToolbarSettings => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Settings"),
-                ToolbarExit => Language.GetTextValue("Mods.TheArchitectsBlueprintMod.UI.ArchitectMode.Toolbar.Exit"),
-                _ => string.Empty
-            };
-        }
-
-        private void DrawToolbarButtonIcon(int index, Rectangle rect, bool hovered)
-        {
-            // --- Inset the icon inside the slot and brighten it while hovered.
-
-            const int inset = 8;
-            Rectangle iconRect = new(rect.X + inset, rect.Y + inset, rect.Width - inset * 2, rect.Height - inset * 2);
-            float alpha = hovered ? 1f : 0.85f;
-
-            if (index == ToolbarMap)
-            {
-                // Camera Mode shows MapIcon 0 while the fullscreen map is open, and MapIcon 4 while it is closed.
-                int iconIndex = Main.mapFullscreen ? 0 : 4;
-                Texture2D mapIcon = TextureAssets.MapIcon[iconIndex].Value;
-                Vector2 center = new(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f);
-                Main.spriteBatch.Draw(
-                    mapIcon,
-                    center,
-                    null,
-                    Color.White * alpha,
-                    0f,
-                    mapIcon.Size() / 2f,
-                    1f,
-                    SpriteEffects.None,
-                    0f);
-                return;
-            }
-
-            Texture2D? icon = TryGetToolbarIconTexture(index);
-            if (icon is null)
-                return;
-
-            Main.spriteBatch.Draw(icon, iconRect, Color.White * alpha);
         }
 
         private void UpdateWorldInput()
@@ -1050,7 +745,7 @@ namespace TheArchitectsBlueprintMod.Core.Architect
                 return false;
 
             // Own UI claims only. Vanilla mouseInterface stays true after DrawMap, so it cannot gate map tools.
-            if (IsToolbarHovered || IsEntryHovered || Toolbox.IsHovering)
+            if (IsActionBarHovered || IsEntryHovered || Toolbox.IsHovering)
                 return false;
 
             if (TmodGUI.IsOpen
@@ -1071,16 +766,13 @@ namespace TheArchitectsBlueprintMod.Core.Architect
             _uiPrevLeftDown = false;
             _consumeMapDrag = false;
             _entryHovered = false;
-            _toolbarHoveredIndex = -1;
+            Actions.ResetHover();
         }
 
         private static bool IsMapGestureActive(Player player) =>
             ModContent.GetInstance<SelectionControl>().IsActivelyGesturing(player)
             || ModContent.GetInstance<InclusionControl>().IsActivelyGesturing(player)
             || ModContent.GetInstance<ProjectionControl>().IsActivelyDragging(player);
-
-        private static Rectangle GetToolbarButtonRect(int index) =>
-            new(ToolbarOriginX + ToolbarButtonSpacing * index, ToolbarOriginY, ToolbarButtonSize, ToolbarButtonSize);
     }
 
     /// <summary>Shared guards so held architect tools defer to Architect Mode / map-render-only rules.</summary>

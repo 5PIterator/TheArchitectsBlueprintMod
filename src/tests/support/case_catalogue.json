@@ -1219,57 +1219,57 @@
       "severity": "Medium",
       "priority": "Medium"
     },
-    "src/tests/client/architect/test_architect_session.cs::TestArchitectToolbar::test_toolbar_selects_copy": {
-      "title": "Toolbar hotkey selects COPY",
+    "src/tests/client/architect/test_architect_session.cs::TestArchitectActionBar::test_action_bar_selects_copy": {
+      "title": "ActionBar hotkey selects COPY",
       "summary": "",
-      "expected": "Pass. Toolbar hotkey selects COPY",
+      "expected": "Pass. ActionBar hotkey selects COPY",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "Toolbar hotkey selects COPY"
+        "ActionBar hotkey selects COPY"
       ],
       "fixtures": [],
       "severity": "Medium",
       "priority": "Medium"
     },
-    "src/tests/client/architect/test_architect_session.cs::TestArchitectToolbar::test_toolbar_pin_set_flips": {
-      "title": "Toolbar PIN/SET hotkey flips the remembered pair",
+    "src/tests/client/architect/test_architect_session.cs::TestArchitectActionBar::test_action_bar_pin_set_flips": {
+      "title": "ActionBar PIN/SET hotkey flips the remembered pair",
       "summary": "",
-      "expected": "Pass. Toolbar PIN/SET hotkey flips the remembered pair",
+      "expected": "Pass. ActionBar PIN/SET hotkey flips the remembered pair",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "Toolbar PIN/SET hotkey flips the remembered pair"
+        "ActionBar PIN/SET hotkey flips the remembered pair"
       ],
       "fixtures": [],
       "severity": "Medium",
       "priority": "Medium"
     },
-    "src/tests/client/architect/test_architect_session.cs::TestArchitectToolbar::test_toolbar_ignored_while_just_activated": {
-      "title": "Toolbar hotkeys ignore JustActivated and a disabled map",
+    "src/tests/client/architect/test_architect_session.cs::TestArchitectActionBar::test_action_bar_ignored_while_just_activated": {
+      "title": "ActionBar hotkeys ignore JustActivated and a disabled map",
       "summary": "",
-      "expected": "Pass. Toolbar hotkeys ignore JustActivated and a disabled map",
+      "expected": "Pass. ActionBar hotkeys ignore JustActivated and a disabled map",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "Toolbar hotkeys ignore JustActivated and a disabled map"
+        "ActionBar hotkeys ignore JustActivated and a disabled map"
       ],
       "fixtures": [],
       "severity": "Medium",
       "priority": "Medium"
     },
-    "src/tests/client/architect/test_architect_session.cs::TestArchitectToolbar::test_toolbar_exit_closes": {
-      "title": "Toolbar EXIT hotkey closes Architect Mode",
+    "src/tests/client/architect/test_architect_session.cs::TestArchitectActionBar::test_action_bar_exit_closes": {
+      "title": "ActionBar EXIT hotkey closes Architect Mode",
       "summary": "",
-      "expected": "Pass. Toolbar EXIT hotkey closes Architect Mode",
+      "expected": "Pass. ActionBar EXIT hotkey closes Architect Mode",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "Toolbar EXIT hotkey closes Architect Mode"
+        "ActionBar EXIT hotkey closes Architect Mode"
       ],
       "fixtures": [],
       "severity": "Medium",
@@ -1318,14 +1318,14 @@
       "priority": "Medium"
     },
     "src/tests/client/architect/test_architect_session.cs::TestArchitectMapEdit::test_map_button_toggles_using_map": {
-      "title": "Toolbar map hotkey toggles UsingMap",
+      "title": "ActionBar map hotkey toggles UsingMap",
       "summary": "",
-      "expected": "Pass. Toolbar map hotkey toggles UsingMap",
+      "expected": "Pass. ActionBar map hotkey toggles UsingMap",
       "preconditions": [
         "A world is loaded and the test chamber origin is pinned when the case uses world geometry."
       ],
       "steps": [
-        "Toolbar map hotkey toggles UsingMap"
+        "ActionBar map hotkey toggles UsingMap"
       ],
       "fixtures": [],
       "severity": "Medium",

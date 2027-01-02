@@ -481,7 +481,7 @@ namespace TheArchitectsBlueprintMod.Core
         /// <summary>True when Architect Mode or the held wand/stencil is armed on SET.</summary>
         private static bool IsSetArmed()
         {
-            // --- Session toolbar wins over a held item; otherwise read the wand or stencil wheel.
+            // --- Session ActionBar wins over a held item; otherwise read the wand or stencil wheel.
 
             ArchitectSystem architect = ModContent.GetInstance<ArchitectSystem>();
             if (architect.Active)

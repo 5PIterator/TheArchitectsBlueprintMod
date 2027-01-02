@@ -404,6 +404,7 @@ src/
     TmodPayloadBrowserWidget.cs
     TmodWidgetBase.cs
    TmodGUI.cs
+  ActionBar.cs
   OverlaySystem.cs
   ProjectionToolboxControl.cs
   TileOverlayRects.cs
@@ -577,32 +578,32 @@ obj/Debug/net8.0/TheArchitectsBlueprintMod.GeneratedMSBuildEditorConfig.editorco
  Selection Wand.png
 Content/
  Icons/
-  ArchitectMode.png
-  BrowserActive.png
-  BrowserLocal.png
-  BrowserManifest.png
-  BrowserRefresh.png
-  BrowserRemote.png
-  Button_Search.png
+  ActionBar/
+   Copy.png
+   Exclude.png
+   EXIT.png
+   Include.png
+   Paste.png
+   PIN.png
+   Reset.png
+   SET.png
+  ArchitectMode/ArchitectMode.png
+  Browser/
+   BrowserRefresh.png
+   Button_Search.png
+  Toolbox/
+   Browser.png
+   Cut.png
+   settings.png
   Camera_icon.png
   Camera_red arrow.png
   Camera_Snapshot.png
-  Copy.png
-  Cut.png
   Equal.png
-  Exclude.png
-  EXIT.png
   Files.png
   green reset arrow.png
   IconSnapshot.png
-  Include.png
   Info-More.png
   Manifest.png
-  Paste.png
-  PIN.png
-  Reset.png
-  SET.png
-  settings.png
   Tags.png
  Items/
   ArchitectsBlueprint.png
@@ -682,6 +683,11 @@ Content/
    ProjectionWand_Gem.png
    ProjectionWand_Tip.png
   Reference/
+   BrowserCandidates/
+    Bestiary.png
+    Book.png
+    SpellTome.png
+    TrifoldMap.png
    Amber.png
    AmberStaff.png
    Amethyst.png

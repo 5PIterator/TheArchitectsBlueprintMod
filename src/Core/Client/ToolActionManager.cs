@@ -108,7 +108,7 @@ namespace TheArchitectsBlueprintMod.Core
                     return;
 
                 var architectMode = ModContent.GetInstance<ArchitectSystem>();
-                if (architectMode.Active && architectMode.IsToolbarHovered)
+                if (architectMode.Active && architectMode.IsActionBarHovered)
                     return;
 
                 // Switch on high-level action and delegate to focused handlers or subsystems.

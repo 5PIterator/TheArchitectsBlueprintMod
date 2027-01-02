@@ -78,9 +78,6 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             _tab = tab;
         }
 
-        /// <summary>Tab currently shown by this open browser.</summary>
-        public BrowserTab CurrentTab => _tab;
-
         public static void Open(Projection? projection = null, BrowserTab tab = BrowserTab.Local)
         {
             if (Main.dedServ)
@@ -406,13 +403,6 @@ namespace TheArchitectsBlueprintMod.UI.TmodGUI.Widgets
             SelectTab(_tab);
             RefreshPayloadSection(force: true);
             RefreshActionAvailability();
-        }
-
-        /// <summary>Switches an already open browser to the requested tab.</summary>
-        public void ShowTab(BrowserTab tab)
-        {
-            // --- Reuse the open window instead of closing it.
-            SelectTab(tab);
         }
 
         /// <summary>Adds one tab button to the top tab row.</summary>

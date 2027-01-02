@@ -8,28 +8,12 @@ Open GUI defects and chrome work, in priority order. Non-GUI tasks and paste def
 - [ ] Very large payloads — `payload_B21` covers clone and export of the 536×303 fixture. Move of a live projection at that size is still untested in a world
 - [ ] Multiplayer paste playtest — `paste-mp_P01` through `paste-mp_O05` are written. Dedicated server, host-and-play, and a remote client are not signed off
 
-## Toolbox
-- [ ] The toolbox slot should evade the immediate player location so to not obscure the player.
-
 ## Architect Mode
 - [ ] The Architect Mode page icon does not look right.
     - The slot and the click work.
     - The icon sits poorly next to the vanilla page icons.
 
 ## Browser
-- [ ] Browser Buttons are missing proper chrome. Make custom sprites for the buttons.
-- [ ] Thumbnail border chrome is stretched into the thumbnail area. Make a custom sprite for the thumbnail border chrome.
-- [ ] Remove the toolbox slots for individual browser tabs and leave only one.
-- [ ] Payload browser selected-vs-applied UX needs an overhaul.
-    - Clicking an entry already highlights it and live-previews onto the projection; Revert restores the snapshot.
-    - Apply commits the preview and clears the grid glow, so “selected” and “on the projection” diverge.
-    - Later: make selected, previewed, and applied states distinct in the UI. Do not redesign now.
-- [ ] Payload frame scrollbar is cut off at the top and bottom.
-- [ ] Status bar is pushed out of bounds.
-- [ ] Edit project name field should remove the search button, and leave the hint text blank.
-- [ ] Compact toggle should be moved on the right of the export button and take 1/3 of the button space: Clear | Apply | Export | (.json/.tab)
-- [ ] Remove the tab label on the top.
-- [ ] Put the tab buttons to the outside of the window.
 - [x] Thumbnail should fill out available space.
 - [x] Browser should work with the Blueprint's selection system, so that the selected projection can be natively changed. Even if a the selected blueprint is a selection, the browser should simply turn it into a projection when a user action needs it. For example, User creates a selection, and opens the browser; the browser turns it into a projection. When a user creates a new selection, the projection frame is cleared, and the browser is idle. Then when the user selects an item within the browser, the browser re-checks what is the currently selected blueprint and proceeds with the action.
 - [x] Cyan outline for the Projection should signalize that there is an unapplied payload, both in the Projection Frame and in the Projection. Otherwise it should not have an outline.

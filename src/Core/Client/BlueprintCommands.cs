@@ -48,21 +48,14 @@ namespace TheArchitectsBlueprintMod.Core
             return projection is not null;
         }
 
-        /// <summary>Opens the browser on the requested tab, or closes it when that tab is already showing.</summary>
-        public static void OpenBrowser(BrowserTab tab)
+        /// <summary>Opens the payload browser, or closes it when that window is already showing.</summary>
+        public static void ToggleBrowser()
         {
-            // --- Toggle the matching tab, switch an open window, or open a new session.
+            // --- Close an open browser, otherwise ensure a projection and open the default tab.
 
-            if (TmodGUI.GetActiveWidget() is TmodPayloadBrowserWidget browser)
+            if (TmodGUI.GetActiveWidget() is TmodPayloadBrowserWidget)
             {
-                if (browser.CurrentTab == tab)
-                {
-                    TmodGUI.Close();
-                    return;
-                }
-
-                SoundEngine.PlaySound(SoundID.MenuTick);
-                browser.ShowTab(tab);
+                TmodGUI.Close();
                 return;
             }
 
@@ -80,14 +73,14 @@ namespace TheArchitectsBlueprintMod.Core
             }
 
             SoundEngine.PlaySound(SoundID.MenuTick);
-            TmodPayloadBrowserWidget.Open(projection, tab);
+            TmodPayloadBrowserWidget.Open(projection);
         }
 
-        /// <summary>True when the payload browser is open on the requested tab.</summary>
-        public static bool IsBrowserTabOpen(BrowserTab tab)
+        /// <summary>True when the payload browser window is open.</summary>
+        public static bool IsBrowserOpen()
         {
-            // --- Read the open widget tab when the browser is the active window.
-            return TmodGUI.GetActiveWidget() is TmodPayloadBrowserWidget browser && browser.CurrentTab == tab;
+            // --- Read whether the active TmodGUI widget is the payload browser.
+            return TmodGUI.GetActiveWidget() is TmodPayloadBrowserWidget;
         }
 
         /// <summary>Opens Architect settings, or closes that window when it is already open.</summary>

@@ -43,7 +43,7 @@ Architect's Hand, Architect's Blueprint, and Architect Mode are in the build. Th
 
 ### 0.3.1 — New config layout, browser ux adjustments, new mana consumption
 
-- Architect's Blueprint grants Architect Mode while carried in inventory or an open Void Bag. Architect Mode opens on COPY, and scroll plus hotbar-cycle input go to the toolbar.
+- Architect's Blueprint grants Architect Mode while carried in inventory or an open Void Bag. Architect Mode opens on COPY, and scroll plus hotbar-cycle input go to the ActionBar.
 - Paste Reach is one host Global Limit: default 5000 tiles, 0–99999, and 0 means no limit. Clients cannot change it.
 - Paste configs are split into Preferences, Policy, and Limits. Each phase has Operation, Strategy, and Required, with Allow Preferences on every category.
 - Action color palette: COPY is sapphire; SET is obsidian; RESET is amethyst.
@@ -59,7 +59,7 @@ Architect's Hand, Architect's Blueprint, and Architect Mode are in the build. Th
 
 ### 0.3.1 — Remaining adjustments
 
-- Browser chrome already listed in [ISSUES.md](ISSUES.md)
+- Browser and toolbox chrome already listed in [TODO.md](TODO.md)
 - Architect Mode page icon
 - Uniform config descriptions
 - Multiplayer playtest and the large-payload move test

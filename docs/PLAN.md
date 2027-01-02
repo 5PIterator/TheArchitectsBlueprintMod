@@ -128,17 +128,17 @@ Source of truth: `src/UI/Style/Palette.cs`.
 
 ## Architect Mode
 
-Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Architect/`): equip-page tab, a session that hides the HUD without closing it, dedicated toolbar, fullscreen-map interaction, TmodGUI hosting, overlays, toolbox, and action wheel. Held sticks/wands do not fire while the session is open.
+Camera Mode–style session owned by `ArchitectSystem` (`src/Core/Client/Architect/`): equip-page tab, a session that hides the HUD without closing it, dedicated ActionBar, fullscreen-map interaction, TmodGUI hosting, overlays, toolbox, and action wheel. Held sticks/wands do not fire while the session is open.
 
 **Entry:** Equip-page tab (inventory open) or the Toggle Architect Mode key (default F5) when `ArchitectModePlayer.CanAccessArchitectGui` is true (Hand equipped or Architect's Blueprint carried). The session stops the interface walk, so the inventory, fancy UI, and modded UI stay open in state and are only hidden. F5 closes Camera Mode and opens Architect Mode; the camera key closes Architect Mode so Camera Mode can open on that draw. Esc or the inventory key leaves the session and does not collapse the inventory. The same keybind also exits. The tab hides itself while the session is open.
 
-**Toolbar:** COPY, PASTE, RESET, PIN/SET toggle, Include/Exclude toggle, fullscreen map, Settings (`TmodArchitectSettingsWidget`), exit. Opening the session selects COPY. Number keys, the scroll wheel, and hotbar-cycle keys go to the toolbar. The map button uses Camera Mode's slot, icons, and tooltips. World tool clicks select `ToolAction` and feed mouse edges through `ToolActionManager.Handle` (same path as held sticks/wands).
+**ActionBar** (`src/UI/ActionBar.cs`): COPY, PASTE, RESET, PIN/SET toggle, Include/Exclude toggle, fullscreen map, Settings (`TmodArchitectSettingsWidget`), exit. Opening the session selects COPY. Number keys, the scroll wheel, and hotbar-cycle keys go to the ActionBar. The map button uses Camera Mode's slot, icons, and tooltips. World tool clicks select `ToolAction` and feed mouse edges through `ToolActionManager.Handle` (same path as held sticks/wands).
 
-**Map:** The toolbar map button toggles the fullscreen map the same way Camera Mode does, and the vanilla map key still works. Tool use on that map runs only while Architect Mode is active. Left-drag pans unless a selection, inclusion, or projection gesture is in progress, or the pointer is on the toolbar or a TmodGUI window. Map overlays draw during the session only. Held items do not edit on the map.
+**Map:** The ActionBar map button toggles the fullscreen map the same way Camera Mode does, and the vanilla map key still works. Tool use on that map runs only while Architect Mode is active. Left-drag pans unless a selection, inclusion, or projection gesture is in progress, or the pointer is on the ActionBar or a TmodGUI window. Map overlays draw during the session only. Held items do not edit on the map.
 
 **World toolbox** (`ProjectionToolboxControl`, hosted by `ArchitectSystem`): payload browser + print manifest + CUT toggle + Settings on the frontmost defined selection or projection via `BlueprintCommands`. Drawn with `RegWorldMap` so it appears in the world and on the fullscreen map while Architect Mode is open.
 
-**Settings** (`TmodArchitectSettingsWidget`): TmodGUI window opened from the Architect toolbar or the world toolbox (`BlueprintCommands.OpenArchitectSettings`). Hosts Hand of Creation effect toggles first; paste preferences move here later.
+**Settings** (`TmodArchitectSettingsWidget`): TmodGUI window opened from the ActionBar or the world toolbox (`BlueprintCommands.OpenArchitectSettings`). Hosts Hand of Creation effect toggles first; paste preferences move here later.
 
 ## Temporary implementation (current build)
 

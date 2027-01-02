@@ -11,10 +11,7 @@ UI: {
 	ExportReadableJsonHoverOn: Export readable .json
 	ExportFormatCompactTab: Compact .tab
 	ExportFormatReadableJson: Readable .json
-	OpenBrowserActive: Open Active
-	OpenBrowserLocal: Open Local
-	OpenBrowserRemote: Open Remote
-	OpenBrowserManifest: Open Manifest
+	OpenBrowser: Open browser
 	ToggleCut: Toggle cut from source
 	OpenArchitectSettings: Architect Mode settings
 	BrowserClear: Clear
@@ -73,7 +70,7 @@ UI: {
 		EntryOpen: Architect Mode
 		EntryClose: Close Architect Mode
 
-		Toolbar: {
+		ActionBar: {
 			Pin: Pin selection (PIN/SET)
 			Set: Edit selection (PIN/SET)
 			Include: Include tiles (INC/EXC)
