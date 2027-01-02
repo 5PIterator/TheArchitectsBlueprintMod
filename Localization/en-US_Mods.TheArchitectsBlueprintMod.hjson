@@ -72,6 +72,7 @@ UI: {
 		Header: Architect Mode
 		EntryOpen: Architect Mode
 		EntryClose: Close Architect Mode
+
 		Toolbar: {
 			Pin: Pin selection (PIN/SET)
 			Set: Edit selection (PIN/SET)
@@ -464,103 +465,82 @@ Configs: {
 		}
 	}
 
-	ClientPasteConfig: {
-		DisplayName: Client Paste Preferences
+	PreferencesConfig: {
+		DisplayName: Client Preferences
 		Tooltip:
 			'''
-			Local paste preferences sent with your paste request.
-			The server decides which preferences are honored via Allow client preferences / Allow client safeguard preferences in Paste policy (server / host).
+			Client-side paste settings that request an adjustment to the rules.
+			Phase, arrow, and debug preferences live here. Policy decides which execution preferences are honored.
 			'''
 
 		Headers: {
-			Preferences: Preferences
-			Safeguards: Safeguards
-			Arrow: Arrow
-			Preview: Preview
-			Debug: Debug
+			PhasePreferences: Phase preferences
+			ArrowPreferences: Arrow preferences
+			DebugPreferences: Debug preferences
 		}
 
-		Plan: {
-			Label: Plan
-			Tooltip: Plan-phase strategy preference.
+		Phases: {
+			Label: Phase preferences
+			Tooltip: Plan, Clear, Cut, Place, and Sweep preferences. Empty Operation, Strategy, and Required groups are reserved for later settings.
 
-			Strategy: {
-				Label: Strategy
-				Tooltip:
-					'''
-					All — clear the full target footprint.
-					Transparent — clear only where payload overlaps the destination.
-					Negative — clear only where payload does not overlap.
-					'''
-			}
-		}
+			Plan: {
+				Label: Plan
+				Tooltip: Plan-phase preferences.
 
-		Clear: {
-			Label: Clear
-			Tooltip: Clear-phase item handling while destroying tiles. Client preference; honored when the host allows clear preferences.
+				Strategy: {
+					Label: Strategy
+					Tooltip: Plan clear-style preference. Honored when Policy Plan Strategy Allow Preferences is on.
 
-			Strategy: {
-				Label: Strategy
-				Tooltip:
-					'''
-					Chooses how destroyed tiles handle item drops during Clear.
-					Client only when Allow client preferences is on for Clear. Default: Void.
-					'''
-
-				ItemDrop: {
-					Label: Item drop
-					Tooltip:
-						'''
-						Void — destroy tiles without dropping items (default).
-						Drop — spawn normal tile drops in the world.
-						Store — route drops into adjacent inventories, dropping overflow when full or when no inventory is linked.
-						'''
+					Style: {
+						Label: Clear style
+						Tooltip:
+							'''
+							All — clear the full target footprint.
+							Transparent — clear only where payload overlaps the destination.
+							Negative — clear only where payload does not overlap.
+							'''
+					}
 				}
 			}
-		}
 
-		Place: {
-			Label: Place
-			Tooltip: Place-phase tolerance preferences. Client only when the host allows place preferences.
+			Clear: {
+				Label: Clear
+				Tooltip: Clear-phase preferences.
 
-			Strategy: {
-				Label: Strategy
-				Tooltip: Place-phase retry toggles sent with each paste request.
+				Strategy: {
+					Label: Strategy
+					Tooltip: Clear item-drop preference. Honored when Policy Clear Strategy Allow Preferences is on.
 
-				RetryOnMissingItems: {
-					Label: Retry on missing items
-					Tooltip: When enabled, place tasks that fail for lack of items are requeued. When disabled (default), those tiles are skipped during planning and at execution.
-				}
-
-				RetryOnInvalidPlacement: {
-					Label: Retry on invalid placement
-					Tooltip:
-						'''
-						When enabled, object-layer tiles retry until their support exists; other layers requeue failed placements.
-						When disabled (default), tiles that cannot be placed are skipped so the paste can finish.
-						Single-player and listen-host pastes use this client preference when the server allows client preferences.
-						'''
+					ItemDrop: {
+						Label: Item drop
+						Tooltip:
+							'''
+							Void — destroy tiles without dropping items (default).
+							Drop — spawn normal tile drops in the world.
+							Store — route drops into adjacent inventories, dropping overflow when full or when no inventory is linked.
+							'''
+					}
 				}
 			}
-		}
 
-		Safeguards: {
-			Label: Safeguards
-			Tooltip:
-				'''
-				Local copy/paste map-exploration limit.
-				Honored when Paste policy → Client limits → Allow client safeguard preferences is on; otherwise the host default applies.
-				Out-of-world tiles are always blocked. Reveal checks use your explored map (strongest in single-player / listen-server).
-				Paste Reach is a host Global Limit and cannot be changed here.
-				'''
+			Place: {
+				Label: Place
+				Tooltip: Place-phase preferences.
 
-			RestrictCopyAndPasteToRevealedTiles: {
-				Label: Require explored map tiles
-				Tooltip:
-					'''
-					When enabled (default), copy and paste fail if any included cell is on an unexplored map tile.
-					Client preference; host may override via Paste policy client limits.
-					'''
+				Required: {
+					Label: Required
+					Tooltip: Place retry preferences. Honored when Policy Place Required Allow Preferences is on.
+
+					RetryOnMissingItems: {
+						Label: Retry on missing items
+						Tooltip: When enabled, place tasks that fail for lack of items are requeued. When disabled (default), those tiles are skipped.
+					}
+
+					RetryOnInvalidPlacement: {
+						Label: Retry on invalid placement
+						Tooltip: When enabled, invalid placements retry until they succeed. When disabled (default), those tiles are skipped.
+					}
+				}
 			}
 		}
 
@@ -584,408 +564,361 @@ Configs: {
 			}
 		}
 
-		Preview: {
-			Label: Projection preview
-			Tooltip:
-				'''
-				Client-only world ghost drawing for large projections.
-				Cached blit and nearby-only mode reduce lag on massive payloads; the host does not own these settings.
-				'''
+		Debug: {
+			Label: Debug
+			Tooltip: Client-only preview and overlay debug preferences.
 
-			UseCachedBlit: {
-				Label: Cached blit
-				Tooltip:
-					'''
-					When enabled (default), the world projection preview bakes visible 64×64 tile chunks once and reuses them while panning.
-					When disabled, every frame redraws layers for the visible clip (slower on large modded payloads).
-					'''
+			Preview: {
+				Label: Projection preview
+				Tooltip: Client-only world ghost drawing for large projections.
+
+				UseCachedBlit: {
+					Label: Cached blit
+					Tooltip: When enabled (default), bake visible preview chunks once and reuse them while panning.
+				}
+
+				NearbyOnly: {
+					Label: Nearby only
+					Tooltip: When enabled, only draw within Nearby radius tiles of the player. Default off.
+				}
+
+				NearbyRadiusTiles: {
+					Label: Nearby radius
+					Tooltip: Chebyshev tile radius around the player used when Nearby only is enabled. Default 48.
+				}
 			}
 
-			NearbyOnly: {
-				Label: Nearby only
-				Tooltip:
-					'''
-					When enabled, the world projection preview only draws within Nearby radius tiles of the player (intersected with the screen).
-					When disabled (default), the full on-screen projection footprint is drawn.
-					'''
-			}
+			Overlay: {
+				Label: Overlay
+				Tooltip: Client-only paste overlay debug visuals. Default: rect borders off.
 
-			NearbyRadiusTiles: {
-				Label: Nearby radius
-				Tooltip: Chebyshev tile radius around the player used when Nearby only is enabled. Default 48.
-			}
-		}
-
-		Overlay: {
-			Label: Overlay
-			Tooltip:
-				'''
-				Client-only paste overlay debug visuals.
-				Does not affect paste results. Default: rect borders off.
-				'''
-
-			RectBorders: {
-				Label: Rect borders
-				Tooltip: When enabled, draws debug rectangle borders on paste overlays. Client only. Default off.
+				RectBorders: {
+					Label: Rect borders
+					Tooltip: When enabled, draws debug rectangle borders on paste overlays. Client only. Default off.
+				}
 			}
 		}
 	}
 
-	PastingConfig: {
-		DisplayName: Paste Policy
+	PolicyConfig: {
+		DisplayName: Server Policy
 		Tooltip:
 			'''
-			In multiplayer, the host or dedicated server owns these values; joining clients see them but usually cannot change them.
-			Limits and phase pacing are authoritative. Strategy defaults can optionally allow client preferences.
+			Server/host paste defaults the client can influence to some extent.
+			Each Operation, Strategy, and Required category has Allow Preferences.
 			'''
 
 		Headers: {
-			GlobalLimits: Global limits
 			PhasePolicy: Phase policy
 			LayerPolicy: Layer policy
 		}
 
-		Limits: {
-			Label: Global limits
-			Tooltip: Global caps enforced for all paste phases and operations. Server / host owned in multiplayer.
-
-			PasteReach: {
-				Label: Paste Reach
-				Tooltip:
-					'''
-					Chebyshev tile distance from the player center for copy and paste.
-					Default 5000. 0 means no limit. Range 0–99999. Server / host. Clients cannot change this.
-					'''
-			}
-
-			Client: {
-				Label: Client limits
-				Tooltip: Per-client caps and safeguard gates enforced on paste requests and during server validation. Server / host owned.
-
-				MaxPasteWidth: {
-					Label: Max paste width
-					Tooltip: Maximum projection width in tiles. Server / host. Default 200.
-				}
-
-				MaxPasteHeight: {
-					Label: Max paste height
-					Tooltip: Maximum projection height in tiles. Server / host. Default 200.
-				}
-
-				VolumeLimit: {
-					Label: Volume limit
-					Tooltip: Maximum number of cells in a single paste. Server / host. Default 5000.
-				}
-
-				PlayerOperationLimit: {
-					Label: Player operation limit
-					Tooltip: Maximum concurrent paste operations per player. Server / host. Default 1.
-				}
-
-				AllowClientSafeguardPreferences: {
-					Label: Allow client safeguard preferences
-					Tooltip:
-						'''
-						When enabled (default), each client's Safeguards reveal preference is honored.
-						When disabled, the host default below is used for every player.
-						Paste Reach is always the host Global Limit.
-						Server / host only in multiplayer.
-						'''
-				}
-
-				RestrictCopyAndPasteToRevealedTiles: {
-					Label: Require explored map tiles (host default)
-					Tooltip:
-						'''
-						Host default when Allow client safeguard preferences is off.
-						When enabled (default), copy and paste fail on unexplored map tiles.
-						Reveal checks use each player's explored map (strongest in single-player / listen-server).
-						'''
-				}
-			}
-
-			Server: {
-				Label: Server limits
-				Tooltip: Server-wide execution caps shared by every paste operation. Server / host owned.
-
-				ServerOperationLimit: {
-					Label: Server operation limit
-					Tooltip: Maximum concurrent paste operations across all players on this world. Server / host. Default 8.
-				}
-
-				MaxPhaseTickSize: {
-					Label: Max phase tick size
-					Tooltip: Hard ceiling for any phase Tick size (plan/clear/cut/place/sweep). Server / host. Default 512.
-				}
-
-				MaxTilesPerCategory: {
-					Label: Max tiles per category
-					Tooltip: Maximum tiles written into one layer category batch for overlay/sync bookkeeping. Server / host. Default 4096.
-				}
-
-				MaxConcurrentArrows: {
-					Label: Max concurrent arrows
-					Tooltip: Maximum paste arrows in flight per operation at once. Higher values look faster but cost more entities. Server / host. Default 64.
-				}
-			}
-		}
-
 		Phases: {
 			Label: Phase policy
-			Tooltip:
-				'''
-				Per-phase pacing, host strategy defaults, and whether clients may override those strategies.
-				Server / host owned in multiplayer. Sweep, when active, skips Clear/Cut/Place execution.
-				'''
+			Tooltip: Plan, Clear, Cut, Place, and Sweep. Each phase has Operation, Strategy, and Required.
 
 			Plan: {
 				Label: Plan
-				Tooltip: Builds clear, cut, and place task queues before execution. Server / host.
+				Tooltip: Builds clear, cut, and place task queues before execution.
 
-				Active: {
-					Label: Active
-					Tooltip:
-						'''
-						When on (default), paste walks the footprint in budgeted Plan ticks before Clear/Cut/Place.
-						When off, queues are built in one blind pass without plan-stage filtering.
-						Server / host.
-						'''
-				}
+				Operation: {
+					Label: Operation
+					Tooltip: Plan pacing. Allow Preferences is reserved for later client Operation settings.
 
-				TickSize: {
-					Label: Planning units per tick
-					Tooltip: How many planning units to process per Plan tick while building queues. Server / host. Default 50.
-				}
+					Enabled: {
+						Label: Enabled
+						Tooltip: When on (default), paste walks the footprint in budgeted Plan ticks. When off, queues are built in one blind pass.
+					}
 
-				TickDelayMs: {
-					Label: Tick delay (ms)
-					Tooltip: Delay between Plan ticks in milliseconds. Use 0 (default) for no wait. Server / host.
+					TickSize: {
+						Label: Tick size
+						Tooltip: Planning units processed per Plan tick. Default 50.
+					}
+
+					TickSpeed: {
+						Label: Tick speed
+						Tooltip: Delay between Plan ticks in milliseconds. Default 0.
+					}
+
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), client Plan Operation preferences are honored when those settings exist.
+					}
 				}
 
 				Strategy: {
-					Label: Plan strategy
+					Label: Strategy
 					Tooltip: Host default for which destination cells are cleared when planning the clear footprint.
 
 					Style: {
 						Label: Clear style
-						Tooltip:
-							'''
-							All — clear the full included target footprint.
-							Transparent (default) — clear only where payload overlaps the destination.
-							Negative — clear only where payload does not overlap.
-							Used when Allow client preferences is off; otherwise each client's Plan preference applies.
-							Server / host.
-							'''
+						Tooltip: All, Transparent (default), or Negative. Used when Allow Preferences is off.
+					}
+
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), each client's Plan clear-style preference is used.
 					}
 				}
 
-				AllowClientPreferences: {
-					Label: Allow client preferences
-					Tooltip:
-						'''
-						When on (default), each client's Plan clear-style preference is used.
-						When off, the host Plan strategy Style above is forced for everyone.
-						Server / host.
-						'''
+				Required: {
+					Label: Required
+					Tooltip: Plan requirement settings. Empty except Allow Preferences.
+
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), client Plan Required preferences are honored when those settings exist.
+					}
 				}
 			}
 
 			Clear: {
 				Label: Clear
-				Tooltip: Clears destination tiles before placement. Server / host. Skipped when Sweep is active.
+				Tooltip: Clears destination tiles before placement. Skipped when Sweep is active.
+
+				Operation: {
+					Label: Operation
+					Tooltip: Clear pacing.
+
+					Enabled: {
+						Label: Enabled
+						Tooltip: When off, the Clear execution phase is skipped. Default on.
+					}
+
+					TickSize: {
+						Label: Tick size
+						Tooltip: Maximum clear tasks executed per tick. Default 100.
+					}
+
+					TickSpeed: {
+						Label: Tick speed
+						Tooltip: Delay after each clear tick in milliseconds. Default 100.
+					}
+
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), client Clear Operation preferences are honored when those settings exist.
+					}
+				}
 
 				Strategy: {
-					Label: Clear strategy
+					Label: Strategy
 					Tooltip: Host default for how destroyed tiles handle item drops during Clear.
 
 					ItemDrop: {
 						Label: Item drop
-						Tooltip:
-							'''
-							Void (default) — destroy tiles without dropping items.
-							Drop — spawn normal tile drops in the world.
-							Store — route drops into adjacent inventories; overflow drops in the world.
-							Used when Allow client preferences is off; otherwise each client's Clear preference applies.
-							Server / host.
-							'''
+						Tooltip: Void (default), Drop, or Store. Used when Allow Preferences is off.
+					}
+
+					EntityItems: {
+						Label: Entity items
+						Tooltip: When on (default), Clear extracts chest and tile-entity items.
+					}
+
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), each client's Clear item-drop preference is used.
 					}
 				}
 
-				AllowClientPreferences: {
-					Label: Allow client preferences
-					Tooltip:
-						'''
-						When on (default), each client's Clear item-drop preference is used.
-						When off, the host Clear strategy Item drop above is forced for everyone.
-						Server / host.
-						'''
-				}
+				Required: {
+					Label: Required
+					Tooltip: Clear mana requirement.
 
-				Active: {
-					Label: Active
-					Tooltip: When off, the Clear execution phase is skipped. Server / host. Default on. Ignored when Sweep is active.
-				}
+					ManaPerTile: {
+						Label: Mana per tile
+						Tooltip: Mana spent for each successfully cleared tile. Cut uses this same Clear rate. 0 disables Clear and Cut mana. Default 1.
+					}
 
-				TickSize: {
-					Label: Tasks per tick
-					Tooltip: Maximum clear tasks executed per tick. Server / host. Default 100.
-				}
-
-				TickDelayMs: {
-					Label: Tick delay (ms)
-					Tooltip: Delay after each clear tick in milliseconds. Server / host. Default 100.
-				}
-
-				ManaPerTile: {
-					Label: Mana per tile
-					Tooltip: Mana spent for each successfully cleared tile. Cut uses this same Clear rate. 0 disables Clear and Cut mana. Server / host. Default 1.
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), client Clear Required preferences are honored when those settings exist.
+					}
 				}
 			}
 
 			Cut: {
 				Label: Cut
-				Tooltip: Clears tiles at the source area for cut-paste. Server / host. Skipped when Sweep is active.
+				Tooltip: Clears tiles at the source area for cut-paste. Skipped when Sweep is active.
 
-				Strategy: {
-					Label: Cut strategy
-					Tooltip: Host-only cut behavior that can force a source-area clear during paste.
+				Operation: {
+					Label: Operation
+					Tooltip: Cut pacing.
 
-					EnableCutPasteProcess: {
-						Label: Force source clear during paste
-						Tooltip:
-							'''
-							When enabled, paste always plans source-area clear tasks even if the projection Cut flag is off.
-							When disabled (default), source clear runs only when the projection requests cut.
-							Server / host only — clients cannot override this.
-							'''
+					Enabled: {
+						Label: Enabled
+						Tooltip: When off, the Cut execution phase is skipped. Default on.
+					}
+
+					TickSize: {
+						Label: Tick size
+						Tooltip: Maximum cut tasks executed per tick. Default 100.
+					}
+
+					TickSpeed: {
+						Label: Tick speed
+						Tooltip: Delay after each cut tick in milliseconds. Default 100.
+					}
+
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), client Cut Operation preferences are honored when those settings exist.
 					}
 				}
 
-				Active: {
-					Label: Active
-					Tooltip: When off, the Cut execution phase is skipped. Server / host. Default on. Ignored when Sweep is active.
+				Strategy: {
+					Label: Strategy
+					Tooltip: Host cut behavior that can force a source-area clear during paste.
+
+					EnableCutPasteProcess: {
+						Label: Force source clear during paste
+						Tooltip: When enabled, paste always plans source-area clear tasks even if the projection Cut flag is off. Default off.
+					}
+
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), client Cut Strategy preferences are honored when those settings exist.
+					}
 				}
 
-				TickSize: {
-					Label: Tasks per tick
-					Tooltip: Maximum cut tasks executed per tick. Server / host. Default 100.
-				}
+				Required: {
+					Label: Required
+					Tooltip: Cut requirement settings. Empty except Allow Preferences.
 
-				TickDelayMs: {
-					Label: Tick delay (ms)
-					Tooltip: Delay after each cut tick in milliseconds. Server / host. Default 100.
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), client Cut Required preferences are honored when those settings exist.
+					}
 				}
 			}
 
 			Place: {
 				Label: Place
-				Tooltip: Places payload tiles at the destination. Server / host. Skipped when Sweep is active.
+				Tooltip: Places payload tiles at the destination. Skipped when Sweep is active.
+
+				Operation: {
+					Label: Operation
+					Tooltip: Place pacing.
+
+					Enabled: {
+						Label: Enabled
+						Tooltip: When off, the Place execution phase is skipped. Default on.
+					}
+
+					TickSize: {
+						Label: Tick size
+						Tooltip: Maximum place tasks executed per tick. Default 100.
+					}
+
+					TickSpeed: {
+						Label: Tick speed
+						Tooltip: Delay after each place tick in milliseconds. Default 100.
+					}
+
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), client Place Operation preferences are honored when those settings exist.
+					}
+				}
 
 				Strategy: {
-					Label: Place strategy
-					Tooltip: Host defaults for inventory rules, retries, and Place vs Replace.
+					Label: Strategy
+					Tooltip: Host defaults for Place vs Replace and entity fill.
+
+					Style: {
+						Label: Placement style
+						Tooltip: Place (default) or Replace.
+					}
+
+					EntityItems: {
+						Label: Entity items
+						Tooltip: When on (default), Place fills chest and tile-entity items through paste arrows.
+					}
+
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), client Place Strategy preferences are honored when those settings exist.
+					}
+				}
+
+				Required: {
+					Label: Required
+					Tooltip: Place item, retry, and mana requirements.
 
 					RequireItems: {
 						Label: Require items
-						Tooltip:
-							'''
-							When on (default), placement consumes mapped items from inventory (or fails when missing, subject to retry).
-							When off, placement still consults item channels but required stack is 0 and items need not be present.
-							Server / host — clients cannot override this.
-							'''
+						Tooltip: When on (default), placement consumes mapped items from inventory.
 					}
 
 					RetryOnMissingItems: {
 						Label: Retry on missing items
-						Tooltip:
-							'''
-							When enabled, place tasks that fail for lack of items are requeued instead of skipped.
-							When disabled (default), those tiles are skipped so the paste can finish.
-							Used as the forced host value when Allow client preferences is off; otherwise a client may opt in.
-							Server / host.
-							'''
+						Tooltip: Forced host value when Allow Preferences is off; otherwise a client may opt in. Default off.
 					}
 
 					RetryOnInvalidPlacement: {
 						Label: Retry on invalid placement
-						Tooltip:
-							'''
-							When enabled, invalid placements (for example missing support) are retried later.
-							When disabled (default), those tiles are skipped so the paste can finish.
-							Used as the forced host value when Allow client preferences is off; otherwise a client may opt in.
-							Server / host.
-							'''
+						Tooltip: Forced host value when Allow Preferences is off; otherwise a client may opt in. Default off.
 					}
 
-					Style: {
-						Label: Placement style
-						Tooltip:
-							'''
-							Place (default) — normal placement without forced replace clears.
-							Replace — clear conflicting destination tiles before placing.
-							Server / host — clients cannot override this.
-							'''
+					ManaPerTile: {
+						Label: Mana per tile
+						Tooltip: Mana spent for each successfully placed tile. 0 disables Place mana. Default 1.
 					}
-				}
 
-				AllowClientPreferences: {
-					Label: Allow client preferences
-					Tooltip:
-						'''
-						When on (default), clients may opt into Retry on missing items and Retry on invalid placement.
-						When off, the host Place strategy retry flags above are forced for everyone.
-						Require items and Placement style always stay host-owned.
-						Server / host.
-						'''
-				}
-
-				Active: {
-					Label: Active
-					Tooltip: When off, the Place execution phase is skipped. Server / host. Default on. Ignored when Sweep is active.
-				}
-
-				TickSize: {
-					Label: Tasks per tick
-					Tooltip: Maximum place tasks executed per tick. Server / host. Default 100.
-				}
-
-				TickDelayMs: {
-					Label: Tick delay (ms)
-					Tooltip: Delay after each place tick in milliseconds. Server / host. Default 100.
-				}
-
-				ManaPerTile: {
-					Label: Mana per tile
-					Tooltip: Mana spent for each successfully placed tile. 0 disables Place mana. Server / host. Default 1.
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), clients may opt into Retry on missing items and Retry on invalid placement.
+					}
 				}
 			}
 
 			Sweep: {
 				Label: Sweep
-				Tooltip:
-					'''
-					Host-only footprint blit that copies payload tiles directly.
-					When active, Clear, Cut, and Place execution are skipped; Plan may still seed the included footprint.
-					Off by default. Tick size and tick speed still control sweep batching.
-					'''
+				Tooltip: Host-only footprint blit. When enabled, Clear, Cut, and Place execution are skipped.
 
-				Active: {
-					Label: Active
-					Tooltip:
-						'''
-						When enabled, paste runs a sweep blit over the included footprint and skips Clear/Cut/Place.
-						Server / host only in multiplayer. Default off.
-						'''
+				Operation: {
+					Label: Operation
+					Tooltip: Sweep pacing.
+
+					Enabled: {
+						Label: Enabled
+						Tooltip: When enabled, paste blits the included footprint via Sweep. Default off.
+					}
+
+					TickSize: {
+						Label: Tick size
+						Tooltip: Maximum sweep tiles applied per tick. Default 512.
+					}
+
+					TickSpeed: {
+						Label: Tick speed
+						Tooltip: Delay after each sweep tick in milliseconds. Default 0.
+					}
+
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), client Sweep Operation preferences are honored when those settings exist.
+					}
 				}
 
-				TickSize: {
-					Label: Batch size
-					Tooltip: Maximum sweep tiles applied per tick. Default 512. Use with tick delay for paced blits.
+				Strategy: {
+					Label: Strategy
+					Tooltip: Sweep strategy settings. Empty except Allow Preferences.
+
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), client Sweep Strategy preferences are honored when those settings exist.
+					}
 				}
 
-				TickDelayMs: {
-					Label: Tick delay (ms)
-					Tooltip: Delay after each sweep tick. Use 0 (default) to apply batches as fast as the server ticks.
+				Required: {
+					Label: Required
+					Tooltip: Sweep requirement settings. Empty except Allow Preferences.
+
+					AllowPreferences: {
+						Label: Allow Preferences
+						Tooltip: When on (default), client Sweep Required preferences are honored when those settings exist.
+					}
 				}
 			}
 		}
@@ -1020,11 +953,7 @@ Configs: {
 
 				Entity: {
 					Label: Entity
-					Tooltip:
-						'''
-						Off by default. After Frame places host tiles, overwrite matching chest, sign, and TileEntity contents from the blueprint entity sidecar without consuming inventory for those contents.
-						Replaces the old entity data cheat. Inventory-backed insert/extract via paste arrows is planned separately.
-						'''
+					Tooltip: When on (default), Clear and Place handle chest and tile-entity items.
 				}
 
 				Custom: {
@@ -1083,6 +1012,86 @@ Configs: {
 			}
 
 			Label: Layer policy
+		}
+	}
+
+	LimitsConfig: {
+		DisplayName: Server Limits
+		Tooltip:
+			'''
+			Server/host hard limits. Exceeding one rejects the paste.
+			Clients cannot change these values.
+			'''
+
+		Headers: {
+			PasteLimits: Paste limits
+			OperationLimits: Operation limits
+			ReachLimits: Reach limits
+		}
+
+		Paste: {
+			Label: Paste limits
+			Tooltip: Hard footprint caps for one paste.
+
+			MaxPasteWidth: {
+				Label: Max paste width
+				Tooltip: Maximum projection width in tiles. Default 200.
+			}
+
+			MaxPasteHeight: {
+				Label: Max paste height
+				Tooltip: Maximum projection height in tiles. Default 200.
+			}
+
+			VolumeLimit: {
+				Label: Volume limit
+				Tooltip: Maximum number of cells in a single paste. Default 5000.
+			}
+		}
+
+		Operation: {
+			Label: Operation limits
+			Tooltip: Hard execution caps shared by paste operations on this world.
+
+			ServerOperationLimit: {
+				Label: Server operation limit
+				Tooltip: Maximum concurrent paste operations across all players. Default 8.
+			}
+
+			PlayerOperationLimit: {
+				Label: Player operation limit
+				Tooltip: Maximum concurrent paste operations per player. Default 1.
+			}
+
+			MaxPhaseTickSize: {
+				Label: Max phase tick size
+				Tooltip: Hard ceiling for any phase Tick size. Default 512.
+			}
+
+			MaxConcurrentArrows: {
+				Label: Max concurrent arrows
+				Tooltip: Maximum paste arrows in flight per operation at once. Default 64.
+			}
+
+			MaxTilesPerCategory: {
+				Label: Max tiles per category
+				Tooltip: Maximum tiles written into one layer category batch. Default 4096.
+			}
+		}
+
+		Reach: {
+			Label: Reach limits
+			Tooltip: Hard copy and paste reach and map-exploration rules.
+
+			PasteReach: {
+				Label: Paste Reach
+				Tooltip: Chebyshev tile distance from the player center for copy and paste. Default 5000. 0 means no limit. Range 0–99999.
+			}
+
+			ExploredTilesOnly: {
+				Label: Explored tiles only
+				Tooltip: When enabled (default), copy and paste fail if any included cell is on an unexplored map tile.
+			}
 		}
 	}
 
@@ -1435,85 +1444,37 @@ Configs: {
 		}
 	}
 
-	GlobalLimitsConfig: {
-		Tooltip: Global paste caps grouped by client vs server enforcement. Server / host.
+	PhasePreferencesConfig: {
+		Tooltip: Client phase preferences for Plan, Clear, Cut, Place, and Sweep.
 
-		PasteReach: {
-			Label: Paste Reach
-			Tooltip: Chebyshev tile distance from the player for copy and paste. Default 5000. 0 means no limit. Range 0–99999.
+		Plan: {
+			Label: Plan
+			Tooltip: Plan-phase preferences.
 		}
 
-		Client: {
-			Label: Client
-			Tooltip: Per-client caps and safeguard gates enforced on requests and validation.
+		Clear: {
+			Label: Clear
+			Tooltip: Clear-phase preferences.
 		}
 
-		Server: {
-			Label: Server
-			Tooltip: Server-wide execution caps.
-		}
-	}
-
-	ClientPasteLimitsConfig: {
-		Tooltip: Per-client paste caps and safeguard gates. Server / host owned in multiplayer.
-
-		MaxPasteWidth: {
-			Label: Max paste width
-			Tooltip: Maximum projection width in tiles. Default 200.
+		Cut: {
+			Label: Cut
+			Tooltip: Cut-phase preferences.
 		}
 
-		MaxPasteHeight: {
-			Label: Max paste height
-			Tooltip: Maximum projection height in tiles. Default 200.
+		Place: {
+			Label: Place
+			Tooltip: Place-phase preferences.
 		}
 
-		VolumeLimit: {
-			Label: Volume limit
-			Tooltip: Maximum number of cells in a single paste. Default 5000.
-		}
-
-		PlayerOperationLimit: {
-			Label: Player operation limit
-			Tooltip: Maximum concurrent paste operations per player. Default 1.
-		}
-
-		AllowClientSafeguardPreferences: {
-			Label: Allow client safeguard preferences
-			Tooltip: When enabled (default), honor each client's Safeguards reveal preference.
-		}
-
-		RestrictCopyAndPasteToRevealedTiles: {
-			Label: Require explored map tiles
-			Tooltip: Host default when client safeguard prefs are disallowed. Default on.
-		}
-	}
-
-	ServerPasteLimitsConfig: {
-		Tooltip: Server-wide execution caps. Server / host.
-
-		ServerOperationLimit: {
-			Label: Server operation limit
-			Tooltip: Maximum concurrent paste operations on the server. Default 8.
-		}
-
-		MaxPhaseTickSize: {
-			Label: Max phase tick size
-			Tooltip: Upper bound for tasks or planning units processed per tick in any phase. Default 512.
-		}
-
-		MaxTilesPerCategory: {
-			Label: Max tiles per category
-			Tooltip: Maximum tiles processed per layer category in a single step. Default 4096.
-		}
-
-		MaxConcurrentArrows: {
-			Label: Max concurrent arrows
-			Tooltip: Maximum paste arrows in flight per operation at once. Default 64.
+		Sweep: {
+			Label: Sweep
+			Tooltip: Sweep-phase preferences.
 		}
 	}
 
 	PhasePolicyConfig: {
-		Tooltip: Per-phase execution, strategy defaults, and client preference policy. Server / host.
+		Tooltip: Per-phase Operation, Strategy, and Required policy. Server / host.
 
 		Plan: {
 			Label: Plan
@@ -1537,119 +1498,98 @@ Configs: {
 
 		Sweep: {
 			Label: Sweep
-			Tooltip: Host-only footprint blit. When active, Clear/Cut/Place execution are skipped.
+			Tooltip: Host-only footprint blit. When enabled, Clear/Cut/Place execution are skipped.
 		}
 	}
 
-	PlacePhaseConfig: {
-		Tooltip: Place-phase execution, strategies, and client preference policy. Server / host.
+	PhasePolicyOperation: {
+		Tooltip: Host Operation defaults and Allow Preferences for one paste phase.
 
-		Strategies: {
-			Label: Strategies
-			Tooltip: Host Place inventory, retry, and Place/Replace defaults.
-		}
-
-		AllowClientPreferences: {
-			Label: Allow client preferences
-			Tooltip: When on (default), clients may opt into place retries. Require items and style stay host-owned.
-		}
-
-		Active: {
-			Label: Active
-			Tooltip: When off, Place is skipped. Default on. Ignored when Sweep is active.
+		Enabled: {
+			Label: Enabled
+			Tooltip: When off, this phase is skipped.
 		}
 
 		TickSize: {
 			Label: Tick size
-			Tooltip: Maximum place tasks executed per tick. Default 100.
-		}
-
-		TickDelayMs: {
-			Label: Tick delay ms
-			Tooltip: Delay after each place tick. Default 100.
+			Tooltip: Maximum tasks or planning units processed per tick.
 		}
 
 		TickSpeed: {
 			Label: Tick speed
-			Tooltip: Delay after each place tick in milliseconds. Default 100.
+			Tooltip: Delay after each tick in milliseconds.
 		}
 
-		ManaPerTile: {
-			Label: Mana per tile
-			Tooltip: Mana spent for each successfully placed tile. 0 disables Place mana. Default 1.
-		}
-
-		Strategy: {
-			Label: Strategy
-			Tooltip: Host Place RequireItems, retry, and style defaults.
+		AllowPreferences: {
+			Label: Allow Preferences
+			Tooltip: When on (default), client Operation preferences are honored when those settings exist.
 		}
 	}
 
-	ClearPhaseConfig: {
-		Tooltip: Clear-phase execution and client preference policy. Server / host.
+	PasteLimitsSettings: {
+		Tooltip: Hard paste footprint caps. Server / host.
 
-		AllowClientPreferences: {
-			Label: Allow client preferences
-			Tooltip: When on (default), each client's Clear item-drop preference is used; otherwise the host Item drop applies.
+		MaxPasteWidth: {
+			Label: Max paste width
+			Tooltip: Maximum projection width in tiles. Default 200.
 		}
 
-		Active: {
-			Label: Active
-			Tooltip: When off, Clear is skipped. Default on. Ignored when Sweep is active.
+		MaxPasteHeight: {
+			Label: Max paste height
+			Tooltip: Maximum projection height in tiles. Default 200.
 		}
 
-		TickSize: {
-			Label: Tick size
-			Tooltip: Maximum clear tasks executed per tick. Default 100.
-		}
-
-		TickDelayMs: {
-			Label: Tick delay ms
-			Tooltip: Delay after each clear tick. Default 100.
-		}
-
-		TickSpeed: {
-			Label: Tick speed
-			Tooltip: Delay after each clear tick in milliseconds. Default 100.
-		}
-
-		ManaPerTile: {
-			Label: Mana per tile
-			Tooltip: Mana spent for each successfully cleared tile. Cut uses this same Clear rate. 0 disables Clear and Cut mana. Default 1.
-		}
-
-		Strategy: {
-			Label: Strategy
-			Tooltip: Host Clear item-drop style (Void / Drop / Store).
+		VolumeLimit: {
+			Label: Volume limit
+			Tooltip: Maximum number of cells in a single paste. Default 5000.
 		}
 	}
 
-	SweepPhaseConfig: {
-		Tooltip: Sweep-phase footprint blit. Server / host. When active, Clear/Cut/Place are skipped.
+	OperationLimitsSettings: {
+		Tooltip: Hard paste execution caps. Server / host.
 
-		Active: {
-			Label: Active
-			Tooltip: When enabled, paste blits the included footprint via Sweep. Default off.
+		ServerOperationLimit: {
+			Label: Server operation limit
+			Tooltip: Maximum concurrent paste operations on the server. Default 8.
 		}
 
-		TickSize: {
-			Label: Tick size
-			Tooltip: Maximum sweep tiles applied per tick. Default 512.
+		PlayerOperationLimit: {
+			Label: Player operation limit
+			Tooltip: Maximum concurrent paste operations per player. Default 1.
 		}
 
-		TickDelayMs: {
-			Label: Tick delay ms
-			Tooltip: Delay after each sweep tick. Default 0.
+		MaxPhaseTickSize: {
+			Label: Max phase tick size
+			Tooltip: Upper bound for tasks or planning units processed per tick in any phase. Default 512.
 		}
 
-		TickSpeed: {
-			Label: Tick speed
-			Tooltip: Delay after each sweep tick in milliseconds. Default 0.
+		MaxTilesPerCategory: {
+			Label: Max tiles per category
+			Tooltip: Maximum tiles processed per layer category in a single step. Default 4096.
+		}
+
+		MaxConcurrentArrows: {
+			Label: Max concurrent arrows
+			Tooltip: Maximum paste arrows in flight per operation at once. Default 64.
 		}
 	}
 
-	PlanPasteStrategies: {
-		Tooltip: Client plan-phase clear-area preference. Honored when the host allows plan preferences.
+	ReachLimitsSettings: {
+		Tooltip: Hard copy and paste reach and map-exploration rules. Server / host.
+
+		PasteReach: {
+			Label: Paste Reach
+			Tooltip: Chebyshev tile distance from the player for copy and paste. Default 5000. 0 means no limit. Range 0–99999.
+		}
+
+		ExploredTilesOnly: {
+			Label: Explored tiles only
+			Tooltip: When enabled (default), copy and paste fail on unexplored map tiles.
+		}
+	}
+
+	PlanPreferenceStrategy: {
+		Tooltip: Client plan-phase clear-area preference. Honored when Policy Plan Strategy Allow Preferences is on.
 
 		Style: {
 			Label: Style
@@ -1657,8 +1597,8 @@ Configs: {
 		}
 	}
 
-	ClearPasteStrategies: {
-		Tooltip: Client clear-phase item-drop preference. Honored when the host allows clear preferences.
+	ClearPreferenceStrategy: {
+		Tooltip: Client clear-phase item-drop preference. Honored when Policy Clear Strategy Allow Preferences is on.
 
 		ItemDrop: {
 			Label: Item drop
@@ -1666,8 +1606,8 @@ Configs: {
 		}
 	}
 
-	PlacePasteStrategies: {
-		Tooltip: Client place-phase retry preferences. Honored when the host allows place preferences.
+	PlacePreferenceRequired: {
+		Tooltip: Client place-phase retry preferences. Honored when Policy Place Required Allow Preferences is on.
 
 		RetryOnMissingItems: {
 			Label: Retry on missing items
@@ -1680,49 +1620,7 @@ Configs: {
 		}
 	}
 
-	PlanPastePreference: {
-		Tooltip: Client plan-phase preference wrapper.
-
-		Strategies: {
-			Label: Strategies
-			Tooltip: Plan clear-area strategy preference.
-		}
-
-		Strategy: {
-			Label: Strategy
-			Tooltip: Plan clear-area strategy preference.
-		}
-	}
-
-	ClearPastePreference: {
-		Tooltip: Client clear-phase preference wrapper.
-
-		Strategies: {
-			Label: Strategies
-			Tooltip: Clear item-drop strategy preference.
-		}
-
-		Strategy: {
-			Label: Strategy
-			Tooltip: Clear item-drop strategy preference.
-		}
-	}
-
-	PlacePastePreference: {
-		Tooltip: Client place-phase preference wrapper.
-
-		Strategies: {
-			Label: Strategies
-			Tooltip: Place retry preference group.
-		}
-
-		Strategy: {
-			Label: Strategy
-			Tooltip: Place retry preference group.
-		}
-	}
-
-	PasteOverlayDebugConfig: {
+	OverlayDebugPreferences: {
 		Tooltip: Client-only paste overlay debug visuals. Does not affect paste results.
 
 		RectBorders: {
@@ -1769,69 +1667,112 @@ Configs: {
 		}
 	}
 
-	PlanPhaseConfig: {
-		Tooltip: Plan-phase execution and client preference policy. Server / host.
+	PlanPolicyStrategy: {
+		Tooltip: Host Plan clear-footprint style. Server / host.
 
-		AllowClientPreferences: {
-			Label: Allow client preferences
-			Tooltip: When on (default), each client's Plan clear-style preference is used; otherwise the host Style applies.
+		Style: {
+			Label: Clear style
+			Tooltip: All, Transparent (default), or Negative.
 		}
 
-		Active: {
-			Label: Active
-			Tooltip: When on (default), paste plans queues in budgeted ticks; when off, uses a blind one-pass build.
-		}
-
-		TickSize: {
-			Label: Tick size
-			Tooltip: Planning units processed per tick. Default 50.
-		}
-
-		TickSpeed: {
-			Label: Tick speed
-			Tooltip: Delay between planning ticks in milliseconds. Default 0.
-		}
-
-		Strategy: {
-			Label: Strategy
-			Tooltip: Host Plan clear-footprint style (All / Transparent / Negative).
+		AllowPreferences: {
+			Label: Allow Preferences
+			Tooltip: When on (default), each client's Plan clear-style preference is used.
 		}
 	}
 
-	CutPhaseConfig: {
-		Tooltip: Cut-phase execution. Server / host. Skipped when Sweep is active.
+	ClearPolicyStrategy: {
+		Tooltip: Host Clear item-drop and entity-item strategy. Server / host.
 
-		Active: {
-			Label: Active
-			Tooltip: When off, Cut is skipped. Default on. Ignored when Sweep is active.
+		ItemDrop: {
+			Label: Item drop
+			Tooltip: Void (default), Drop, or Store.
 		}
 
-		TickSize: {
-			Label: Tick size
-			Tooltip: Maximum cut tasks executed per tick. Default 100.
+		EntityItems: {
+			Label: Entity items
+			Tooltip: When on (default), Clear extracts chest and tile-entity items.
 		}
 
-		TickSpeed: {
-			Label: Tick speed
-			Tooltip: Delay after each cut tick in milliseconds. Default 100.
-		}
-
-		Strategy: {
-			Label: Strategy
-			Tooltip: Host-only option to force source-area clear during paste.
+		AllowPreferences: {
+			Label: Allow Preferences
+			Tooltip: When on (default), each client's Clear item-drop preference is used.
 		}
 	}
 
-	CutPhaseStrategies: {
-		Tooltip: Cut-phase host strategy. Clients cannot override.
+	CutPolicyStrategy: {
+		Tooltip: Cut-phase host strategy. Server / host.
 
 		EnableCutPasteProcess: {
 			Label: Force source clear during paste
-			Tooltip:
-				'''
-				When enabled, paste always plans source-area clear tasks even if the projection Cut flag is off.
-				When disabled (default), source clear runs only when the projection requests cut.
-				'''
+			Tooltip: When enabled, paste always plans source-area clear tasks even if the projection Cut flag is off. Default off.
+		}
+
+		AllowPreferences: {
+			Label: Allow Preferences
+			Tooltip: When on (default), client Cut Strategy preferences are honored when those settings exist.
+		}
+	}
+
+	PlacePolicyStrategy: {
+		Tooltip: Host Place style and entity-item strategy. Server / host.
+
+		Style: {
+			Label: Placement style
+			Tooltip: Place (default) or Replace.
+		}
+
+		EntityItems: {
+			Label: Entity items
+			Tooltip: When on (default), Place fills chest and tile-entity items.
+		}
+
+		AllowPreferences: {
+			Label: Allow Preferences
+			Tooltip: When on (default), client Place Strategy preferences are honored when those settings exist.
+		}
+	}
+
+	ClearPolicyRequired: {
+		Tooltip: Clear mana requirement. Server / host.
+
+		ManaPerTile: {
+			Label: Mana per tile
+			Tooltip: Mana spent for each successfully cleared tile. Cut uses this same Clear rate. Default 1.
+		}
+
+		AllowPreferences: {
+			Label: Allow Preferences
+			Tooltip: When on (default), client Clear Required preferences are honored when those settings exist.
+		}
+	}
+
+	PlacePolicyRequired: {
+		Tooltip: Place item, retry, and mana requirements. Server / host.
+
+		RequireItems: {
+			Label: Require items
+			Tooltip: When on (default), placement consumes mapped items from inventory.
+		}
+
+		RetryOnMissingItems: {
+			Label: Retry on missing items
+			Tooltip: Forced host value when Allow Preferences is off. Default off.
+		}
+
+		RetryOnInvalidPlacement: {
+			Label: Retry on invalid placement
+			Tooltip: Forced host value when Allow Preferences is off. Default off.
+		}
+
+		ManaPerTile: {
+			Label: Mana per tile
+			Tooltip: Mana spent for each successfully placed tile. Default 1.
+		}
+
+		AllowPreferences: {
+			Label: Allow Preferences
+			Tooltip: When on (default), clients may opt into place retries.
 		}
 	}
 
@@ -1863,7 +1804,7 @@ Configs: {
 		}
 	}
 
-	ProjectionPreviewPreference: {
+	PreviewDebugPreferences: {
 		Tooltip: Client-only projection world-preview quality. Host does not own these settings.
 
 		UseCachedBlit: {
@@ -1882,16 +1823,7 @@ Configs: {
 		}
 	}
 
-	BlueprintSafeguardPreference: {
-		Tooltip: Client copy/paste map-exploration pref. Honored when the host allows safeguard preferences.
-
-		RestrictCopyAndPasteToRevealedTiles: {
-			Label: Require explored map tiles
-			Tooltip: When enabled (default), copy and paste fail on unexplored map tiles.
-		}
-	}
-
-	ArrowPastePreference: {
+	ArrowPreferences: {
 		Tooltip: Client arrow flight preferences sent with each paste request.
 
 		Speed: {
@@ -1907,6 +1839,233 @@ Configs: {
 		MaxSpeed: {
 			Label: Arrow max velocity
 			Tooltip: Maximum travel speed for paste arrows. Default 24.
+		}
+	}
+
+	DebugPreferencesConfig: {
+		Tooltip: Client-only preview and overlay debug preferences.
+
+		Overlay: {
+			Label: Overlay
+			Tooltip: Client-only paste overlay debug visuals.
+		}
+
+		Preview: {
+			Label: Projection preview
+			Tooltip: Client-only world ghost drawing for large projections.
+		}
+	}
+
+	PlanPhasePolicyConfig: {
+		Tooltip: ""
+
+		Operation: {
+			Label: Operation
+			Tooltip: ""
+		}
+
+		Strategy: {
+			Label: Strategy
+			Tooltip: ""
+		}
+
+		Required: {
+			Label: Required
+			Tooltip: ""
+		}
+	}
+
+	EmptyPhasePolicyRequired: {
+		Tooltip: ""
+
+		AllowPreferences: {
+			Label: Allow Preferences
+			Tooltip: ""
+		}
+	}
+
+	ClearPhasePolicyConfig: {
+		Tooltip: ""
+
+		Operation: {
+			Label: Operation
+			Tooltip: ""
+		}
+
+		Strategy: {
+			Label: Strategy
+			Tooltip: ""
+		}
+
+		Required: {
+			Label: Required
+			Tooltip: ""
+		}
+	}
+
+	CutPhasePolicyConfig: {
+		Tooltip: ""
+
+		Operation: {
+			Label: Operation
+			Tooltip: ""
+		}
+
+		Strategy: {
+			Label: Strategy
+			Tooltip: ""
+		}
+
+		Required: {
+			Label: Required
+			Tooltip: ""
+		}
+	}
+
+	PlacePhasePolicyConfig: {
+		Tooltip: ""
+
+		Operation: {
+			Label: Operation
+			Tooltip: ""
+		}
+
+		Strategy: {
+			Label: Strategy
+			Tooltip: ""
+		}
+
+		Required: {
+			Label: Required
+			Tooltip: ""
+		}
+	}
+
+	SweepPhasePolicyConfig: {
+		Tooltip: ""
+
+		Operation: {
+			Label: Operation
+			Tooltip: ""
+		}
+
+		Strategy: {
+			Label: Strategy
+			Tooltip: ""
+		}
+
+		Required: {
+			Label: Required
+			Tooltip: ""
+		}
+	}
+
+	EmptyPhasePolicyStrategy: {
+		Tooltip: ""
+
+		AllowPreferences: {
+			Label: Allow Preferences
+			Tooltip: ""
+		}
+	}
+
+	PlanPhasePreference: {
+		Tooltip: ""
+
+		Operation: {
+			Label: Operation
+			Tooltip: ""
+		}
+
+		Strategy: {
+			Label: Strategy
+			Tooltip: ""
+		}
+
+		Required: {
+			Label: Required
+			Tooltip: ""
+		}
+	}
+
+	PhasePreferenceOperation.Tooltip: ""
+	PhasePreferenceRequired.Tooltip: ""
+
+	ClearPhasePreference: {
+		Tooltip: ""
+
+		Operation: {
+			Label: Operation
+			Tooltip: ""
+		}
+
+		Strategy: {
+			Label: Strategy
+			Tooltip: ""
+		}
+
+		Required: {
+			Label: Required
+			Tooltip: ""
+		}
+	}
+
+	CutPhasePreference: {
+		Tooltip: ""
+
+		Operation: {
+			Label: Operation
+			Tooltip: ""
+		}
+
+		Strategy: {
+			Label: Strategy
+			Tooltip: ""
+		}
+
+		Required: {
+			Label: Required
+			Tooltip: ""
+		}
+	}
+
+	PhasePreferenceStrategy.Tooltip: ""
+
+	PlacePhasePreference: {
+		Tooltip: ""
+
+		Operation: {
+			Label: Operation
+			Tooltip: ""
+		}
+
+		Strategy: {
+			Label: Strategy
+			Tooltip: ""
+		}
+
+		Required: {
+			Label: Required
+			Tooltip: ""
+		}
+	}
+
+	SweepPhasePreference: {
+		Tooltip: ""
+
+		Operation: {
+			Label: Operation
+			Tooltip: ""
+		}
+
+		Strategy: {
+			Label: Strategy
+			Tooltip: ""
+		}
+
+		Required: {
+			Label: Required
+			Tooltip: ""
 		}
 	}
 }

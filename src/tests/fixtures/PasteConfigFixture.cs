@@ -11,7 +11,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
 {
     /// <summary>
     /// Test Fixture node that pins every paste-related ModConfig field for Case runs, then restores.
-    /// Covers ClientPasteConfig and PastingConfig (including the client reveal pref, Paste Reach, and server gates).
+    /// Covers PreferencesConfig, PolicyConfig, and LimitsConfig.
     /// </summary>
     internal static class PasteConfigFixture
     {
@@ -26,70 +26,76 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         {
             // --- Snapshot, apply, assert the profile stuck, pump the body, then assert the snapshot returned.
 
-            ClientPasteConfig client = ModContent.GetInstance<ClientPasteConfig>();
-            PastingConfig server = ModContent.GetInstance<PastingConfig>();
-            ConfigSnapshot previous = Snapshot(client, server);
+            PreferencesConfig client = ModContent.GetInstance<PreferencesConfig>();
+            PolicyConfig policy = ModContent.GetInstance<PolicyConfig>();
+            LimitsConfig limits = ModContent.GetInstance<LimitsConfig>();
+            ConfigSnapshot previous = Snapshot(client, policy, limits);
 
             return Workflow.Run(
                 reporter,
                 caseTag,
                 body,
                 precondition: () => null,
-                forward: () => Apply(profile, client, server),
-                setupPostcondition: () => DescribeProfileMismatch(profile, client, server),
-                teardown: () => Restore(client, server, previous),
+                forward: () => Apply(profile, client, policy, limits),
+                setupPostcondition: () => DescribeProfileMismatch(profile, client, policy, limits),
+                teardown: () => Restore(client, policy, limits, previous),
                 restorationPostcondition: () =>
-                    Snapshot(client, server).Equals(previous) ? null : "Paste ModConfig was not restored.");
+                    Snapshot(client, policy, limits).Equals(previous) ? null : "Paste ModConfig was not restored.");
         }
 
         private static ConfigSnapshot Snapshot(
-            ClientPasteConfig client,
-            PastingConfig server) =>
+            PreferencesConfig client,
+            PolicyConfig policy,
+            LimitsConfig limits) =>
             new(
                 SnapshotClient(client),
-                SnapshotServer(server));
+                SnapshotPolicy(policy),
+                SnapshotLimits(limits));
 
         private static void Apply(
             PasteConfigProfile profile,
-            ClientPasteConfig client,
-            PastingConfig server)
+            PreferencesConfig client,
+            PolicyConfig policy,
+            LimitsConfig limits)
         {
             // --- Every field is assigned; no ModConfig value is left at the player's prior setting.
 
             bool retry = profile == PasteConfigProfile.RetryOnMissing;
             bool reach = profile == PasteConfigProfile.ReachClamped;
-            ApplyServerDefaults(server, retry, reach);
+            ApplyLimitsDefaults(limits, reach);
+            ApplyPolicyDefaults(policy, retry);
             ApplyClientDefaults(client, retry);
         }
 
         /// <summary>Returns why the live config does not match the profile, or null when it does.</summary>
         private static string? DescribeProfileMismatch(
             PasteConfigProfile profile,
-            ClientPasteConfig client,
-            PastingConfig server)
+            PreferencesConfig client,
+            PolicyConfig policy,
+            LimitsConfig limits)
         {
             // --- Check the fields each profile exists to pin.
 
-            if (server.Limits.Client.PlayerOperationLimit != 1)
+            if (limits.Operation.PlayerOperationLimit != 1)
                 return "PlayerOperationLimit was not pinned to 1.";
 
             bool expectRetry = profile == PasteConfigProfile.RetryOnMissing;
-            if (client.Place.Strategy.RetryOnMissingItems != expectRetry)
+            if (client.Phases.Place.Required.RetryOnMissingItems != expectRetry)
                 return $"Place retries expected {expectRetry}.";
 
-            if (server.Phases.Clear.ManaPerTile != 0)
+            if (policy.Phases.Clear.Required.ManaPerTile != 0)
                 return "Clear mana per tile was not pinned to 0.";
-            if (server.Phases.Place.ManaPerTile != 0)
+            if (policy.Phases.Place.Required.ManaPerTile != 0)
                 return "Place mana per tile was not pinned to 0.";
 
             if (profile == PasteConfigProfile.ReachClamped)
             {
-                if (server.Limits.PasteReach != 16)
+                if (limits.Reach.PasteReach != 16)
                     return "Paste Reach was not 16.";
-                if (server.Limits.Client.VolumeLimit != 1)
+                if (limits.Paste.VolumeLimit != 1)
                     return "Volume limit was not tightened to 1.";
             }
-            else if (server.Limits.PasteReach != 0)
+            else if (limits.Reach.PasteReach != 0)
             {
                 return "Paste Reach was not unlimited.";
             }
@@ -97,63 +103,74 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             return null;
         }
 
-        private static void ApplyServerDefaults(PastingConfig server, bool retryOnMissingItems, bool reachClamped)
+        private static void ApplyLimitsDefaults(LimitsConfig limits, bool reachClamped)
         {
-            ClientPasteLimitsConfig clientLimits = server.Limits.Client;
-            clientLimits.MaxPasteWidth = 200;
-            clientLimits.MaxPasteHeight = 200;
-            clientLimits.VolumeLimit = reachClamped ? 1 : 5000;
-            clientLimits.PlayerOperationLimit = 1;
-            clientLimits.AllowClientSafeguardPreferences = true;
-            clientLimits.RestrictCopyAndPasteToRevealedTiles = false;
-            server.Limits.PasteReach = reachClamped ? 16 : 0;
+            limits.Paste.MaxPasteWidth = 200;
+            limits.Paste.MaxPasteHeight = 200;
+            limits.Paste.VolumeLimit = reachClamped ? 1 : 5000;
+            limits.Operation.PlayerOperationLimit = 1;
+            limits.Operation.ServerOperationLimit = 8;
+            limits.Operation.MaxPhaseTickSize = 512;
+            limits.Operation.MaxTilesPerCategory = 4096;
+            limits.Operation.MaxConcurrentArrows = 64;
+            limits.Reach.PasteReach = reachClamped ? 16 : 0;
+            limits.Reach.ExploredTilesOnly = false;
+        }
 
-            ServerPasteLimitsConfig serverLimits = server.Limits.Server;
-            serverLimits.ServerOperationLimit = 8;
-            serverLimits.MaxPhaseTickSize = 512;
-            serverLimits.MaxTilesPerCategory = 4096;
-            serverLimits.MaxConcurrentArrows = 64;
-
-            PlanPhaseConfig plan = server.Phases.Plan;
-            plan.Active = true;
-            plan.TickSize = 50;
-            plan.TickSpeed = 0;
+        private static void ApplyPolicyDefaults(PolicyConfig policy, bool retryOnMissingItems)
+        {
+            PlanPhasePolicyConfig plan = policy.Phases.Plan;
+            plan.Operation.Enabled = true;
+            plan.Operation.TickSize = 50;
+            plan.Operation.TickSpeed = 0;
+            plan.Operation.AllowPreferences = true;
             plan.Strategy.Style = ClearStyle.Transparent;
-            plan.AllowClientPreferences = true;
+            plan.Strategy.AllowPreferences = true;
+            plan.Required.AllowPreferences = true;
 
-            ClearPhaseConfig clear = server.Phases.Clear;
-            clear.Active = true;
-            clear.TickSize = 100;
-            clear.TickSpeed = 0;
+            ClearPhasePolicyConfig clear = policy.Phases.Clear;
+            clear.Operation.Enabled = true;
+            clear.Operation.TickSize = 100;
+            clear.Operation.TickSpeed = 0;
+            clear.Operation.AllowPreferences = true;
             clear.Strategy.ItemDrop = ClearItemDropStyle.Void;
             clear.Strategy.EntityItems = true;
-            clear.AllowClientPreferences = true;
-            clear.ManaPerTile = 0;
+            clear.Strategy.AllowPreferences = true;
+            clear.Required.ManaPerTile = 0;
+            clear.Required.AllowPreferences = true;
 
-            CutPhaseConfig cut = server.Phases.Cut;
-            cut.Active = true;
-            cut.TickSize = 100;
-            cut.TickSpeed = 0;
+            CutPhasePolicyConfig cut = policy.Phases.Cut;
+            cut.Operation.Enabled = true;
+            cut.Operation.TickSize = 100;
+            cut.Operation.TickSpeed = 0;
+            cut.Operation.AllowPreferences = true;
             cut.Strategy.EnableCutPasteProcess = false;
+            cut.Strategy.AllowPreferences = true;
+            cut.Required.AllowPreferences = true;
 
-            PlacePhaseConfig place = server.Phases.Place;
-            place.Active = true;
-            place.TickSize = 100;
-            place.TickSpeed = 0;
-            place.Strategy.RequireItems = true;
-            place.Strategy.RetryOnMissingItems = retryOnMissingItems;
-            place.Strategy.RetryOnInvalidPlacement = false;
+            PlacePhasePolicyConfig place = policy.Phases.Place;
+            place.Operation.Enabled = true;
+            place.Operation.TickSize = 100;
+            place.Operation.TickSpeed = 0;
+            place.Operation.AllowPreferences = true;
             place.Strategy.Style = PlaceStyle.Place;
             place.Strategy.EntityItems = true;
-            place.AllowClientPreferences = true;
-            place.ManaPerTile = 0;
+            place.Strategy.AllowPreferences = true;
+            place.Required.RequireItems = true;
+            place.Required.RetryOnMissingItems = retryOnMissingItems;
+            place.Required.RetryOnInvalidPlacement = false;
+            place.Required.ManaPerTile = 0;
+            place.Required.AllowPreferences = true;
 
-            SweepPhaseConfig sweep = server.Phases.Sweep;
-            sweep.Active = false;
-            sweep.TickSize = 512;
-            sweep.TickSpeed = 0;
+            SweepPhasePolicyConfig sweep = policy.Phases.Sweep;
+            sweep.Operation.Enabled = false;
+            sweep.Operation.TickSize = 512;
+            sweep.Operation.TickSpeed = 0;
+            sweep.Operation.AllowPreferences = true;
+            sweep.Strategy.AllowPreferences = true;
+            sweep.Required.AllowPreferences = true;
 
-            LayerPolicySettings main = server.LayerPolicy.MainLayers;
+            LayerPolicySettings main = policy.LayerPolicy.MainLayers;
             main.Wall = true;
             main.Block = true;
             main.Falling = true;
@@ -166,226 +183,230 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             main.Fluid = true;
             main.Unknown = true;
 
-            CustomLayerPolicySettings custom = server.LayerPolicy.CustomLayers;
+            CustomLayerPolicySettings custom = policy.LayerPolicy.CustomLayers;
             custom.Plant = true;
             custom.Vine = true;
             custom.Tree = true;
         }
 
-        private static void ApplyClientDefaults(ClientPasteConfig client, bool retryOnMissingItems)
+        private static void ApplyClientDefaults(PreferencesConfig client, bool retryOnMissingItems)
         {
-            // --- Chamber Cases must not depend on map reveal.
+            // --- Chamber Cases must not depend on a tight copy/paste reach radius.
 
-            client.Plan.Strategy.Style = ClearStyle.Transparent;
-            client.Clear.Strategy.ItemDrop = ClearItemDropStyle.Void;
-            client.Place.Strategy.RetryOnMissingItems = retryOnMissingItems;
-            client.Place.Strategy.RetryOnInvalidPlacement = false;
-            client.Safeguards.RestrictCopyAndPasteToRevealedTiles = false;
+            client.Phases.Plan.Strategy.Style = ClearStyle.Transparent;
+            client.Phases.Clear.Strategy.ItemDrop = ClearItemDropStyle.Void;
+            client.Phases.Place.Required.RetryOnMissingItems = retryOnMissingItems;
+            client.Phases.Place.Required.RetryOnInvalidPlacement = false;
             client.Arrow.Speed = 48;
             client.Arrow.MinSpeed = 2.5f;
             client.Arrow.MaxSpeed = 24f;
-            client.Overlay.RectBorders = false;
+            client.Debug.Overlay.RectBorders = false;
         }
 
         private static void Restore(
-            ClientPasteConfig client,
-            PastingConfig server,
+            PreferencesConfig client,
+            PolicyConfig policy,
+            LimitsConfig limits,
             ConfigSnapshot previous)
         {
             RestoreClient(client, previous.Client);
-            RestoreServer(server, previous.Server);
+            RestorePolicy(policy, previous.Policy);
+            RestoreLimits(limits, previous.Limits);
         }
 
-        private static ClientSnapshot SnapshotClient(ClientPasteConfig client) =>
+        private static ClientSnapshot SnapshotClient(PreferencesConfig client) =>
             new(
-                client.Plan.Strategy.Style,
-                client.Clear.Strategy.ItemDrop,
-                client.Place.Strategy.RetryOnMissingItems,
-                client.Place.Strategy.RetryOnInvalidPlacement,
-                client.Safeguards.RestrictCopyAndPasteToRevealedTiles,
+                client.Phases.Plan.Strategy.Style,
+                client.Phases.Clear.Strategy.ItemDrop,
+                client.Phases.Place.Required.RetryOnMissingItems,
+                client.Phases.Place.Required.RetryOnInvalidPlacement,
                 client.Arrow.Speed,
                 client.Arrow.MinSpeed,
                 client.Arrow.MaxSpeed,
-                client.Overlay.RectBorders);
+                client.Debug.Overlay.RectBorders);
 
-        private static void RestoreClient(ClientPasteConfig client, ClientSnapshot s)
+        private static void RestoreClient(PreferencesConfig client, ClientSnapshot s)
         {
-            client.Plan.Strategy.Style = s.PlanStyle;
-            client.Clear.Strategy.ItemDrop = s.ClearItemDrop;
-            client.Place.Strategy.RetryOnMissingItems = s.RetryOnMissingItems;
-            client.Place.Strategy.RetryOnInvalidPlacement = s.RetryOnInvalidPlacement;
-            client.Safeguards.RestrictCopyAndPasteToRevealedTiles = s.RestrictToRevealedTiles;
+            client.Phases.Plan.Strategy.Style = s.PlanStyle;
+            client.Phases.Clear.Strategy.ItemDrop = s.ClearItemDrop;
+            client.Phases.Place.Required.RetryOnMissingItems = s.RetryOnMissingItems;
+            client.Phases.Place.Required.RetryOnInvalidPlacement = s.RetryOnInvalidPlacement;
             client.Arrow.Speed = s.ArrowSpeed;
             client.Arrow.MinSpeed = s.ArrowMinSpeed;
             client.Arrow.MaxSpeed = s.ArrowMaxSpeed;
-            client.Overlay.RectBorders = s.OverlayRectBorders;
+            client.Debug.Overlay.RectBorders = s.OverlayRectBorders;
         }
 
-        private static ServerSnapshot SnapshotServer(PastingConfig server) =>
+        private static LimitsSnapshot SnapshotLimits(LimitsConfig limits) =>
             new(
-                server.Limits.Client.MaxPasteWidth,
-                server.Limits.Client.MaxPasteHeight,
-                server.Limits.Client.VolumeLimit,
-                server.Limits.Client.PlayerOperationLimit,
-                server.Limits.Client.AllowClientSafeguardPreferences,
-                server.Limits.Client.RestrictCopyAndPasteToRevealedTiles,
-                server.Limits.PasteReach,
-                server.Limits.Server.ServerOperationLimit,
-                server.Limits.Server.MaxPhaseTickSize,
-                server.Limits.Server.MaxTilesPerCategory,
-                server.Limits.Server.MaxConcurrentArrows,
-                server.Phases.Plan.Active,
-                server.Phases.Plan.TickSize,
-                server.Phases.Plan.TickSpeed,
-                server.Phases.Plan.Strategy.Style,
-                server.Phases.Plan.AllowClientPreferences,
-                server.Phases.Clear.Active,
-                server.Phases.Clear.TickSize,
-                server.Phases.Clear.TickSpeed,
-                server.Phases.Clear.Strategy.ItemDrop,
-                server.Phases.Clear.Strategy.EntityItems,
-                server.Phases.Clear.AllowClientPreferences,
-                server.Phases.Clear.ManaPerTile,
-                server.Phases.Cut.Active,
-                server.Phases.Cut.TickSize,
-                server.Phases.Cut.TickSpeed,
-                server.Phases.Cut.Strategy.EnableCutPasteProcess,
-                server.Phases.Place.Active,
-                server.Phases.Place.TickSize,
-                server.Phases.Place.TickSpeed,
-                server.Phases.Place.Strategy.RequireItems,
-                server.Phases.Place.Strategy.RetryOnMissingItems,
-                server.Phases.Place.Strategy.RetryOnInvalidPlacement,
-                server.Phases.Place.Strategy.Style,
-                server.Phases.Place.Strategy.EntityItems,
-                server.Phases.Place.AllowClientPreferences,
-                server.Phases.Place.ManaPerTile,
-                server.Phases.Sweep.Active,
-                server.Phases.Sweep.TickSize,
-                server.Phases.Sweep.TickSpeed,
-                server.LayerPolicy.MainLayers.Wall,
-                server.LayerPolicy.MainLayers.Block,
-                server.LayerPolicy.MainLayers.Falling,
-                server.LayerPolicy.MainLayers.Frame,
-                server.LayerPolicy.MainLayers.Entity,
-                server.LayerPolicy.MainLayers.Custom,
-                server.LayerPolicy.MainLayers.Paint,
-                server.LayerPolicy.MainLayers.Wiring,
-                server.LayerPolicy.MainLayers.Detail,
-                server.LayerPolicy.MainLayers.Fluid,
-                server.LayerPolicy.MainLayers.Unknown,
-                server.LayerPolicy.CustomLayers.Plant,
-                server.LayerPolicy.CustomLayers.Vine,
-                server.LayerPolicy.CustomLayers.Tree);
+                limits.Paste.MaxPasteWidth,
+                limits.Paste.MaxPasteHeight,
+                limits.Paste.VolumeLimit,
+                limits.Operation.PlayerOperationLimit,
+                limits.Reach.ExploredTilesOnly,
+                limits.Reach.PasteReach,
+                limits.Operation.ServerOperationLimit,
+                limits.Operation.MaxPhaseTickSize,
+                limits.Operation.MaxTilesPerCategory,
+                limits.Operation.MaxConcurrentArrows);
 
-        private static void RestoreServer(PastingConfig server, ServerSnapshot s)
+        private static void RestoreLimits(LimitsConfig limits, LimitsSnapshot s)
         {
-            server.Limits.Client.MaxPasteWidth = s.MaxPasteWidth;
-            server.Limits.Client.MaxPasteHeight = s.MaxPasteHeight;
-            server.Limits.Client.VolumeLimit = s.VolumeLimit;
-            server.Limits.Client.PlayerOperationLimit = s.PlayerOperationLimit;
-            server.Limits.Client.AllowClientSafeguardPreferences = s.AllowClientSafeguardPreferences;
-            server.Limits.Client.RestrictCopyAndPasteToRevealedTiles = s.RestrictToRevealedTiles;
-            server.Limits.PasteReach = s.PasteReach;
-            server.Limits.Server.ServerOperationLimit = s.ServerOperationLimit;
-            server.Limits.Server.MaxPhaseTickSize = s.MaxPhaseTickSize;
-            server.Limits.Server.MaxTilesPerCategory = s.MaxTilesPerCategory;
-            server.Limits.Server.MaxConcurrentArrows = s.MaxConcurrentArrows;
+            limits.Paste.MaxPasteWidth = s.MaxPasteWidth;
+            limits.Paste.MaxPasteHeight = s.MaxPasteHeight;
+            limits.Paste.VolumeLimit = s.VolumeLimit;
+            limits.Operation.PlayerOperationLimit = s.PlayerOperationLimit;
+            limits.Reach.ExploredTilesOnly = s.ExploredTilesOnly;
+            limits.Reach.PasteReach = s.PasteReach;
+            limits.Operation.ServerOperationLimit = s.ServerOperationLimit;
+            limits.Operation.MaxPhaseTickSize = s.MaxPhaseTickSize;
+            limits.Operation.MaxTilesPerCategory = s.MaxTilesPerCategory;
+            limits.Operation.MaxConcurrentArrows = s.MaxConcurrentArrows;
+        }
 
-            server.Phases.Plan.Active = s.PlanActive;
-            server.Phases.Plan.TickSize = s.PlanTickSize;
-            server.Phases.Plan.TickSpeed = s.PlanTickSpeed;
-            server.Phases.Plan.Strategy.Style = s.PlanStyle;
-            server.Phases.Plan.AllowClientPreferences = s.PlanAllowClientPreferences;
+        private static PolicySnapshot SnapshotPolicy(PolicyConfig policy) =>
+            new(
+                policy.Phases.Plan.Operation.Enabled,
+                policy.Phases.Plan.Operation.TickSize,
+                policy.Phases.Plan.Operation.TickSpeed,
+                policy.Phases.Plan.Strategy.Style,
+                policy.Phases.Plan.Strategy.AllowPreferences,
+                policy.Phases.Clear.Operation.Enabled,
+                policy.Phases.Clear.Operation.TickSize,
+                policy.Phases.Clear.Operation.TickSpeed,
+                policy.Phases.Clear.Strategy.ItemDrop,
+                policy.Phases.Clear.Strategy.EntityItems,
+                policy.Phases.Clear.Strategy.AllowPreferences,
+                policy.Phases.Clear.Required.ManaPerTile,
+                policy.Phases.Cut.Operation.Enabled,
+                policy.Phases.Cut.Operation.TickSize,
+                policy.Phases.Cut.Operation.TickSpeed,
+                policy.Phases.Cut.Strategy.EnableCutPasteProcess,
+                policy.Phases.Place.Operation.Enabled,
+                policy.Phases.Place.Operation.TickSize,
+                policy.Phases.Place.Operation.TickSpeed,
+                policy.Phases.Place.Required.RequireItems,
+                policy.Phases.Place.Required.RetryOnMissingItems,
+                policy.Phases.Place.Required.RetryOnInvalidPlacement,
+                policy.Phases.Place.Strategy.Style,
+                policy.Phases.Place.Strategy.EntityItems,
+                policy.Phases.Place.Required.AllowPreferences,
+                policy.Phases.Place.Required.ManaPerTile,
+                policy.Phases.Sweep.Operation.Enabled,
+                policy.Phases.Sweep.Operation.TickSize,
+                policy.Phases.Sweep.Operation.TickSpeed,
+                policy.LayerPolicy.MainLayers.Wall,
+                policy.LayerPolicy.MainLayers.Block,
+                policy.LayerPolicy.MainLayers.Falling,
+                policy.LayerPolicy.MainLayers.Frame,
+                policy.LayerPolicy.MainLayers.Entity,
+                policy.LayerPolicy.MainLayers.Custom,
+                policy.LayerPolicy.MainLayers.Paint,
+                policy.LayerPolicy.MainLayers.Wiring,
+                policy.LayerPolicy.MainLayers.Detail,
+                policy.LayerPolicy.MainLayers.Fluid,
+                policy.LayerPolicy.MainLayers.Unknown,
+                policy.LayerPolicy.CustomLayers.Plant,
+                policy.LayerPolicy.CustomLayers.Vine,
+                policy.LayerPolicy.CustomLayers.Tree);
 
-            server.Phases.Clear.Active = s.ClearActive;
-            server.Phases.Clear.TickSize = s.ClearTickSize;
-            server.Phases.Clear.TickSpeed = s.ClearTickSpeed;
-            server.Phases.Clear.Strategy.ItemDrop = s.ClearItemDrop;
-            server.Phases.Clear.Strategy.EntityItems = s.ClearEntityItems;
-            server.Phases.Clear.AllowClientPreferences = s.ClearAllowClientPreferences;
-            server.Phases.Clear.ManaPerTile = s.ClearManaPerTile;
+        private static void RestorePolicy(PolicyConfig policy, PolicySnapshot s)
+        {
+            policy.Phases.Plan.Operation.Enabled = s.PlanEnabled;
+            policy.Phases.Plan.Operation.TickSize = s.PlanTickSize;
+            policy.Phases.Plan.Operation.TickSpeed = s.PlanTickSpeed;
+            policy.Phases.Plan.Strategy.Style = s.PlanStyle;
+            policy.Phases.Plan.Strategy.AllowPreferences = s.PlanAllowStrategyPreferences;
 
-            server.Phases.Cut.Active = s.CutActive;
-            server.Phases.Cut.TickSize = s.CutTickSize;
-            server.Phases.Cut.TickSpeed = s.CutTickSpeed;
-            server.Phases.Cut.Strategy.EnableCutPasteProcess = s.CutEnableCutPasteProcess;
+            policy.Phases.Clear.Operation.Enabled = s.ClearEnabled;
+            policy.Phases.Clear.Operation.TickSize = s.ClearTickSize;
+            policy.Phases.Clear.Operation.TickSpeed = s.ClearTickSpeed;
+            policy.Phases.Clear.Strategy.ItemDrop = s.ClearItemDrop;
+            policy.Phases.Clear.Strategy.EntityItems = s.ClearEntityItems;
+            policy.Phases.Clear.Strategy.AllowPreferences = s.ClearAllowStrategyPreferences;
+            policy.Phases.Clear.Required.ManaPerTile = s.ClearManaPerTile;
 
-            server.Phases.Place.Active = s.PlaceActive;
-            server.Phases.Place.TickSize = s.PlaceTickSize;
-            server.Phases.Place.TickSpeed = s.PlaceTickSpeed;
-            server.Phases.Place.Strategy.RequireItems = s.PlaceRequireItems;
-            server.Phases.Place.Strategy.RetryOnMissingItems = s.PlaceRetryOnMissingItems;
-            server.Phases.Place.Strategy.RetryOnInvalidPlacement = s.PlaceRetryOnInvalidPlacement;
-            server.Phases.Place.Strategy.Style = s.PlaceStyle;
-            server.Phases.Place.Strategy.EntityItems = s.PlaceEntityItems;
-            server.Phases.Place.AllowClientPreferences = s.PlaceAllowClientPreferences;
-            server.Phases.Place.ManaPerTile = s.PlaceManaPerTile;
+            policy.Phases.Cut.Operation.Enabled = s.CutEnabled;
+            policy.Phases.Cut.Operation.TickSize = s.CutTickSize;
+            policy.Phases.Cut.Operation.TickSpeed = s.CutTickSpeed;
+            policy.Phases.Cut.Strategy.EnableCutPasteProcess = s.CutEnableCutPasteProcess;
 
-            server.Phases.Sweep.Active = s.SweepActive;
-            server.Phases.Sweep.TickSize = s.SweepTickSize;
-            server.Phases.Sweep.TickSpeed = s.SweepTickSpeed;
+            policy.Phases.Place.Operation.Enabled = s.PlaceEnabled;
+            policy.Phases.Place.Operation.TickSize = s.PlaceTickSize;
+            policy.Phases.Place.Operation.TickSpeed = s.PlaceTickSpeed;
+            policy.Phases.Place.Required.RequireItems = s.PlaceRequireItems;
+            policy.Phases.Place.Required.RetryOnMissingItems = s.PlaceRetryOnMissingItems;
+            policy.Phases.Place.Required.RetryOnInvalidPlacement = s.PlaceRetryOnInvalidPlacement;
+            policy.Phases.Place.Strategy.Style = s.PlaceStyle;
+            policy.Phases.Place.Strategy.EntityItems = s.PlaceEntityItems;
+            policy.Phases.Place.Required.AllowPreferences = s.PlaceAllowRequiredPreferences;
+            policy.Phases.Place.Required.ManaPerTile = s.PlaceManaPerTile;
 
-            server.LayerPolicy.MainLayers.Wall = s.LayerWall;
-            server.LayerPolicy.MainLayers.Block = s.LayerBlock;
-            server.LayerPolicy.MainLayers.Falling = s.LayerFalling;
-            server.LayerPolicy.MainLayers.Frame = s.LayerFrame;
-            server.LayerPolicy.MainLayers.Entity = s.LayerEntity;
-            server.LayerPolicy.MainLayers.Custom = s.LayerCustom;
-            server.LayerPolicy.MainLayers.Paint = s.LayerPaint;
-            server.LayerPolicy.MainLayers.Wiring = s.LayerWiring;
-            server.LayerPolicy.MainLayers.Detail = s.LayerDetail;
-            server.LayerPolicy.MainLayers.Fluid = s.LayerFluid;
-            server.LayerPolicy.MainLayers.Unknown = s.LayerUnknown;
-            server.LayerPolicy.CustomLayers.Plant = s.LayerPlant;
-            server.LayerPolicy.CustomLayers.Vine = s.LayerVine;
-            server.LayerPolicy.CustomLayers.Tree = s.LayerTree;
+            policy.Phases.Sweep.Operation.Enabled = s.SweepEnabled;
+            policy.Phases.Sweep.Operation.TickSize = s.SweepTickSize;
+            policy.Phases.Sweep.Operation.TickSpeed = s.SweepTickSpeed;
+
+            policy.LayerPolicy.MainLayers.Wall = s.LayerWall;
+            policy.LayerPolicy.MainLayers.Block = s.LayerBlock;
+            policy.LayerPolicy.MainLayers.Falling = s.LayerFalling;
+            policy.LayerPolicy.MainLayers.Frame = s.LayerFrame;
+            policy.LayerPolicy.MainLayers.Entity = s.LayerEntity;
+            policy.LayerPolicy.MainLayers.Custom = s.LayerCustom;
+            policy.LayerPolicy.MainLayers.Paint = s.LayerPaint;
+            policy.LayerPolicy.MainLayers.Wiring = s.LayerWiring;
+            policy.LayerPolicy.MainLayers.Detail = s.LayerDetail;
+            policy.LayerPolicy.MainLayers.Fluid = s.LayerFluid;
+            policy.LayerPolicy.MainLayers.Unknown = s.LayerUnknown;
+            policy.LayerPolicy.CustomLayers.Plant = s.LayerPlant;
+            policy.LayerPolicy.CustomLayers.Vine = s.LayerVine;
+            policy.LayerPolicy.CustomLayers.Tree = s.LayerTree;
         }
 
         private readonly record struct ConfigSnapshot(
             ClientSnapshot Client,
-            ServerSnapshot Server);
+            PolicySnapshot Policy,
+            LimitsSnapshot Limits);
 
         private readonly record struct ClientSnapshot(
             ClearStyle PlanStyle,
             ClearItemDropStyle ClearItemDrop,
             bool RetryOnMissingItems,
             bool RetryOnInvalidPlacement,
-            bool RestrictToRevealedTiles,
             int ArrowSpeed,
             float ArrowMinSpeed,
             float ArrowMaxSpeed,
             bool OverlayRectBorders);
 
-        private readonly record struct ServerSnapshot(
+        private readonly record struct LimitsSnapshot(
             int MaxPasteWidth,
             int MaxPasteHeight,
             int VolumeLimit,
             int PlayerOperationLimit,
-            bool AllowClientSafeguardPreferences,
-            bool RestrictToRevealedTiles,
+            bool ExploredTilesOnly,
             int PasteReach,
             int ServerOperationLimit,
             int MaxPhaseTickSize,
             int MaxTilesPerCategory,
-            int MaxConcurrentArrows,
-            bool PlanActive,
+            int MaxConcurrentArrows);
+
+        private readonly record struct PolicySnapshot(
+            bool PlanEnabled,
             int PlanTickSize,
             int PlanTickSpeed,
             ClearStyle PlanStyle,
-            bool PlanAllowClientPreferences,
-            bool ClearActive,
+            bool PlanAllowStrategyPreferences,
+            bool ClearEnabled,
             int ClearTickSize,
             int ClearTickSpeed,
             ClearItemDropStyle ClearItemDrop,
             bool ClearEntityItems,
-            bool ClearAllowClientPreferences,
+            bool ClearAllowStrategyPreferences,
             int ClearManaPerTile,
-            bool CutActive,
+            bool CutEnabled,
             int CutTickSize,
             int CutTickSpeed,
             bool CutEnableCutPasteProcess,
-            bool PlaceActive,
+            bool PlaceEnabled,
             int PlaceTickSize,
             int PlaceTickSpeed,
             bool PlaceRequireItems,
@@ -393,9 +414,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             bool PlaceRetryOnInvalidPlacement,
             PlaceStyle PlaceStyle,
             bool PlaceEntityItems,
-            bool PlaceAllowClientPreferences,
+            bool PlaceAllowRequiredPreferences,
             int PlaceManaPerTile,
-            bool SweepActive,
+            bool SweepEnabled,
             int SweepTickSize,
             int SweepTickSpeed,
             bool LayerWall,
@@ -424,7 +445,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
         DefaultPaste,
 
         /// <summary>
-        /// Same as DefaultPaste, but RetryOnMissingItems=true (client + server place strategy)
+        /// Same as DefaultPaste, but RetryOnMissingItems=true (client + server place Required)
         /// so the first paste stays alive for lifecycle / op-limit Cases.
         /// </summary>
         RetryOnMissing,

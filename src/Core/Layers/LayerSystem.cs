@@ -365,7 +365,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             in PasteTileLookup identifyLookup,
             LayerPipeline pipeline,
             in PasteContext context,
-            PastingConfig config,
+            PolicyConfig config,
             PasteSubject identifySubject)
         {
             var identifiedLayers = new List<LayerIdentifyResult>();

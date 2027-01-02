@@ -33,9 +33,6 @@ namespace TheArchitectsBlueprintMod.Core
             rejectReason = PasteRejectReason.None;
             ArgumentNullException.ThrowIfNull(projection);
 
-            var config = ModContent.GetInstance<PastingConfig>();
-            WarnIfClientPreferencesDisabled(config);
-
             if (Main.netMode == NetmodeID.MultiplayerClient && !TileMappingAuthority.IsLocalHostClient())
             {
                 TABLog.Info(
@@ -53,8 +50,9 @@ namespace TheArchitectsBlueprintMod.Core
                 return false;
 
             var hints = PasteClientHints.FromClientConfig();
-            var policy = EffectivePastePolicy.Resolve(config, hints);
-            var safeguards = EffectiveSafeguardPolicy.Resolve(config, hints);
+            var policy = EffectivePastePolicy.Resolve(ModContent.GetInstance<PolicyConfig>(), hints);
+            var safeguards = EffectiveSafeguardPolicy.ResolveLocal();
+            WarnIfPreferencesCapped(policy, execution.Owner);
             return ExecutePaste(execution, policy, safeguards, out rejectReason);
         }
 
@@ -93,7 +91,7 @@ namespace TheArchitectsBlueprintMod.Core
             if (!ValidateForPasteExecution(execution, in safeguards, out rejectReason))
                 return false;
 
-            var config = ModContent.GetInstance<PastingConfig>();
+            var config = ModContent.GetInstance<PolicyConfig>();
 
             var (tileIds, wallIds) = CollectTileAndWallIds(execution);
             foreach (PastingOperation operation in _operations)
@@ -142,24 +140,22 @@ namespace TheArchitectsBlueprintMod.Core
             return true;
         }
 
-        private static void WarnIfClientPreferencesDisabled(PastingConfig config)
+        /// <summary>Warns the paste owner when Policy capped one or more client preferences.</summary>
+        internal void WarnIfPreferencesCapped(in EffectivePastePolicy policy, int owner)
         {
+            // --- Dedicated servers forward the line; local play prints it in chat.
+
+            if (!policy.PreferencesCapped)
+                return;
+
+            const string message = "TAB: Some paste preferences were capped by host Policy.";
             if (Main.netMode == NetmodeID.Server)
+            {
+                PasteNetworking.SendOwnerChatLine(Mod, owner, message, null, Color.Orange);
                 return;
+            }
 
-            var disabledPhases = new List<string>(3);
-            if (!config.Phases.Plan.AllowClientPreferences)
-                disabledPhases.Add("Plan");
-            if (!config.Phases.Clear.AllowClientPreferences)
-                disabledPhases.Add("Clear");
-            if (!config.Phases.Place.AllowClientPreferences)
-                disabledPhases.Add("Place");
-
-            if (disabledPhases.Count == 0)
-                return;
-
-            string phases = string.Join(", ", disabledPhases);
-            Main.NewText($"TAB: Client paste preferences are disabled for {phases}. Server policy will be used.", Color.Orange);
+            Main.NewText(message, Color.Orange);
         }
 
         /// <summary>
@@ -443,7 +439,7 @@ namespace TheArchitectsBlueprintMod.Core
                 return false;
             }
 
-            var config = ModContent.GetInstance<PastingConfig>();
+            var config = ModContent.GetInstance<LimitsConfig>();
             if (PasteLimits.ExceedsArea(projection, config))
             {
                 rejectReason = PasteRejectReason.AreaLimit;
@@ -494,7 +490,7 @@ namespace TheArchitectsBlueprintMod.Core
                 return false;
             }
 
-            var config = ModContent.GetInstance<PastingConfig>();
+            var config = ModContent.GetInstance<LimitsConfig>();
             if (PasteLimits.ExceedsArea(execution, config))
             {
                 rejectReason = PasteRejectReason.AreaLimit;
@@ -507,13 +503,13 @@ namespace TheArchitectsBlueprintMod.Core
                 return false;
             }
 
-            if (GetActiveOperationCountForPlayer(execution.Owner) >= config.Limits.Client.PlayerOperationLimit)
+            if (GetActiveOperationCountForPlayer(execution.Owner) >= config.Operation.PlayerOperationLimit)
             {
                 rejectReason = PasteRejectReason.PlayerOperationLimit;
                 return false;
             }
 
-            if (GetActiveOperationCount() >= config.Limits.Server.ServerOperationLimit)
+            if (GetActiveOperationCount() >= config.Operation.ServerOperationLimit)
             {
                 rejectReason = PasteRejectReason.ServerOperationLimit;
                 return false;

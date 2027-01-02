@@ -48,7 +48,7 @@ namespace TheArchitectsBlueprintMod.Core
             InventoryStackLedger ledger = InventoryStackLedger.FromInventories(inventories);
             PasteTileLookup lookup = PastePlanningLookup.Build(execution);
             LayerPipeline pipeline = LayerSystem.ComposePipeline();
-            PastingConfig config = ModContent.GetInstance<PastingConfig>();
+            PolicyConfig config = ModContent.GetInstance<PolicyConfig>();
             PasteContext identifyContext = CreateIdentifyContext(execution, lookup);
 
             PasteDemandAccounting totalAccounting = new(ledger);
@@ -176,7 +176,7 @@ namespace TheArchitectsBlueprintMod.Core
             // --- Manifest planning ignores live inventory gates; demand recording owns item math.
 
             EffectivePastePolicy policy = EffectivePastePolicy.Resolve(
-                ModContent.GetInstance<PastingConfig>(),
+                ModContent.GetInstance<PolicyConfig>(),
                 PasteClientHints.FromClientConfig());
             return new PasteContext(
                 playerIndex: execution.Owner,
@@ -192,7 +192,7 @@ namespace TheArchitectsBlueprintMod.Core
             PasteExecutionContext execution,
             PasteTileLookup lookup,
             LayerPipeline pipeline,
-            PastingConfig config,
+            PolicyConfig config,
             in PasteContext identifyContext,
             PasteDemandAccounting totalAccounting,
             PasteDemandAccounting remainingAccounting)

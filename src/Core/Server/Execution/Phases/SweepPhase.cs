@@ -150,7 +150,7 @@ namespace TheArchitectsBlueprintMod.Core.Phases
                     PastingInfoLog.Write(in progressEvent2);
                     Operation.RecordTaskCompletion(outcome, detail: detail);
 
-                    if (Operation._currentStepPlaceTiles.Count < Operation.PasteConfig.Limits.Server.MaxTilesPerCategory)
+                    if (Operation._currentStepPlaceTiles.Count < Operation.PasteLimits.Operation.MaxTilesPerCategory)
                         Operation._currentStepPlaceTiles.Add(pt.World);
                     applied++;
                 }

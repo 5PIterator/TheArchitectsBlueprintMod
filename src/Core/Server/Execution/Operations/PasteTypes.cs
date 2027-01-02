@@ -15,8 +15,7 @@ namespace TheArchitectsBlueprintMod.Core
         ClearItemDropStyle clearItemDropStyle,
         int arrowSpeed,
         float arrowMinSpeed,
-        float arrowMaxSpeed,
-        bool restrictToRevealedTiles)
+        float arrowMaxSpeed)
     {
         public bool RetryOnMissingItems { get; } = retryOnMissingItems;
         public bool RetryOnInvalidPlacement { get; } = retryOnInvalidPlacement;
@@ -25,27 +24,25 @@ namespace TheArchitectsBlueprintMod.Core
         public int ArrowSpeed { get; } = arrowSpeed;
         public float ArrowMinSpeed { get; } = arrowMinSpeed;
         public float ArrowMaxSpeed { get; } = arrowMaxSpeed;
-        public bool RestrictToRevealedTiles { get; } = restrictToRevealedTiles;
 
         /// <summary>Reads local client ModConfig values for outbound paste requests.</summary>
         public static PasteClientHints FromClientConfig()
         {
-            // --- Snapshot paste strategy and safeguard prefs for the wire request.
+            // --- Snapshot phase, retry, and arrow prefs for the wire request.
 
-            var client = ModContent.GetInstance<ClientPasteConfig>();
+            var client = ModContent.GetInstance<PreferencesConfig>();
             return new PasteClientHints(
-                client.Place.Strategy.RetryOnMissingItems,
-                client.Place.Strategy.RetryOnInvalidPlacement,
-                client.Plan.Strategy.Style,
-                client.Clear.Strategy.ItemDrop,
+                client.Phases.Place.Required.RetryOnMissingItems,
+                client.Phases.Place.Required.RetryOnInvalidPlacement,
+                client.Phases.Plan.Strategy.Style,
+                client.Phases.Clear.Strategy.ItemDrop,
                 client.Arrow.Speed,
                 client.Arrow.MinSpeed,
-                client.Arrow.MaxSpeed,
-                client.Safeguards.RestrictCopyAndPasteToRevealedTiles);
+                client.Arrow.MaxSpeed);
         }
     }
 
-    /// <summary>Resolved copy/paste safeguard flags after applying server gates and optional client hints.</summary>
+    /// <summary>Resolved copy/paste safeguard flags after applying host Limits.</summary>
     internal readonly struct EffectiveSafeguardPolicy
     {
         public bool RestrictToRevealedTiles { get; init; }
@@ -55,19 +52,12 @@ namespace TheArchitectsBlueprintMod.Core
         /// <summary>True when either reach or reveal policy can change without blueprint geometry changing.</summary>
         public bool NeedsDynamicRefresh => LimitToPlayerReach || RestrictToRevealedTiles;
 
-        /// <summary>Merges server safeguard gates with optional client hints. Paste Reach stays a host limit.</summary>
-        public static EffectiveSafeguardPolicy Resolve(PastingConfig server, in PasteClientHints hints)
+        /// <summary>Reads Paste Reach and ExploredTilesOnly from the host Limits.</summary>
+        public static EffectiveSafeguardPolicy Resolve(LimitsConfig limits)
         {
-            // --- Prefer the client reveal toggle when allowed. Reach comes only from the server Paste Reach.
+            // --- Reach and reveal are hard Limits. Clients cannot change them.
 
-            ClientPasteLimitsConfig limits = server.Limits.Client;
-            bool allowPrefs = limits.AllowClientSafeguardPreferences;
-
-            bool restrict = allowPrefs
-                ? hints.RestrictToRevealedTiles
-                : limits.RestrictCopyAndPasteToRevealedTiles;
-
-            int pasteReach = server.Limits.PasteReach;
+            int pasteReach = limits.Reach.PasteReach;
             if (pasteReach < 0)
                 pasteReach = 0;
             if (pasteReach > 99999)
@@ -75,22 +65,22 @@ namespace TheArchitectsBlueprintMod.Core
 
             return new EffectiveSafeguardPolicy
             {
-                RestrictToRevealedTiles = restrict,
+                RestrictToRevealedTiles = limits.Reach.ExploredTilesOnly,
                 LimitToPlayerReach = pasteReach > 0,
                 MaxReachDistanceTiles = pasteReach,
             };
         }
 
-        /// <summary>Resolves safeguards for the local client from ModConfig values.</summary>
+        /// <summary>Resolves safeguards for the local client from the live Limits config.</summary>
         public static EffectiveSafeguardPolicy ResolveLocal()
         {
-            // --- Same merge path as paste requests, using the live client config snapshot.
+            // --- Same Limit path as paste requests.
 
-            return Resolve(ModContent.GetInstance<PastingConfig>(), PasteClientHints.FromClientConfig());
+            return Resolve(ModContent.GetInstance<LimitsConfig>());
         }
     }
 
-    /// <summary>Resolved paste policy after applying authoritative server config and optional client hints.</summary>
+    /// <summary>Resolved paste policy after applying authoritative server Policy and optional client hints.</summary>
     internal readonly struct EffectivePastePolicy
     {
         public PastePhasePolicy<PlanPhaseStrategy> PlanPhase { get; init; }
@@ -103,27 +93,31 @@ namespace TheArchitectsBlueprintMod.Core
         public float ArrowMaxSpeed { get; init; }
         /// <summary>When true, EntityLayer identification is enabled and Sweep may apply sidecar data.</summary>
         public bool EntityLayerEnabled { get; init; }
+        /// <summary>True when Policy replaced or clamped at least one client preference.</summary>
+        public bool PreferencesCapped { get; init; }
 
         /// <summary>
-        /// Merges server policy with optional client hints.
-        /// Retry flags are permissive: server may force them on, or clients may opt in when allowed.
-        /// Strategy values use client choice only when the phase's <c>AllowClientPreferences</c> applies.
+        /// Merges server Policy with optional client hints.
+        /// Retry flags are permissive: server may force them on, or clients may opt in when Required Allow Preferences is on.
+        /// Strategy values use client choice only when that category's Allow Preferences applies.
         /// </summary>
-        public static EffectivePastePolicy Resolve(PastingConfig server, in PasteClientHints hints)
+        public static EffectivePastePolicy Resolve(PolicyConfig server, in PasteClientHints hints)
         {
-            var placeServer = server.Phases.Place.Strategy;
-            bool allowPlacePrefs = server.Phases.Place.AllowClientPreferences;
+            // --- Apply each category's Allow Preferences gate, then record whether any client value was capped.
+
+            var placeRequired = server.Phases.Place.Required;
+            bool allowPlaceRequiredPrefs = placeRequired.AllowPreferences;
 
             var planStrategy = new PlanPhaseStrategy
             {
-                Style = server.Phases.Plan.AllowClientPreferences
+                Style = server.Phases.Plan.Strategy.AllowPreferences
                     ? hints.ClearStyle
                     : server.Phases.Plan.Strategy.Style,
             };
 
             var clearStrategy = new ClearPhaseStrategy
             {
-                ItemDrop = server.Phases.Clear.AllowClientPreferences
+                ItemDrop = server.Phases.Clear.Strategy.AllowPreferences
                     ? hints.ClearItemDropStyle
                     : server.Phases.Clear.Strategy.ItemDrop,
                 EntityItems = server.Phases.Clear.Strategy.EntityItems,
@@ -136,14 +130,20 @@ namespace TheArchitectsBlueprintMod.Core
 
             var placeStrategy = new PlacePhaseStrategy
             {
-                RequireItems = placeServer.RequireItems,
-                RetryOnMissingItems = placeServer.RetryOnMissingItems
-                    || (allowPlacePrefs && hints.RetryOnMissingItems),
-                RetryOnInvalidPlacement = placeServer.RetryOnInvalidPlacement
-                    || (allowPlacePrefs && hints.RetryOnInvalidPlacement),
-                Style = placeServer.Style,
-                EntityItems = placeServer.EntityItems,
+                RequireItems = placeRequired.RequireItems,
+                RetryOnMissingItems = placeRequired.RetryOnMissingItems
+                    || (allowPlaceRequiredPrefs && hints.RetryOnMissingItems),
+                RetryOnInvalidPlacement = placeRequired.RetryOnInvalidPlacement
+                    || (allowPlaceRequiredPrefs && hints.RetryOnInvalidPlacement),
+                Style = server.Phases.Place.Strategy.Style,
+                EntityItems = server.Phases.Place.Strategy.EntityItems,
             };
+
+            bool preferencesCapped =
+                planStrategy.Style != hints.ClearStyle
+                || clearStrategy.ItemDrop != hints.ClearItemDropStyle
+                || placeStrategy.RetryOnMissingItems != hints.RetryOnMissingItems
+                || placeStrategy.RetryOnInvalidPlacement != hints.RetryOnInvalidPlacement;
 
             return new EffectivePastePolicy
             {
@@ -156,6 +156,7 @@ namespace TheArchitectsBlueprintMod.Core
                 ArrowMinSpeed = hints.ArrowMinSpeed,
                 ArrowMaxSpeed = hints.ArrowMaxSpeed,
                 EntityLayerEnabled = server.LayerPolicy.MainLayers.Entity,
+                PreferencesCapped = preferencesCapped,
             };
         }
     }

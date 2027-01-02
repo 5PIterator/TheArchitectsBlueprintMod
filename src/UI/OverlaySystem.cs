@@ -566,7 +566,7 @@ namespace TheArchitectsBlueprintMod.UI
                 Main.spriteBatch.Draw(pixel, screenRect, PixelSource, fill);
             }
 
-            if (ModContent.GetInstance<ClientPasteConfig>().Overlay.RectBorders)
+            if (ModContent.GetInstance<PreferencesConfig>().Debug.Overlay.RectBorders)
             {
                 Color borderColor = new(fill.R, fill.G, fill.B, (byte)255);
                 for (int i = 0; i < rects.Length; i++)
@@ -678,7 +678,7 @@ namespace TheArchitectsBlueprintMod.UI
                 Main.spriteBatch.Draw(pixel, pos, PixelSource, fill, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             }
 
-            if (ModContent.GetInstance<ClientPasteConfig>().Overlay.RectBorders)
+            if (ModContent.GetInstance<PreferencesConfig>().Debug.Overlay.RectBorders)
             {
                 // Draw each batch rectangle outline on top of the fill pass.
                 Color borderColor = new(fill.R, fill.G, fill.B, (byte)255);

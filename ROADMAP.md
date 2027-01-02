@@ -1,6 +1,6 @@
 # The Architect's Blueprint — Roadmap
 
-Pre-release until 1.0. This page is the feature summary for players and contributors. Engineering checkboxes live in [TODO.md](TODO.md).
+Pre-release until 1.0. This page is the feature summary for players and contributors. Engineering checkboxes live in [TODO.md](TODO.md). Unscheduled features live in [FEATURES.md](FEATURES.md).
 
 ## Shipped
 
@@ -41,29 +41,32 @@ Architect's Hand, Architect's Blueprint, and Architect Mode are in the build. Th
 - World toolbox follows the nearest blueprint edge rail (and the player inside large footprints)
 - Plan a payload-toolbar window for client paste preferences (do not build it yet)
 
-## In progress
-
-### 0.3.1 — Browser UX, mana, paste quality
+### 0.3.1 — New config layout, browser ux adjustments, new mana consumption
 
 - Architect's Blueprint grants Architect Mode while carried in inventory or an open Void Bag. Architect Mode opens on COPY, and scroll plus hotbar-cycle input go to the toolbar.
 - Paste Reach is one host Global Limit: default 5000 tiles, 0–99999, and 0 means no limit. Clients cannot change it.
+- Paste configs are split into Preferences, Policy, and Limits. Each phase has Operation, Strategy, and Required, with Allow Preferences on every category.
 - Action color palette: COPY is sapphire; SET is obsidian; RESET is amethyst.
 - Unified browser ABCFKNQXAD: Active, Local, reserved Remote, and Manifest tabs, with the selected projection always visible
-- Improve the remaining browser UX: selected/previewed/applied overhaul; an export target picker; export still always uses the selected projection
-- Move the client preferences to Architect Settings
-- Architect Mode page icon polish
 - Paste Clear and Place spend mana per tile, with separate host settings. Cut uses the Clear rate.
 - Paste planning no longer rebuilds a payload tile per Identify layer; `paste_F05` still times the remaining cost
 - Stuck clears skip after the first failure and say so in chat; an empty payload clears the target
 - Entity layer is on by default, with Clear/Place settings that fly chest and tile-entity items
 - Manifest centric gui
+- Export still uses the selected projection
+
+## In progress
+
+### 0.3.1 — Remaining adjustments
+
+- Browser chrome already listed in [ISSUES.md](ISSUES.md)
+- Architect Mode page icon
+- Uniform config descriptions
+- Multiplayer playtest and the large-payload move test
+- Architect Settings still only plans to surface existing paste preferences
 
 ## Later
 
-- **Projection** — rotate and mirror
-- **Paint mode** — paint on top of a projection
-- **Payloads** — remote or shared import; browser filters for session, local, and remote; denser tile encoding
-- **Paste quality** — inventory removed mid-paste
-- **Scale and compatibility** — playtest of structures around 548×339; per-tile mod tracking on export
-- **Progression** — item art for every tier
-- **Multiplayer** — playtest sign-off on a dedicated server, host-and-play, and a remote client
+1. **Paste rules** — pickaxe clear, falling support, and the empty Strategy/Required behaviors ([FEATURES.md](FEATURES.md))
+2. **Rails and toolbox** — border rails, connect, glue, and toolbox actions ([FEATURES.md](FEATURES.md))
+3. **Unscheduled** — admin override, tick-size mana and ammunition, rotate/mirror, paint mode, remote payloads, item art ([FEATURES.md](FEATURES.md))

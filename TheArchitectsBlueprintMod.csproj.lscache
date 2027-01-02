@@ -101,8 +101,9 @@ src/
    PayloadBrowserBenchCommand.cs
  Config/
   ClientLogConfig.cs
-  ClientPasteConfig.cs
-  PastingConfig.cs
+  LimitsConfig.cs
+  PolicyConfig.cs
+  PreferencesConfig.cs
   TileMappingConfig.cs
  Core/
   Client/

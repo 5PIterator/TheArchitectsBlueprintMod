@@ -76,8 +76,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
             if (!joined || projection is null)
                 yield break;
 
-            PastingConfig server = ModContent.GetInstance<PastingConfig>();
-            server.Phases.Place.ManaPerTile = 1;
+            PolicyConfig server = ModContent.GetInstance<PolicyConfig>();
+            server.Phases.Place.Required.ManaPerTile = 1;
             const int manaBefore = 20;
             player.statManaMax = manaBefore;
             player.statManaMax2 = manaBefore;
@@ -172,8 +172,8 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
             if (!joined || projection is null)
                 yield break;
 
-            PastingConfig server = ModContent.GetInstance<PastingConfig>();
-            server.Phases.Place.ManaPerTile = 1;
+            PolicyConfig server = ModContent.GetInstance<PolicyConfig>();
+            server.Phases.Place.Required.ManaPerTile = 1;
             player.statManaMax2 = 20;
             player.statMana = 0;
             player.manaRegen = 0;

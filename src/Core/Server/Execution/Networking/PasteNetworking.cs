@@ -292,7 +292,6 @@ namespace TheArchitectsBlueprintMod.Core.Server
                     return;
                 }
 
-                var config = ModContent.GetInstance<PastingConfig>();
                 var hints = new PasteClientHints(
                     request.RetryOnMissingItems,
                     request.RetryOnInvalidPlacement,
@@ -300,11 +299,11 @@ namespace TheArchitectsBlueprintMod.Core.Server
                     request.ClearItemDropStrategy,
                     request.ArrowSpeed,
                     request.ArrowMinSpeed,
-                    request.ArrowMaxSpeed,
-                    request.RestrictToRevealedTiles);
-                var policy = EffectivePastePolicy.Resolve(config, hints);
-                var safeguards = EffectiveSafeguardPolicy.Resolve(config, hints);
+                    request.ArrowMaxSpeed);
+                var policy = EffectivePastePolicy.Resolve(ModContent.GetInstance<PolicyConfig>(), hints);
+                var safeguards = EffectiveSafeguardPolicy.ResolveLocal();
                 var pastingSystem = ModContent.GetInstance<PastingSystem>();
+                pastingSystem.WarnIfPreferencesCapped(policy, whoAmI);
                 if (!pastingSystem.ExecutePaste(execution, policy, safeguards, out var startReason))
                 {
                     LogNet($"PasteRequest execute failed id={requestId} reason={startReason}");

@@ -138,7 +138,7 @@ namespace TheArchitectsBlueprintMod.Core.Server
         private static Point[] ReadPointArray(BinaryReader reader)
         {
             int len = reader.ReadInt32();
-            int maxTiles = ModContent.GetInstance<PastingConfig>().Limits.Server.MaxTilesPerCategory;
+            int maxTiles = ModContent.GetInstance<LimitsConfig>().Operation.MaxTilesPerCategory;
             if (len < 0 || len > maxTiles)
                 throw new InvalidDataException("Invalid paste overlay point array length.");
 

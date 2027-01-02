@@ -527,7 +527,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                 yield break;
             }
 
-            if (PasteLimits.ExceedsVolume(projection, ModContent.GetInstance<PastingConfig>()))
+            if (PasteLimits.ExceedsVolume(projection, ModContent.GetInstance<LimitsConfig>()))
             {
                 reporter.Fail(CaseId, "Volume limit 1 refused the 1x1 paste.");
                 StonePasteFixture.Cleanup(player, projection);
@@ -1106,9 +1106,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                 yield break;
             }
 
-            ClientPasteConfig client = ModContent.GetInstance<ClientPasteConfig>();
-            PastingConfig server = ModContent.GetInstance<PastingConfig>();
-            client.Clear.Strategy.ItemDrop = ClearItemDropStyle.Store;
+            PreferencesConfig client = ModContent.GetInstance<PreferencesConfig>();
+            PolicyConfig server = ModContent.GetInstance<PolicyConfig>();
+            client.Phases.Clear.Strategy.ItemDrop = ClearItemDropStyle.Store;
             server.Phases.Clear.Strategy.ItemDrop = ClearItemDropStyle.Store;
 
             InventoryHelpers.InventorySnapshot before = InventoryHelpers.SnapshotInventory(player);
@@ -1377,9 +1377,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                     yield break;
                 }
 
-                ClientPasteConfig client = ModContent.GetInstance<ClientPasteConfig>();
-                PastingConfig server = ModContent.GetInstance<PastingConfig>();
-                client.Clear.Strategy.ItemDrop = ClearItemDropStyle.Store;
+                PreferencesConfig client = ModContent.GetInstance<PreferencesConfig>();
+                PolicyConfig server = ModContent.GetInstance<PolicyConfig>();
+                client.Phases.Clear.Strategy.ItemDrop = ClearItemDropStyle.Store;
                 server.Phases.Clear.Strategy.ItemDrop = ClearItemDropStyle.Store;
 
                 var area = new Rectangle(target.X, target.Y, 2, 1);
@@ -1496,9 +1496,9 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
                 yield break;
             }
 
-            ClientPasteConfig client = ModContent.GetInstance<ClientPasteConfig>();
-            PastingConfig server = ModContent.GetInstance<PastingConfig>();
-            client.Clear.Strategy.ItemDrop = ClearItemDropStyle.Store;
+            PreferencesConfig client = ModContent.GetInstance<PreferencesConfig>();
+            PolicyConfig server = ModContent.GetInstance<PolicyConfig>();
+            client.Phases.Clear.Strategy.ItemDrop = ClearItemDropStyle.Store;
             server.Phases.Clear.Strategy.ItemDrop = ClearItemDropStyle.Store;
             InventoryHelpers.InventorySnapshot before = InventoryHelpers.SnapshotInventory(player);
             InventoryHelpers.FillMainInventory(player, ItemID.DirtBlock);

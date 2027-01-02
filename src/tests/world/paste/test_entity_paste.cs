@@ -302,7 +302,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
         {
             // --- Override paste writes payload items without consuming inventory.
 
-            PastingConfig server = ModContent.GetInstance<PastingConfig>();
+            PolicyConfig server = ModContent.GetInstance<PolicyConfig>();
             server.Phases.Place.Strategy.EntityItems = false;
             IEnumerator body = TestChestFillPaste.RunBody(player, reporter, CaseId, giveDirt: false, requireFilled: true);
             while (body.MoveNext())

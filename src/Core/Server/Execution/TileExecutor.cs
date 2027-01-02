@@ -2059,7 +2059,7 @@ namespace TheArchitectsBlueprintMod.Core
 
         internal static ArrowFlightProfile ComputeArrowFlightProfileFromClientConfig()
         {
-            var client = ModContent.GetInstance<ClientPasteConfig>();
+            var client = ModContent.GetInstance<PreferencesConfig>();
             int timeoutTicks = Math.Clamp(client.Arrow.Speed, ArrowSpeedMinTicks, ArrowSpeedMaxTicks);
             int maneuverTicks = Math.Max(1, timeoutTicks - ArrowManeuverLeadTicks);
             float minSpeed = Math.Clamp(client.Arrow.MinSpeed, 0.5f, 48f);
@@ -2075,7 +2075,7 @@ namespace TheArchitectsBlueprintMod.Core
 
         internal static int GetMaxConcurrentArrows()
         {
-            int configured = ModContent.GetInstance<PastingConfig>().Limits.Server.MaxConcurrentArrows;
+            int configured = ModContent.GetInstance<LimitsConfig>().Operation.MaxConcurrentArrows;
             return Math.Clamp(configured, 1, 512);
         }
 

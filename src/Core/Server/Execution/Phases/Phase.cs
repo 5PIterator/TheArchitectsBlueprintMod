@@ -14,7 +14,7 @@ namespace TheArchitectsBlueprintMod.Core.Phases
         {
             Operation = operation;
             Active = active;
-            TickSize = Math.Max(1, Math.Min(tickSize, operation.PasteConfig.Limits.Server.MaxPhaseTickSize));
+            TickSize = Math.Max(1, Math.Min(tickSize, operation.PasteLimits.Operation.MaxPhaseTickSize));
             TickSpeed = Math.Max(0, tickSpeed);
         }
 
@@ -45,7 +45,7 @@ namespace TheArchitectsBlueprintMod.Core.Phases
         {
             int success = 0;
             int batchTotal = Math.Min(tickSize, queue.Count);
-            int manaPerTile = Operation.PasteConfig.Phases.Clear.ManaPerTile;
+            int manaPerTile = Operation.PasteConfig.Phases.Clear.Required.ManaPerTile;
             for (int i = 0; i < batchTotal; i++)
             {
                 if (queue.Count == 0)
@@ -59,7 +59,7 @@ namespace TheArchitectsBlueprintMod.Core.Phases
 
                 ClearingTask task = queue.Dequeue();
                 PasteProgress progress = Operation.CreateBatchProgress(i + 1, batchTotal);
-                task.AddTilesTo(currentStepTiles, Operation.PasteConfig.Limits.Server.MaxTilesPerCategory);
+                task.AddTilesTo(currentStepTiles, Operation.PasteLimits.Operation.MaxTilesPerCategory);
                 bool completed = task.Execute(in context, in progress, out PasteProgressOutcome outcome, out var failReason, out string? detail);
                 int successfulTiles = 0;
                 if (outcome is PasteProgressOutcome.Ok or PasteProgressOutcome.InProgress)
@@ -96,7 +96,7 @@ namespace TheArchitectsBlueprintMod.Core.Phases
         {
             int success = 0;
             int batchTotal = Math.Min(tickSize, queue.Count);
-            int manaPerTile = Operation.PasteConfig.Phases.Place.ManaPerTile;
+            int manaPerTile = Operation.PasteConfig.Phases.Place.Required.ManaPerTile;
             for (int i = 0; i < batchTotal; i++)
             {
                 if (queue.Count == 0)
@@ -110,7 +110,7 @@ namespace TheArchitectsBlueprintMod.Core.Phases
 
                 PlacingTask task = queue.Dequeue();
                 PasteProgress progress = Operation.CreateBatchProgress(i + 1, batchTotal);
-                task.AddTilesTo(currentStepTiles, Operation.PasteConfig.Limits.Server.MaxTilesPerCategory);
+                task.AddTilesTo(currentStepTiles, Operation.PasteLimits.Operation.MaxTilesPerCategory);
                 bool completed = task.Execute(in context, in progress, out PasteProgressOutcome outcome, out var failReason, out string? detail);
                 int successfulTiles = 0;
                 if (outcome is PasteProgressOutcome.Ok or PasteProgressOutcome.InProgress)

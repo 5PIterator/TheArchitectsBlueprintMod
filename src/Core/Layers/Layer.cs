@@ -27,7 +27,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
     /// </summary>
     internal abstract class Layer(string id, LayerType layerType)
     {
-        /// <summary>Stable id; must stay aligned with <see cref="PastingConfig.IsLayerIdentificationEnabled"/>.</summary>
+        /// <summary>Stable id; must stay aligned with <see cref="PolicyConfig.IsLayerIdentificationEnabled"/>.</summary>
         public string Id { get; } = id ?? throw new ArgumentNullException(nameof(id));
         public LayerType LayerType { get; } = layerType;
 

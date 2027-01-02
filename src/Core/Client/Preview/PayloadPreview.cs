@@ -381,7 +381,7 @@ namespace TheArchitectsBlueprintMod.Core.Preview
         {
             // --- Intersect the current clip with ±NearbyRadiusTiles around the local player.
 
-            ProjectionPreviewPreference preview = ModContent.GetInstance<ClientPasteConfig>().Preview;
+            PreviewDebugPreferences preview = ModContent.GetInstance<PreferencesConfig>().Debug.Preview;
             if (!preview.NearbyOnly)
                 return;
 

@@ -77,7 +77,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.Layers
             // --- Compose the live pipeline and identify with payload subject + default paste policy.
 
             LayerPipeline pipeline = LayerSystem.ComposePipeline();
-            PastingConfig config = ModContent.GetInstance<PastingConfig>();
+            PolicyConfig config = ModContent.GetInstance<PolicyConfig>();
             EffectivePastePolicy policy = EffectivePastePolicy.Resolve(config, PasteClientHints.FromClientConfig());
             var context = new PasteContext(
                 playerIndex: Main.myPlayer,

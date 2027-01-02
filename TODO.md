@@ -2,24 +2,15 @@
 
 Engineering tracker for 0.3.1. Shipped and planned features: [ROADMAP.md](ROADMAP.md). Player-facing summary: [README](../README.md).
 
-GUI defects and chrome work: [ISSUES.md](ISSUES.md).
+GUI defects and chrome work: [ISSUES.md](ISSUES.md). Unscheduled features: [FEATURES.md](FEATURES.md). New feature ideas go there.
 
 ## Quick notes:
 
 ## Open
 
-- [ ] Client preferences and server limits — Clarify the relationship between client preferences and server limits.
-    - Client preferences are settings that can be freely manipulated by the client. They will be sent to the server alongside a paste request and verified by the server's preferences.
-    - The server will verify using its own per-client limits and server-wide limits. If verification fails, send the client the appropriate error message.
-    - Policy refers to options the client can control to some extent. Limits are strictly enforced by the server. Keep three separate categories:
-        - Client Preferences: Settings that can be freely manipulated by the client, and verified later by the server.
-        - Paste Policy: Server-side settings that act as server preferences/defaults for verification. Each should be able to be selectively configured to override the client preference.
-        - Global Limits: Server-side hard limits that act as the bulk of verification.
-    - Change the config order to: Client Preferences, Paste Policy, Global Limits, Tile Mapping, Diagnostic.
-- [ ] Client-side admin override — A client-side admin override that forces the server to accept the client's preferences and limits.
-
 ## Done (archive)
 
+- Preferences, Policy, and Limits — paste configs are split into client Preferences, host Policy, and host Limits. Each phase has Operation, Strategy, and Required, and each of those categories has Allow Preferences. Policy caps overridden preferences with a warning. Limits reject the paste with an error.
 - Paste Reach — one host Global Limit, default 5000, range 0–99999. 0 means no limit. Clients cannot change it.
 - Blueprint possession — Architect's Blueprint grants Architect Mode and Hand of Creation effects while it is in inventory or an open Void Bag, using `UpdateInventory`. The panic-clear config is gone.
 - Architect Mode toolbar input — opening the session selects COPY. Number keys, scroll wheel, and hotbar-cycle keys go to the toolbar.

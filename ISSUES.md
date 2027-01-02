@@ -1,22 +1,15 @@
 # Known issues
 
-Open GUI defects and chrome work, in priority order. Non-GUI tasks and paste defects live in [TODO.md](TODO.md). Planned work stays in [ROADMAP.md](ROADMAP.md).
+Open GUI defects and chrome work, in priority order. Non-GUI tasks and paste defects live in [TODO.md](TODO.md). Planned work stays in [ROADMAP.md](ROADMAP.md). Unscheduled features live in [FEATURES.md](FEATURES.md). New feature ideas go there.
 
 ## Quick notes:
-    - Add strategy to CUT. whether to drop, void, reuse, plus defer to clear strategy.
-    - Change settings descriptions to be more uniform.
-
-- [ ] Clear pickaxe power — Clear currently instantly destroys any selected tile. Clear should instead use pickaxe power. The specific mechanics are to be determined.
 - [ ] Falling support — Falling blocks are too reliant on support that could come in a later layer. Add a behavior that stops placement without support, using similar behavior in Frame.
-- [ ] Execution Wand hell base — a pre-hardmode Underworld handle, not gated behind a boss. The other handles are locked: Wand of Frosting (Selection), Staff of Regrowth (Projection), Storm Spear (Inclusion)
+
 - [ ] Very large payloads — `payload_B21` covers clone and export of the 536×303 fixture. Move of a live projection at that size is still untested in a world
 - [ ] Multiplayer paste playtest — `paste-mp_P01` through `paste-mp_O05` are written. Dedicated server, host-and-play, and a remote client are not signed off
 
 ## Toolbox
 - [ ] The toolbox slot should evade the immediate player location so to not obscure the player.
-- [ ] Add indicator for whether the player is close enough to accept their items.
-- [ ] Add a toolbox button to quickly copy the selected projection.
-- [ ] Make a new behavior for the blueprint borders called rails. They should serve as a vizualisation for anything utilizing them. For example, the toolbox should be connected to the rails via a line. and should additionally visualize connected inventories via the same lines.
 
 ## Architect Mode
 - [ ] The Architect Mode page icon does not look right.
@@ -50,12 +43,6 @@ Open GUI defects and chrome work, in priority order. Non-GUI tasks and paste def
 - [x] Remove the corner button. The browser will close via the button that opens it, and ESC.
 - [x] The Focused state, should signalize that this blueprint has the internal focus (e.g. toolbox controls are visible on it). It should not be something that the browser itself manage.
 - [x] Hide and disable filters and deffer the functionality to a later stage.
-
-## Later
-- [ ] Architect Settings still needs paste preferences.
-    - The TmodGUI settings window already hosts Hand reach, item-pickup, and step-stool toggles.
-    - Later: surface retry, clear style, and arrow speeds here (leave `ClientPasteConfig` until then).
-    - Plan only. Do not add those controls yet.
 
 ## Done
 

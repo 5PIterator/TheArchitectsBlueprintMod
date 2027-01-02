@@ -133,7 +133,7 @@ namespace TheArchitectsBlueprintMod.Core.Phases
                     $"Frame place tick: selected origin=({selectedOrigin.X},{selectedOrigin.Y}) queue={queue.Count}",
                     "Paste");
                 int tilesBefore = readyTask.Tiles.Count;
-                int manaPerTile = Operation.PasteConfig.Phases.Place.ManaPerTile;
+                int manaPerTile = Operation.PasteConfig.Phases.Place.Required.ManaPerTile;
                 if (!Operation.TryAffordPasteMana(tilesBefore, manaPerTile))
                 {
                     queue.Enqueue(readyTask);
@@ -141,7 +141,7 @@ namespace TheArchitectsBlueprintMod.Core.Phases
                 }
 
                 PasteProgress progress = Operation.CreateBatchProgress(pass + 1, batchTotal);
-                readyTask.AddTilesTo(currentStepTiles, Operation.PasteConfig.Limits.Server.MaxTilesPerCategory);
+                readyTask.AddTilesTo(currentStepTiles, Operation.PasteLimits.Operation.MaxTilesPerCategory);
                 bool completed = readyTask.Execute(in context, in progress, out PasteProgressOutcome outcome, out var failReason, out string? detail);
                 int successfulTiles = 0;
                 if (outcome is PasteProgressOutcome.Ok or PasteProgressOutcome.InProgress)

@@ -149,7 +149,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.Layers
             var inventory = new InventoryLookup();
             inventory.Refresh([]);
             LayerPipeline pipeline = LayerSystem.ComposePipeline();
-            PastingConfig config = ModContent.GetInstance<PastingConfig>();
+            PolicyConfig config = ModContent.GetInstance<PolicyConfig>();
             EffectivePastePolicy policy = EffectivePastePolicy.Resolve(config, PasteClientHints.FromClientConfig());
             var context = new PasteContext(
                 playerIndex: Main.myPlayer,
@@ -238,7 +238,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.Layers
             var lookup = new PasteTileLookup(grid);
 
             LayerPipeline pipeline = LayerSystem.ComposePipeline();
-            PastingConfig config = ModContent.GetInstance<PastingConfig>();
+            PolicyConfig config = ModContent.GetInstance<PolicyConfig>();
             EffectivePastePolicy policy = EffectivePastePolicy.Resolve(config, PasteClientHints.FromClientConfig());
             var context = new PasteContext(
                 playerIndex: Main.myPlayer,

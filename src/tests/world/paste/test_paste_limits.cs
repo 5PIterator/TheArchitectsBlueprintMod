@@ -83,11 +83,11 @@ namespace TheArchitectsBlueprintMod.Core.TestCases.PasteTests
             projection.SetPayload(PasteHelpers.CreateEmptyPayload(2, 1));
             bool beforeHasTile = Main.tile[target.X, target.Y].HasTile;
             ushort beforeType = Main.tile[target.X, target.Y].TileType;
-            PastingConfig server = ModContent.GetInstance<PastingConfig>();
+            LimitsConfig server = ModContent.GetInstance<LimitsConfig>();
             if (volume)
-                server.Limits.Client.VolumeLimit = 1;
+                server.Paste.VolumeLimit = 1;
             else
-                server.Limits.Client.MaxPasteWidth = 1;
+                server.Paste.MaxPasteWidth = 1;
 
             bool rejected = false;
             string? rejectError = null;

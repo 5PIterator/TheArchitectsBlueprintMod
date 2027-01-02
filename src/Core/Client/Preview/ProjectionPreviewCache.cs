@@ -200,9 +200,9 @@ namespace TheArchitectsBlueprintMod.Core.Preview
         /// <summary>Returns whether the local client prefers cached projection blits.</summary>
         public static bool IsCachedBlitEnabled()
         {
-            // --- Read ClientPasteConfig.Preview without allocating.
+            // --- Read PreferencesConfig.Debug.Preview without allocating.
 
-            return ModContent.GetInstance<ClientPasteConfig>().Preview.UseCachedBlit;
+            return ModContent.GetInstance<PreferencesConfig>().Debug.Preview.UseCachedBlit;
         }
 
         /// <summary>Queues every visible chunk that is missing or disposed and returns that projection's cache.</summary>

@@ -94,7 +94,7 @@ namespace TheArchitectsBlueprintMod.Core.Layers
             in PasteTile pasteTile,
             in PasteTileLookup identifyLookup,
             in PasteContext context,
-            PastingConfig config,
+            PolicyConfig config,
             PasteSubject identifySubject)
         {
             // --- Walk sub-layer identify order; return the first enabled handler that claims this tile.

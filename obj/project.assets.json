@@ -55,16 +55,16 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\theiterator\\AppData\\Local\\Temp\\cursor-sandbox-cache\\3c93a1e2b7580a584dacec5185228dc3\\nuget": {}
+    "C:\\Users\\theiterator\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "r:\\Documents\\My Games\\Terraria\\tModLoader\\ModSources\\TheArchitectsBlueprintMod\\TheArchitectsBlueprintMod.csproj",
+      "projectUniqueName": "R:\\Documents\\My Games\\Terraria\\tModLoader\\ModSources\\TheArchitectsBlueprintMod\\TheArchitectsBlueprintMod.csproj",
       "projectName": "TheArchitectsBlueprintMod",
-      "projectPath": "r:\\Documents\\My Games\\Terraria\\tModLoader\\ModSources\\TheArchitectsBlueprintMod\\TheArchitectsBlueprintMod.csproj",
-      "packagesPath": "C:\\Users\\theiterator\\AppData\\Local\\Temp\\cursor-sandbox-cache\\3c93a1e2b7580a584dacec5185228dc3\\nuget",
-      "outputPath": "r:\\Documents\\My Games\\Terraria\\tModLoader\\ModSources\\TheArchitectsBlueprintMod\\obj\\",
+      "projectPath": "R:\\Documents\\My Games\\Terraria\\tModLoader\\ModSources\\TheArchitectsBlueprintMod\\TheArchitectsBlueprintMod.csproj",
+      "packagesPath": "C:\\Users\\theiterator\\.nuget\\packages\\",
+      "outputPath": "R:\\Documents\\My Games\\Terraria\\tModLoader\\ModSources\\TheArchitectsBlueprintMod\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\theiterator\\AppData\\Roaming\\NuGet\\NuGet.Config",

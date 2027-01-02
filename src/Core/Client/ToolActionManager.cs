@@ -298,7 +298,7 @@ namespace TheArchitectsBlueprintMod.Core
                 // Left-click: validate and start paste locally or request from server.
                 case ToolActionKey.LeftClick:
                     // Validate the paste.
-                    var config = ModContent.GetInstance<PastingConfig>();
+                    var config = ModContent.GetInstance<LimitsConfig>();
 
                     if (PasteLimits.ExceedsArea(projection, config))
                     {

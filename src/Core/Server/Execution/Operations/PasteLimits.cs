@@ -23,41 +23,41 @@ namespace TheArchitectsBlueprintMod.Core
         }
 
         /// <summary>Returns true when execution width or height exceeds configured paste limits.</summary>
-        public static bool ExceedsArea(PasteExecutionContext execution, PastingConfig config)
+        public static bool ExceedsArea(PasteExecutionContext execution, LimitsConfig config)
         {
             if (execution is null || !execution.IsDefined)
                 return true;
 
             Rectangle area = execution.TargetArea;
-            return area.Width > config.Limits.Client.MaxPasteWidth || area.Height > config.Limits.Client.MaxPasteHeight;
+            return area.Width > config.Paste.MaxPasteWidth || area.Height > config.Paste.MaxPasteHeight;
         }
 
         /// <summary>Returns true when included cell count exceeds the configured volume limit.</summary>
-        public static bool ExceedsVolume(PasteExecutionContext execution, PastingConfig config)
+        public static bool ExceedsVolume(PasteExecutionContext execution, LimitsConfig config)
         {
             if (execution is null || !execution.IsDefined)
                 return true;
 
-            return execution.CountIncludedVolume() > config.Limits.Client.VolumeLimit;
+            return execution.CountIncludedVolume() > config.Paste.VolumeLimit;
         }
 
         /// <summary>Returns true when projection width or height exceeds configured paste limits.</summary>
-        public static bool ExceedsArea(Projection projection, PastingConfig config)
+        public static bool ExceedsArea(Projection projection, LimitsConfig config)
         {
             if (projection is null || !projection.IsDefined)
                 return true;
 
             Rectangle area = projection.Area;
-            return area.Width > config.Limits.Client.MaxPasteWidth || area.Height > config.Limits.Client.MaxPasteHeight;
+            return area.Width > config.Paste.MaxPasteWidth || area.Height > config.Paste.MaxPasteHeight;
         }
 
         /// <summary>Returns true when included cell count exceeds the configured volume limit.</summary>
-        public static bool ExceedsVolume(Projection projection, PastingConfig config)
+        public static bool ExceedsVolume(Projection projection, LimitsConfig config)
         {
             if (projection is null || !projection.IsDefined)
                 return true;
 
-            return CountIncludedVolume(projection) > config.Limits.Client.VolumeLimit;
+            return CountIncludedVolume(projection) > config.Paste.VolumeLimit;
         }
     }
 }

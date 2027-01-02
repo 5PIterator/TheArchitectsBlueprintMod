@@ -89,7 +89,8 @@ namespace TheArchitectsBlueprintMod.Core
 
         public bool ApplySourceClear { get; }
         public PasteContext Context { get; private set; } = default!;
-        public PastingConfig PasteConfig { get; private set; } = default!;
+        public PolicyConfig PasteConfig { get; private set; } = default!;
+        public LimitsConfig PasteLimits { get; private set; } = default!;
         public long NextStepTime { get; private set; }
 
         /// <summary>
@@ -156,7 +157,7 @@ namespace TheArchitectsBlueprintMod.Core
         /// <param name="projection"></param>
         /// <param name="config"></param>
         /// <param name="policy"></param>
-        public PastingOperation(PasteExecutionContext execution, PastingConfig config, EffectivePastePolicy policy)
+        public PastingOperation(PasteExecutionContext execution, PolicyConfig config, EffectivePastePolicy policy)
         {
             /// Validate ownership/payload, then initialize layer pipeline and tile lookup.
 
@@ -169,6 +170,7 @@ namespace TheArchitectsBlueprintMod.Core
 
             // Initialize the paste configuration and client preferences.
             PasteConfig = config;
+            PasteLimits = ModContent.GetInstance<LimitsConfig>();
             _policy = policy;
             // Cut phase Active gates source clears; without it CutSource would queue orphaned cutTasks.
             ApplySourceClear = _policy.CutPhase.Active
@@ -904,7 +906,7 @@ namespace TheArchitectsBlueprintMod.Core
 
             SyncOverlayDoneTrackingIfNeeded();
 
-            int maxTiles = PasteConfig.Limits.Server.MaxTilesPerCategory;
+            int maxTiles = PasteLimits.Operation.MaxTilesPerCategory;
             bool isPlacePhase = _currentPhase is PlacePhase or SweepPhase;
             int remaining = maxTiles;
             var pendingList = new List<Point>();

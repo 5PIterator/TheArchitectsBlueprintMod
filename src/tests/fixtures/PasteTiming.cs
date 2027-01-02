@@ -67,7 +67,7 @@ namespace TheArchitectsBlueprintMod.Core.TestCases
             // --- Compose the live pipeline once, then Identify each included cell.
 
             LayerPipeline pipeline = LayerSystem.ComposePipeline();
-            PastingConfig config = ModContent.GetInstance<PastingConfig>();
+            PolicyConfig config = ModContent.GetInstance<PolicyConfig>();
             EffectivePastePolicy policy = EffectivePastePolicy.Resolve(config, PasteClientHints.FromClientConfig());
             var identifyContext = new PasteContext(
                 playerIndex: execution.Owner,
